@@ -21,7 +21,7 @@ import { useSessionsStore } from '../../stores/sessions'
 import SessionLook from './SessionLook.vue'
 
 /**
- * «Mover a carpeta ▸»: las carpetas del proyecto y «Nueva carpeta…». `current` marca la carpeta
+ * «Mover a carpeta ▸»: las carpetas activas del proyecto y «Nueva carpeta…». `current` marca la carpeta
  * en la que ya están todas (si es la misma).
  */
 const props = defineProps<{
@@ -76,7 +76,7 @@ const itemClass =
       >
         <component
           :is="Item"
-          v-for="folder in folders.items"
+          v-for="folder in folders.active"
           :key="folder.id"
           :class="itemClass"
           :disabled="folder.id === current"
@@ -98,7 +98,7 @@ const itemClass =
             :aria-label="t('Actual')"
           />
         </component>
-        <component :is="Separator" v-if="folders.items.length > 0" class="my-1 h-px bg-border" />
+        <component :is="Separator" v-if="folders.active.length > 0" class="my-1 h-px bg-border" />
         <component :is="Item" :class="itemClass" @select="createNew">
           <FolderPlus :size="16" :stroke-width="1.75" aria-hidden="true" />
           {{ t('Nueva carpeta…') }}

@@ -16,11 +16,12 @@ import { useFoldersStore } from '../../stores/folders'
 import { useSessionsStore } from '../../stores/sessions'
 import MarkdownContent from '../transcript/MarkdownContent.vue'
 import LookPicker from '../ui/LookPicker.vue'
+import TagInput from '../ui/TagInput.vue'
 import SessionLook from './SessionLook.vue'
 
 /**
- * Crear o editar una carpeta de sesiones: nombre, icono, color y contexto en Markdown (con vista
- * previa). Hay uno solo en la app (`App.vue`), abierto con `folders.editing`.
+ * Crear o editar una carpeta de sesiones: nombre, icono, color, etiquetas y contexto en Markdown
+ * (con vista previa). Hay uno solo en la app (`App.vue`), abierto con `folders.editing`.
  */
 const folders = useFoldersStore()
 const sessions = useSessionsStore()
@@ -36,6 +37,7 @@ const name = ref('')
 const icon = ref<ProjectIcon | null>(null)
 const color = ref<ProjectColor | null>(null)
 const context = ref('')
+const tags = ref<string[]>([])
 const tab = ref<'write' | 'preview'>('write')
 const saving = ref(false)
 const input = ref<HTMLInputElement | null>(null)
@@ -50,11 +52,13 @@ watch(
       icon.value = null
       color.value = null
       context.value = ''
+      tags.value = []
     } else {
       name.value = editing.name
       icon.value = editing.icon ?? null
       color.value = editing.color ?? null
       context.value = editing.context
+      tags.value = [...(editing.tags ?? [])]
     }
   }
 )
@@ -70,7 +74,8 @@ async function save(): Promise<void> {
       name: name.value.trim(),
       icon: icon.value,
       color: color.value,
-      context: context.value
+      context: context.value,
+      tags: tags.value
     })
     if (folder && folders.createWith.length > 0) {
       await sessions.setFolderMany(folders.createWith, folder.id)
@@ -87,7 +92,8 @@ async function save(): Promise<void> {
     name: name.value.trim(),
     icon: icon.value,
     color: color.value,
-    context: context.value
+    context: context.value,
+    tags: tags.value
   })
   saving.value = false
   if (ok) folders.editing = null
@@ -145,6 +151,11 @@ const tabClass =
             :no-icon-label="t('Predeterminado')"
             :exclude="['folder']"
           />
+
+          <div class="flex flex-col gap-1.5">
+            <span id="folder-tags" class="text-sm font-medium">{{ t('Etiquetas') }}</span>
+            <TagInput v-model="tags" :suggestions="folders.projectTags" labelledby="folder-tags" />
+          </div>
 
           <div class="flex flex-col gap-1.5">
             <div class="flex items-center gap-2">

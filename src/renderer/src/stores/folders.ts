@@ -1,6 +1,8 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
+import { tagKey } from '../../../shared/folder-tags'
 import type { ProjectColor, ProjectIcon, SessionFolder } from '../../../shared/types'
+import { t } from '../i18n'
 import { router } from '../router'
 import { useProjectsStore } from './projects'
 import { useSessionsStore } from './sessions'
@@ -55,6 +57,25 @@ export const useFoldersStore = defineStore('folders', () => {
     return id ? (items.value.find((f) => f.id === id) ?? null) : null
   }
 
+  /** Carpetas no archivadas: las únicas que admiten sesiones. */
+  const active = computed(() => items.value.filter((f) => !f.archived))
+
+  /** Etiquetas usadas en las carpetas del proyecto, sin duplicados; las más usadas primero. */
+  const projectTags = computed(() => {
+    const seen = new Map<string, { tag: string; count: number }>()
+    for (const folder of items.value) {
+      for (const tag of folder.tags ?? []) {
+        const key = tagKey(tag)
+        const entry = seen.get(key)
+        if (entry) entry.count += 1
+        else seen.set(key, { tag, count: 1 })
+      }
+    }
+    return [...seen.values()]
+      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
+      .map((e) => e.tag)
+  })
+
   function fail(message: string): void {
     error.value = message
     ui.toast(message, { tone: 'danger' })
@@ -65,6 +86,7 @@ export const useFoldersStore = defineStore('folders', () => {
     icon?: ProjectIcon | null
     color?: ProjectColor | null
     context?: string
+    tags?: string[]
   }): Promise<SessionFolder | null> {
     const projectId = projects.activeId
     if (!projectId) return null
@@ -73,7 +95,8 @@ export const useFoldersStore = defineStore('folders', () => {
       name: input.name,
       ...(input.icon ? { icon: input.icon } : {}),
       ...(input.color ? { color: input.color } : {}),
-      ...(input.context ? { context: input.context } : {})
+      ...(input.context ? { context: input.context } : {}),
+      ...(input.tags && input.tags.length > 0 ? { tags: [...input.tags] } : {})
     })
     if (!result.ok) {
       fail(result.error.message)
@@ -90,8 +113,13 @@ export const useFoldersStore = defineStore('folders', () => {
     color?: ProjectColor | null
     context?: string
     collapsed?: boolean
+    archived?: boolean
+    tags?: string[]
   }): Promise<boolean> {
-    const result = await window.api.folders.update(input)
+    // Copia: un array reactivo no se puede clonar para el IPC.
+    const result = await window.api.folders.update(
+      input.tags ? { ...input, tags: [...input.tags] } : input
+    )
     if (!result.ok) {
       fail(result.error.message)
       await load()
@@ -114,6 +142,25 @@ export const useFoldersStore = defineStore('folders', () => {
       return next
     })
     void update({ id, collapsed })
+  }
+
+  /** Archivar o desarchivar, con aviso y «Deshacer». Las sesiones no cambian. */
+  async function setArchived(id: string, archived: boolean): Promise<void> {
+    const ok = await update({ id, archived })
+    if (!ok) return
+    if (archived && nextFolderId.value === id) nextFolderId.value = null
+    await sessions.load()
+    ui.toast(archived ? t('Carpeta archivada') : t('Carpeta desarchivada'), {
+      action: { label: t('Deshacer'), run: () => void setArchived(id, !archived) }
+    })
+  }
+
+  function archive(id: string): Promise<void> {
+    return setArchived(id, true)
+  }
+
+  function unarchive(id: string): Promise<void> {
+    return setArchived(id, false)
   }
 
   async function remove(id: string): Promise<void> {
@@ -144,7 +191,11 @@ export const useFoldersStore = defineStore('folders', () => {
   // --- Sesión nueva en una carpeta ----------------------------------
   /** Carpeta de la próxima sesión nueva (bienvenida). Se olvida al cambiar de proyecto. */
   const nextFolderId = ref<string | null>(null)
-  const nextFolder = computed(() => byId(nextFolderId.value))
+  /** Solo si sigue activa: una carpeta archivada no admite sesiones nuevas. */
+  const nextFolder = computed(() => {
+    const folder = byId(nextFolderId.value)
+    return folder && !folder.archived ? folder : null
+  })
   watch(
     () => projects.activeId,
     () => (nextFolderId.value = null)
@@ -162,6 +213,8 @@ export const useFoldersStore = defineStore('folders', () => {
   async function reveal(folder: Pick<SessionFolder, 'id' | 'projectId'>): Promise<void> {
     if (projects.activeId !== folder.projectId) await projects.select(folder.projectId)
     await load()
+    // Una archivada solo se ve dentro de «Archivadas».
+    if (byId(folder.id)?.archived) sessions.showHidden = true
     if (byId(folder.id)?.collapsed) toggle(folder.id)
     revealId.value = folder.id
   }
@@ -171,10 +224,14 @@ export const useFoldersStore = defineStore('folders', () => {
     error,
     load,
     byId,
+    active,
+    projectTags,
     create,
     update,
     toggle,
     remove,
+    archive,
+    unarchive,
     editing,
     createWith,
     removing,

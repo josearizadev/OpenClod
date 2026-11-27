@@ -54,7 +54,7 @@ export interface SearchGroup {
   hits: SearchHit[]
 }
 
-/** Carpeta de sesiones cuyo nombre coincide con la búsqueda. */
+/** Carpeta de sesiones cuyo nombre o etiquetas coinciden con la búsqueda. */
 export interface SearchFolder {
   id: string
   projectId: string
@@ -64,10 +64,14 @@ export interface SearchFolder {
   /** Solo al buscar en todos los proyectos. */
   projectName?: string
   nameMatch: SnippetPart[]
+  tags?: string[]
+  /** Solo las etiquetas que contienen algún término, resaltadas. */
+  tagMatches?: SnippetPart[][]
+  archived?: true
 }
 
 export interface SearchResult {
-  /** Carpetas que coinciden por nombre (antes que las sesiones). */
+  /** Carpetas que coinciden por nombre o etiqueta (antes que las sesiones). */
   folders: SearchFolder[]
   groups: SearchGroup[]
   total: number

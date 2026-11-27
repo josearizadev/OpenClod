@@ -3,7 +3,13 @@ import { t } from '../../i18n'
 import { Archive, FolderPlus, RefreshCw } from 'lucide-vue-next'
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { draggedSessions, isSessionsDrag } from '../../lib/session-drag'
-import { archivedCount, groupFolders, groupSessions } from '../../lib/sessions-groups'
+import {
+  archivedCount,
+  groupArchived,
+  groupFolders,
+  groupSessions,
+  type FolderGroup as FolderGroupData
+} from '../../lib/sessions-groups'
 import { useFoldersStore } from '../../stores/folders'
 import { useSessionsStore } from '../../stores/sessions'
 import FolderGroup from './FolderGroup.vue'
@@ -24,13 +30,19 @@ const timer = window.setInterval(() => (now.value = new Date()), 60_000)
 onBeforeUnmount(() => window.clearInterval(timer))
 
 const folderGroups = computed(() => groupFolders(sessions.items, folders.items))
-const groups = computed(() =>
-  groupSessions(sessions.items, now.value, sessions.showHidden, folders.items)
+const groups = computed(() => groupSessions(sessions.items, now.value, folders.items))
+/** «Archivadas»: carpetas archivadas con sus sesiones y sesiones archivadas sueltas. */
+const archivedGroup = computed(() =>
+  sessions.showHidden ? groupArchived(sessions.items, folders.items) : null
 )
 /** Entradas en el orden en que se ven: rango de `Mayús+clic` y «Seleccionar todo». */
+const openItems = (list: readonly FolderGroupData[]): string[] =>
+  list.flatMap((g) => (g.folder.collapsed ? [] : g.items.map((i) => i.sessionId)))
 const order = computed(() => [
-  ...folderGroups.value.flatMap((g) => (g.folder.collapsed ? [] : g.items.map((i) => i.sessionId))),
-  ...groups.value.flatMap((g) => g.items.map((i) => i.sessionId))
+  ...openItems(folderGroups.value),
+  ...groups.value.flatMap((g) => g.items.map((i) => i.sessionId)),
+  ...openItems(archivedGroup.value?.folders ?? []),
+  ...(archivedGroup.value?.items.map((i) => i.sessionId) ?? [])
 ])
 
 // Soltar fuera de las carpetas: las que estaban en una salen de ella.
@@ -83,7 +95,7 @@ function onKeydown(event: KeyboardEvent): void {
 }
 window.addEventListener('keydown', onKeydown)
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown))
-const archived = computed(() => archivedCount(sessions.items))
+const archived = computed(() => archivedCount(sessions.items, folders.items))
 const running = computed(() => sessions.status?.running ?? false)
 const indexError = computed(() => sessions.status?.ok === false)
 const showSkeleton = computed(
@@ -199,6 +211,31 @@ watch(
         {{ t('Suelta aquí para sacarlas de la carpeta.') }}
       </p>
     </div>
+
+    <section
+      v-if="archivedGroup && (archivedGroup.folders.length > 0 || archivedGroup.items.length > 0)"
+      class="mt-2"
+      aria-labelledby="sidebar-archived"
+    >
+      <h3 id="sidebar-archived" class="px-2 py-1 text-xs text-muted">{{ t('Archivadas') }}</h3>
+      <FolderGroup
+        v-for="group in archivedGroup.folders"
+        :key="group.folder.id"
+        :group="group"
+        :now="now"
+        archived
+        @select="onSelect"
+      />
+      <ul v-if="archivedGroup.items.length > 0" class="mt-1 flex flex-col gap-0.5">
+        <li v-for="item in archivedGroup.items" :key="item.sessionId">
+          <SessionListItem
+            :item="item"
+            :now="now"
+            @select="(range: boolean) => onSelect(item.sessionId, range)"
+          />
+        </li>
+      </ul>
+    </section>
 
     <button
       v-if="archived > 0"

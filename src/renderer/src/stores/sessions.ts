@@ -11,6 +11,7 @@ import type { ProjectColor, ProjectIcon } from '../../../shared/types'
 import { useLiveClock } from '../composables/useLiveClock'
 import { router } from '../router'
 import { useProjectsStore } from './projects'
+import { useUiStore } from './ui'
 
 /**
  * Lista de sesiones del proyecto activo y estado del índice. Se recarga al
@@ -18,6 +19,7 @@ import { useProjectsStore } from './projects'
  */
 export const useSessionsStore = defineStore('sessions', () => {
   const projects = useProjectsStore()
+  const ui = useUiStore()
   const items = ref<SessionListItem[]>([])
   const status = ref<IndexStatus | null>(null)
   /** Hay una carga de la lista en curso. */
@@ -212,10 +214,13 @@ export const useSessionsStore = defineStore('sessions', () => {
     sessionIds: readonly string[],
     folderId: string | null
   ): Promise<void> {
+    let failure: string | null = null
     for (const sessionId of sessionIds) {
       const result = await window.api.sessions.update({ sessionId, folderId })
-      if (!result.ok) error.value = result.error.message
+      if (!result.ok) failure = result.error.message
     }
+    // Aviso y no error de la lista: la recarga de abajo lo borraría (p. ej. carpeta archivada).
+    if (failure) ui.toast(failure, { tone: 'danger' })
     // Cambian de sitio en la lista: la selección ya no tiene sentido.
     clearSelection()
     await load()

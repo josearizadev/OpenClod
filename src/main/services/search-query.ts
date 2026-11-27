@@ -241,14 +241,22 @@ export function search(db: Database.Database, ctx: SearchContext, raw: SearchQue
   } else {
     list.sort((a, b) => Number(b.titleHit) - Number(a.titleHit) || a.best - b.best)
   }
-  // Carpetas por nombre, en el ámbito de la búsqueda y de proyectos importados.
+  // Carpetas cuyo nombre o etiquetas tienen cada término, en el ámbito de la búsqueda y de
+  // proyectos importados. Las archivadas también, marcadas.
   const projectsById = new Map(ctx.projects.map((p) => [p.id, p]))
   const folderHits: SearchFolder[] = []
   for (const folder of ctx.folders ?? []) {
     const owner = projectsById.get(folder.projectId)
     if (!owner || (project && owner.id !== project.id)) continue
     const name = normalizeForSearch(folder.name)
-    if (!compiled.terms.every((term) => name.includes(term))) continue
+    const tags = folder.tags ?? []
+    const normTags = tags.map(normalizeForSearch)
+    const found = (term: string): boolean =>
+      name.includes(term) || normTags.some((tag) => tag.includes(term))
+    if (!compiled.terms.every(found)) continue
+    const tagMatches = tags
+      .filter((_, i) => compiled.terms.some((term) => (normTags[i] as string).includes(term)))
+      .map((tag) => splitMatches(tag, compiled.terms))
     folderHits.push({
       id: folder.id,
       projectId: folder.projectId,
@@ -256,7 +264,10 @@ export function search(db: Database.Database, ctx: SearchContext, raw: SearchQue
       ...(folder.icon ? { icon: folder.icon } : {}),
       ...(folder.color ? { color: folder.color } : {}),
       ...(query.scope === 'all' ? { projectName: owner.name } : {}),
-      nameMatch: splitMatches(folder.name, compiled.terms)
+      nameMatch: splitMatches(folder.name, compiled.terms),
+      ...(tags.length > 0 ? { tags: [...tags] } : {}),
+      ...(tagMatches.length > 0 ? { tagMatches } : {}),
+      ...(folder.archived ? { archived: true as const } : {})
     })
   }
 

@@ -305,9 +305,25 @@ const segmented =
                   class="shrink-0 text-muted"
                   aria-hidden="true"
                 />
-                <span class="min-w-0 flex-1 truncate font-medium">
+                <span class="min-w-0 truncate font-medium">
                   <SnippetText :parts="folder.nameMatch" />
                 </span>
+                <span
+                  v-if="folder.tagMatches"
+                  class="flex min-w-0 shrink-[100] items-center gap-1 overflow-hidden"
+                  :title="folder.tags?.join(', ')"
+                >
+                  <span
+                    v-for="(parts, i) in folder.tagMatches"
+                    :key="i"
+                    class="max-w-32 min-w-0 truncate rounded-full bg-surface-hover px-1.5 text-[11px] leading-[18px] text-muted"
+                    ><SnippetText :parts="parts"
+                  /></span>
+                </span>
+                <span v-if="folder.archived" class="shrink-0 text-xs text-muted">
+                  {{ t('Archivada') }}
+                </span>
+                <span class="flex-1" aria-hidden="true" />
                 <span v-if="folder.projectName" class="shrink-0 text-xs text-muted">
                   {{ folder.projectName }}
                 </span>

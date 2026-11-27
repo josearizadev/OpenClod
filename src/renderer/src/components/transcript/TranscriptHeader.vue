@@ -20,6 +20,7 @@ import {
   TooltipTrigger
 } from 'reka-ui'
 import {
+  Archive,
   Check,
   ChevronsDownUp,
   ChevronsUpDown,
@@ -36,6 +37,7 @@ import { useLiveClock } from '../../composables/useLiveClock'
 import { relativeTime } from '../../lib/dates'
 import { isLive } from '../../lib/live'
 import { formatTokens, totalTokens } from '../../lib/tokens'
+import { useFoldersStore } from '../../stores/folders'
 import TokenBreakdown from '../sessions/TokenBreakdown.vue'
 import IconButton from '../ui/IconButton.vue'
 import SessionDetails from './SessionDetails.vue'
@@ -82,6 +84,13 @@ const live = computed(
 )
 const tokens = computed(() => formatTokens(totalTokens(props.detail.usage)))
 
+const folders = useFoldersStore()
+/** Carpeta de la sesión si está archivada: la sesión se usa igual, pero se indica. */
+const archivedFolder = computed(() => {
+  const folder = folders.byId(props.detail.folderId)
+  return folder?.archived ? folder : null
+})
+
 const filters = [
   { key: 'tools', label: t('Herramientas') },
   { key: 'thinking', label: t('Thinking') },
@@ -125,6 +134,13 @@ const menuItem =
             <span aria-hidden="true">·</span>
             <GitBranch :size="12" :stroke-width="1.75" class="shrink-0" aria-hidden="true" />
             <span class="min-w-0 truncate">{{ detail.gitBranch }}</span>
+          </template>
+          <template v-if="archivedFolder">
+            <span aria-hidden="true">·</span>
+            <Archive :size="12" :stroke-width="1.75" class="shrink-0" aria-hidden="true" />
+            <span class="min-w-0 truncate">{{
+              t('Carpeta archivada «{name}»', { name: archivedFolder.name })
+            }}</span>
           </template>
           <span aria-hidden="true">·</span>
           <TooltipRoot :delay-duration="300">

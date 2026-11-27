@@ -1,5 +1,5 @@
 import type Database from 'better-sqlite3'
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -293,5 +293,84 @@ describe('aspecto y carpetas de las sesiones', () => {
         context: 'x'.repeat(20_001)
       }).success
     ).toBe(false)
+    const folderUpdate = invokeContract['folders:update'].input
+    const id = '6f1c2b4e-8d3a-4f5b-9c7e-1a2b3c4d5e6f'
+    expect(folderUpdate.safeParse({ id, tags: ['a', 'b'], archived: true }).success).toBe(true)
+    expect(folderUpdate.safeParse({ id, archived: 'sí' }).success).toBe(false)
+    expect(folderUpdate.safeParse({ id, tags: ['x'.repeat(31)] }).success).toBe(false)
+    expect(folderUpdate.safeParse({ id, tags: ['  '] }).success).toBe(false)
+    expect(
+      folderUpdate.safeParse({ id, tags: Array.from({ length: 11 }, (_, i) => `t${i}`) }).success
+    ).toBe(false)
+    expect(create.safeParse({ projectId: id, name: 'A', tags: ['ok'] }).success).toBe(true)
+    expect(create.safeParse({ projectId: id, name: 'A', archived: true }).success).toBe(false)
+  })
+})
+
+describe('carpetas archivadas y etiquetas', () => {
+  it('crear y editar con etiquetas normalizadas; vacías borran la clave', async () => {
+    const { service, nube } = await setup()
+    const folder = service.createFolder({
+      projectId: nube,
+      name: 'Tarea',
+      tags: [' Backend ', 'backend', 'Migración  urgente', 'migracion urgente']
+    })
+    expect(folder.tags).toEqual(['Backend', 'Migración urgente'])
+    const plain = service.createFolder({ projectId: nube, name: 'Otra', tags: ['  '] })
+    expect('tags' in plain).toBe(false)
+    expect(service.updateFolder({ id: folder.id, tags: ['UI', 'ui'] }).tags).toEqual(['UI'])
+    // Sin `tags` no se tocan.
+    expect(service.updateFolder({ id: folder.id, name: 'Tarea 2' }).tags).toEqual(['UI'])
+    expect('tags' in service.updateFolder({ id: folder.id, tags: [] })).toBe(false)
+  })
+
+  it('archivar marca solo la carpeta y no toca los datos de sus sesiones', async () => {
+    const { store, service, nube } = await setup()
+    const folder = service.createFolder({ projectId: nube, name: 'Tarea' })
+    service.update({ sessionId: CONTINUATION, folderId: folder.id, hidden: true })
+    service.update({ sessionId: NUBE_RECENT, folderId: folder.id })
+    const meta = store.get().sessionMeta
+    expect(service.updateFolder({ id: folder.id, archived: true }).archived).toBe(true)
+    expect(store.get().sessionMeta).toEqual(meta)
+    // Las sesiones siguen en la carpeta (la lista la coloca en «Archivadas»).
+    expect(service.sessions(nube).find((s) => s.sessionId === NUBE_RECENT)?.folderId).toBe(
+      folder.id
+    )
+    expect(service.session(NUBE_RECENT)?.folderId).toBe(folder.id)
+    const back = service.updateFolder({ id: folder.id, archived: false })
+    expect('archived' in back).toBe(false)
+    expect(store.get().sessionMeta).toEqual(meta)
+  })
+
+  it('una carpeta archivada no admite sesiones nuevas ni movidas', async () => {
+    const { store, service, nube } = await setup()
+    const folder = service.createFolder({ projectId: nube, name: 'Tarea' })
+    service.updateFolder({ id: folder.id, archived: true })
+    expect(() => service.update({ sessionId: CONTINUATION, folderId: folder.id })).toThrow(
+      expect.objectContaining({ code: 'PROTECTED' })
+    )
+    expect(() =>
+      service.update({ sessionId: CONTINUATION, folderId: '00000000-0000-4000-8000-000000000000' })
+    ).toThrow(expect.objectContaining({ code: 'NOT_FOUND' }))
+    // Sacarla de la carpeta sí se puede.
+    expect(service.update({ sessionId: CONTINUATION, folderId: null })).not.toBeNull()
+    service.assignFolder('sesion-nueva', folder.id)
+    expect(store.get().sessionMeta['sesion-nueva']).toBeUndefined()
+  })
+
+  it('un state.json sin los campos nuevos carga igual', async () => {
+    const { root } = await setup()
+    const path = join(root, 'v19.json')
+    const folder = {
+      id: '11111111-1111-4111-8111-111111111111',
+      projectId: '6f1c2b4e-8d3a-4f5b-9c7e-1a2b3c4d5e6f',
+      name: 'Antigua',
+      context: '',
+      createdAt: '2026-10-14T10:00:00.000Z',
+      collapsed: true
+    }
+    writeFileSync(path, JSON.stringify({ sessionFolders: [folder] }))
+    const store = createAppStore(path, quiet)
+    expect(store.get().sessionFolders).toEqual([folder])
   })
 })

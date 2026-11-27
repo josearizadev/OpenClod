@@ -6,12 +6,15 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator
 } from 'reka-ui'
-import { Pencil, SquarePen, Trash2 } from 'lucide-vue-next'
+import { Archive, ArchiveRestore, Pencil, SquarePen, Trash2 } from 'lucide-vue-next'
 import { computed } from 'vue'
 import type { SessionFolder } from '../../../../shared/types'
 import { useFoldersStore } from '../../stores/folders'
 
-/** Acciones de una carpeta: Nueva sesión en esta carpeta · Editar… · Eliminar…. */
+/**
+ * Acciones de una carpeta: Nueva sesión en esta carpeta · Editar… · Archivar · Eliminar….
+ * Archivada: Editar… · Desarchivar · Eliminar….
+ */
 const props = defineProps<{ kind: 'dropdown' | 'context'; folder: SessionFolder }>()
 
 const folders = useFoldersStore()
@@ -35,13 +38,31 @@ const itemClass =
 </script>
 
 <template>
-  <component :is="Item" :class="itemClass" @select="folders.newSessionIn(folder.id)">
+  <component
+    :is="Item"
+    v-if="!folder.archived"
+    :class="itemClass"
+    @select="folders.newSessionIn(folder.id)"
+  >
     <SquarePen :size="16" :stroke-width="1.75" aria-hidden="true" />
     {{ t('Nueva sesión en esta carpeta') }}
   </component>
   <component :is="Item" :class="itemClass" @select="edit">
     <Pencil :size="16" :stroke-width="1.75" aria-hidden="true" />
     {{ t('Editar carpeta…') }}
+  </component>
+  <component
+    :is="Item"
+    v-if="folder.archived"
+    :class="itemClass"
+    @select="folders.unarchive(folder.id)"
+  >
+    <ArchiveRestore :size="16" :stroke-width="1.75" aria-hidden="true" />
+    {{ t('Desarchivar carpeta') }}
+  </component>
+  <component :is="Item" v-else :class="itemClass" @select="folders.archive(folder.id)">
+    <Archive :size="16" :stroke-width="1.75" aria-hidden="true" />
+    {{ t('Archivar carpeta') }}
   </component>
   <component :is="Separator" class="my-1 h-px bg-border" />
   <component :is="Item" :class="[itemClass, 'text-danger']" @select="askRemove">

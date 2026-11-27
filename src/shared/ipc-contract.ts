@@ -52,6 +52,7 @@ import {
 import {
   AppCommandSchema,
   FOLDER_CONTEXT_MAX,
+  FolderTagSchema,
   ProjectColorSchema,
   ProjectIconSchema,
   SessionFolderSchema,
@@ -73,6 +74,7 @@ import {
   type MentionEntry
 } from './files'
 import type { GitInfo } from './git'
+import { FOLDER_TAG_COUNT } from './folder-tags'
 import {
   ProjectChromeInputSchema,
   ProjectSettingsReadInputSchema,
@@ -243,12 +245,13 @@ export const invokeContract = {
         name: z.string().trim().min(1).max(100),
         icon: ProjectIconSchema.optional(),
         color: ProjectColorSchema.optional(),
-        context: z.string().max(FOLDER_CONTEXT_MAX).optional()
+        context: z.string().max(FOLDER_CONTEXT_MAX).optional(),
+        tags: z.array(FolderTagSchema).max(FOLDER_TAG_COUNT).optional()
       })
       .strict(),
     output: SessionFolderSchema
   },
-  /** `null` en icono o color lo quita. */
+  /** `null` en icono o color lo quita; `tags` sustituye la lista. */
   'folders:update': {
     input: z
       .object({
@@ -257,7 +260,9 @@ export const invokeContract = {
         icon: ProjectIconSchema.nullable().optional(),
         color: ProjectColorSchema.nullable().optional(),
         context: z.string().max(FOLDER_CONTEXT_MAX).optional(),
-        collapsed: z.boolean().optional()
+        collapsed: z.boolean().optional(),
+        tags: z.array(FolderTagSchema).max(FOLDER_TAG_COUNT).optional(),
+        archived: z.boolean().optional()
       })
       .strict(),
     output: SessionFolderSchema

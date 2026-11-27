@@ -4,15 +4,13 @@ import { groupByDate, type DateGroup } from './dates'
 import { t } from '../i18n'
 
 /**
- * Grupos de la lista de sesiones: «Favoritas» primero y
- * después los grupos por fecha con el resto. Las archivadas (`hidden`) no salen en ninguno:
- * con `showArchived` van todas juntas en «Archivadas», al final. Las que están en una carpeta
- * (de `folders`) solo salen en su carpeta (`groupFolders`).
+ * Grupos de la lista de sesiones: «Favoritas» primero y después los grupos por fecha con el
+ * resto. Las archivadas (`hidden`) no salen en ninguno (van en «Archivadas», `groupArchived`).
+ * Las que están en una carpeta (de `folders`, archivada o no) solo salen en su carpeta.
  */
 export function groupSessions(
   items: readonly SessionListItem[],
   now: Date,
-  showArchived: boolean,
   folders: readonly Pick<SessionFolder, 'id'>[] = []
 ): DateGroup<SessionListItem>[] {
   const inFolder = new Set(folders.map((f) => f.id))
@@ -23,8 +21,6 @@ export function groupSessions(
   const rest = visible.filter((item) => !item.favorite)
   const groups = groupByDate(rest, now, (item) => item.updatedAt)
   if (favorites.length > 0) groups.unshift({ label: t('Favoritas'), items: favorites })
-  const archived = showArchived ? items.filter((item) => item.hidden) : []
-  if (archived.length > 0) groups.push({ label: t('Archivadas'), items: archived })
   return groups
 }
 
@@ -36,8 +32,8 @@ export interface FolderGroup {
   activity: string
 }
 
-/** Carpetas con sus sesiones, la de actividad más reciente primero. */
-export function groupFolders(
+/** Las carpetas dadas con sus sesiones no archivadas, la de actividad más reciente primero. */
+function withSessions(
   items: readonly SessionListItem[],
   folders: readonly SessionFolder[]
 ): FolderGroup[] {
@@ -57,7 +53,38 @@ export function groupFolders(
     .sort((a, b) => b.activity.localeCompare(a.activity))
 }
 
-/** Nº de sesiones archivadas por el usuario («Archivadas (N)»). */
-export function archivedCount(items: readonly SessionListItem[]): number {
-  return items.filter((item) => item.hidden).length
+/** Carpetas activas (no archivadas) con sus sesiones, la de actividad más reciente primero. */
+export function groupFolders(
+  items: readonly SessionListItem[],
+  folders: readonly SessionFolder[]
+): FolderGroup[] {
+  return withSessions(
+    items,
+    folders.filter((f) => !f.archived)
+  )
+}
+
+/**
+ * Contenido de «Archivadas»: las carpetas archivadas con sus sesiones y las sesiones archivadas
+ * sueltas (estén o no en una carpeta), en el orden de la lista.
+ */
+export function groupArchived(
+  items: readonly SessionListItem[],
+  folders: readonly SessionFolder[]
+): { folders: FolderGroup[]; items: SessionListItem[] } {
+  return {
+    folders: withSessions(
+      items,
+      folders.filter((f) => f.archived)
+    ),
+    items: items.filter((item) => item.hidden)
+  }
+}
+
+/** Elementos de «Archivadas (N)»: carpetas archivadas y sesiones archivadas sueltas. */
+export function archivedCount(
+  items: readonly SessionListItem[],
+  folders: readonly Pick<SessionFolder, 'archived'>[] = []
+): number {
+  return folders.filter((f) => f.archived).length + items.filter((item) => item.hidden).length
 }

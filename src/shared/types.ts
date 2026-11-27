@@ -3,6 +3,7 @@ import { UsagePeriodSchema, UsageScopeSchema, type LimitsSnapshot } from './usag
 import { SearchScopeSchema } from './search'
 import { ChatCommandSchema, ChatModelSchema, SavedChatModeSchema } from './chat'
 import { LanguageSchema } from './i18n'
+import { FOLDER_TAG_COUNT, FOLDER_TAG_MAX } from './folder-tags'
 
 /** Preferencia de tema. `system` sigue el tema del sistema operativo. */
 export const ThemeSchema = z.enum(['system', 'light', 'dark'])
@@ -224,6 +225,9 @@ export type SessionMeta = z.infer<typeof SessionMetaSchema>
 /** Máximo del contexto de una carpeta. */
 export const FOLDER_CONTEXT_MAX = 20_000
 
+/** Etiqueta de una carpeta de sesiones (texto libre). */
+export const FolderTagSchema = z.string().trim().min(1).max(FOLDER_TAG_MAX)
+
 /** Carpeta de sesiones de un proyecto: agrupa sesiones de una misma tarea y lleva un contexto. */
 export const SessionFolderSchema = z.object({
   id: z.string().uuid(),
@@ -235,7 +239,11 @@ export const SessionFolderSchema = z.object({
   context: z.string().max(FOLDER_CONTEXT_MAX),
   /** ISO. */
   createdAt: z.string(),
-  collapsed: z.literal(true).optional()
+  collapsed: z.literal(true).optional(),
+  /** Archivada: fuera de la lista principal, con sus sesiones, en «Archivadas». */
+  archived: z.literal(true).optional(),
+  /** Etiquetas del usuario; no se mandan a Claude Code. */
+  tags: z.array(FolderTagSchema).max(FOLDER_TAG_COUNT).optional()
 })
 export type SessionFolder = z.infer<typeof SessionFolderSchema>
 

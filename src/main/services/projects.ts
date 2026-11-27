@@ -28,6 +28,7 @@ import {
   type IndexedListItem
 } from './index-queries'
 import { isInside, normalizePath, pathKey } from './paths'
+import { normalizeTags } from '../../shared/folder-tags'
 import { t } from '../i18n'
 
 /**
@@ -113,9 +114,10 @@ export interface FolderCreate {
   icon?: ProjectIcon | undefined
   color?: ProjectColor | undefined
   context?: string | undefined
+  tags?: string[] | undefined
 }
 
-/** `null` en icono o color lo quita. */
+/** `null` en icono o color lo quita; `tags` sustituye la lista (vacía la borra). */
 export interface FolderPatch {
   id: string
   name?: string | undefined
@@ -123,6 +125,9 @@ export interface FolderPatch {
   color?: ProjectColor | null | undefined
   context?: string | undefined
   collapsed?: boolean | undefined
+  tags?: string[] | undefined
+  /** Solo marca la carpeta: no toca los datos de sus sesiones. */
+  archived?: boolean | undefined
 }
 
 /** `title` vacío o `null` vuelve al título calculado; `null` en el resto, lo quita. */
@@ -234,6 +239,11 @@ export function createProjectsService(options: ProjectsServiceOptions): Projects
   /** La carpeta existe (la lista, además, solo acepta las de su proyecto). */
   function folderExists(folderId: string): boolean {
     return store.get().sessionFolders.some((f) => f.id === folderId)
+  }
+
+  /** Admite sesiones: existe y no está archivada. */
+  function folderUsable(folderId: string): boolean {
+    return store.get().sessionFolders.some((f) => f.id === folderId && !f.archived)
   }
 
   function projects(): Project[] {
@@ -456,7 +466,10 @@ export function createProjectsService(options: ProjectsServiceOptions): Projects
       if (!reader) return null
       const conversationId = conversationOf(reader, sessionId)
       if (!conversationId) return null
-      if (patch.folderId && !folderExists(patch.folderId)) {
+      if (patch.folderId && !folderUsable(patch.folderId)) {
+        if (folderExists(patch.folderId)) {
+          throw new ProjectError('PROTECTED', t('La carpeta está archivada.'))
+        }
         throw new ProjectError('NOT_FOUND', t('La carpeta no existe.'))
       }
       const sessionMeta = writeMeta(conversationId, patch)
@@ -503,7 +516,7 @@ export function createProjectsService(options: ProjectsServiceOptions): Projects
     },
 
     assignFolder(conversationId, folderId) {
-      if (folderExists(folderId)) writeMeta(conversationId, { folderId })
+      if (folderUsable(folderId)) writeMeta(conversationId, { folderId })
     },
 
     clearFolders(conversationIds) {
@@ -519,8 +532,9 @@ export function createProjectsService(options: ProjectsServiceOptions): Projects
       return store.get().sessionFolders.filter((f) => f.projectId === projectId)
     },
 
-    createFolder({ projectId, name, icon, color, context }) {
+    createFolder({ projectId, name, icon, color, context, tags }) {
       find(projectId)
+      const clean = normalizeTags(tags ?? [])
       const folder: SessionFolder = {
         id: randomUUID(),
         projectId,
@@ -528,13 +542,14 @@ export function createProjectsService(options: ProjectsServiceOptions): Projects
         ...(icon ? { icon } : {}),
         ...(color ? { color } : {}),
         context: context ?? '',
-        createdAt: now()
+        createdAt: now(),
+        ...(clean.length > 0 ? { tags: clean } : {})
       }
       store.set({ sessionFolders: [...store.get().sessionFolders, folder] })
       return folder
     },
 
-    updateFolder({ id, name, icon, color, context, collapsed }) {
+    updateFolder({ id, name, icon, color, context, collapsed, tags, archived }) {
       const all = store.get().sessionFolders
       const current = all.find((f) => f.id === id)
       if (!current) throw new ProjectError('NOT_FOUND', t('La carpeta no existe.'))
@@ -552,6 +567,15 @@ export function createProjectsService(options: ProjectsServiceOptions): Projects
       if (collapsed !== undefined) {
         if (collapsed) next.collapsed = true
         else delete next.collapsed
+      }
+      if (tags !== undefined) {
+        const clean = normalizeTags(tags)
+        if (clean.length > 0) next.tags = clean
+        else delete next.tags
+      }
+      if (archived !== undefined) {
+        if (archived) next.archived = true
+        else delete next.archived
       }
       store.set({ sessionFolders: all.map((f) => (f.id === id ? next : f)) })
       return next

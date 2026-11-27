@@ -283,3 +283,56 @@ describe('carpetas en la búsqueda', () => {
     expect(result.groups.find((g) => g.entryId === B)?.folderName).toBeUndefined()
   })
 })
+
+describe('etiquetas y carpetas archivadas en la búsqueda', () => {
+  const uno = projects[0]!.id
+  const folders: SessionFolder[] = [
+    {
+      id: 'f0000000-0000-4000-8000-000000000011',
+      projectId: uno,
+      name: 'Migración del login',
+      context: '',
+      createdAt: '',
+      tags: ['Backend', 'Autenticación', 'urgente']
+    },
+    {
+      id: 'f0000000-0000-4000-8000-000000000012',
+      projectId: uno,
+      name: 'Rediseño',
+      context: '',
+      createdAt: '',
+      tags: ['frontend'],
+      archived: true
+    }
+  ]
+  const find = (text: string): ReturnType<typeof search> =>
+    search(
+      db,
+      { projects, sessionMeta: meta, folders },
+      { text, scope: 'all', author: 'all', sort: 'relevance', includeHidden: false }
+    )
+
+  it('encuentra por etiqueta, sin tildes, y resalta solo las que coinciden', () => {
+    const [hit] = find('autenticacion').folders
+    expect(hit).toMatchObject({ name: 'Migración del login', tags: folders[0]!.tags })
+    expect(hit?.nameMatch.some((p) => p.match)).toBe(false)
+    expect(hit?.tagMatches).toEqual([[{ text: 'Autenticación', match: true }]])
+  })
+
+  it('cada término vale en el nombre o en una etiqueta', () => {
+    const [hit] = find('login backend').folders
+    expect(hit?.name).toBe('Migración del login')
+    expect(hit?.nameMatch.some((p) => p.match)).toBe(true)
+    expect(hit?.tagMatches).toHaveLength(1)
+    expect(find('login frontend').folders).toEqual([])
+    // Solo por el nombre: sin `tagMatches`.
+    expect(find('migracion').folders[0]?.tagMatches).toBeUndefined()
+  })
+
+  it('incluye las archivadas, marcadas', () => {
+    expect(find('frontend').folders).toEqual([
+      expect.objectContaining({ name: 'Rediseño', archived: true })
+    ])
+    expect(find('backend').folders[0]?.archived).toBeUndefined()
+  })
+})

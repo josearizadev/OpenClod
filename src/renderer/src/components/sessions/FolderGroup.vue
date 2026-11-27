@@ -17,14 +17,15 @@ import type { FolderGroup } from '../../lib/sessions-groups'
 import { useFoldersStore } from '../../stores/folders'
 import { useSessionsStore } from '../../stores/sessions'
 import FolderMenu from './FolderMenu.vue'
+import FolderTags from './FolderTags.vue'
 import SessionListItem from './SessionListItem.vue'
 import SessionLook from './SessionLook.vue'
 
 /**
  * Carpeta de la lista: cabecera plegable (icono, nombre, nº de sesiones y acciones) y sus
- * sesiones. Soltar sesiones encima las mete en ella.
+ * sesiones. Soltar sesiones encima las mete en ella, salvo si está archivada (`archived`).
  */
-const props = defineProps<{ group: FolderGroup; now: Date }>()
+const props = defineProps<{ group: FolderGroup; now: Date; archived?: boolean }>()
 const emit = defineEmits<{ select: [sessionId: string, range: boolean] }>()
 
 const folders = useFoldersStore()
@@ -34,24 +35,26 @@ const over = ref(false)
 let depth = 0
 
 function onDragEnter(event: DragEvent): void {
-  if (!isSessionsDrag(event)) return
+  if (props.archived || !isSessionsDrag(event)) return
   event.preventDefault()
   depth += 1
   over.value = true
 }
 
 function onDragOver(event: DragEvent): void {
-  if (!isSessionsDrag(event)) return
+  if (props.archived || !isSessionsDrag(event)) return
   event.preventDefault()
   if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
 }
 
 function onDragLeave(): void {
+  if (props.archived) return
   depth = Math.max(0, depth - 1)
   if (depth === 0) over.value = false
 }
 
 function onDrop(event: DragEvent): void {
+  if (props.archived) return
   depth = 0
   over.value = false
   const ids = draggedSessions(event)
@@ -97,7 +100,7 @@ const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-
         <div class="group relative">
           <button
             type="button"
-            class="no-drag flex h-8 w-full items-center gap-1.5 rounded-item pr-8 pl-1 text-left transition-colors duration-150 hover:bg-surface-hover"
+            class="no-drag @container flex h-8 w-full items-center gap-1.5 rounded-item pr-8 pl-1 text-left transition-colors duration-150 hover:bg-surface-hover"
             :aria-expanded="!group.folder.collapsed"
             :title="group.folder.name"
             @click="folders.toggle(group.folder.id)"
@@ -123,9 +126,10 @@ const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-
               class="shrink-0 text-muted"
               aria-hidden="true"
             />
-            <span class="min-w-0 flex-1 truncate font-medium">{{ group.folder.name }}</span>
+            <span class="min-w-0 truncate font-medium">{{ group.folder.name }}</span>
+            <FolderTags :tags="group.folder.tags ?? []" />
             <span
-              class="shrink-0 text-xs text-muted tabular-nums"
+              class="ml-auto shrink-0 pl-0.5 text-xs text-muted tabular-nums"
               :aria-label="t('{n} sesiones', { n: group.items.length })"
               >{{ group.items.length }}</span
             >
@@ -167,7 +171,7 @@ const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-
         />
       </li>
       <li v-if="group.items.length === 0" class="px-2 py-1 text-xs text-muted">
-        {{ t('Arrastra sesiones aquí o usa «Mover a carpeta».') }}
+        {{ archived ? t('Sin sesiones') : t('Arrastra sesiones aquí o usa «Mover a carpeta».') }}
       </li>
     </ul>
   </div>
