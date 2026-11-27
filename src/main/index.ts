@@ -56,6 +56,7 @@ import workerPath from './services/index-worker?modulePath'
 import { ProjectError, createProjectsService } from './services/projects'
 import { trashSessions } from './services/session-trash'
 import { moveSessions } from './services/session-move'
+import { checkRelocate, relocateProject, type RelocateDeps } from './services/project-relocate'
 import { initLogger, logger } from './services/logger'
 import { createTranscriptService } from './services/transcript'
 import { createTranscriptFollower } from './services/transcript-follower'
@@ -569,25 +570,32 @@ app.whenReady().then(() => {
         return { trashed: outcome.trashed, skipped: outcome.skipped }
       }
     : undefined
+  // En Windows, una carpeta `<id>/` vigilada no se puede renombrar: la vigilancia se pausa.
+  const withWatcherPaused = async <T>(fn: () => Promise<T>): Promise<T> => {
+    const watching = watcher.status().state === 'watching'
+    if (watching) await watcher.pause()
+    try {
+      return await fn()
+    } finally {
+      if (watching) watcher.start()
+    }
+  }
   // Mover conversaciones: sus archivos a la carpeta del destino y la reasignación a `state.json`.
   const move = reader
     ? async (sessionIds: string[], projectId: string) => {
         const project = store.get().projects.find((p) => p.id === projectId)
         if (!project) throw new ProjectError('NOT_FOUND', t('El proyecto no existe.'))
-        // En Windows, una carpeta `<id>/` vigilada no se puede renombrar: la vigilancia se pausa.
         // Las carpetas son del proyecto: al cambiar de proyecto, la sesión sale de la suya.
         const conversations = projectsService.conversationsOf(sessionIds)
-        const watching = watcher.status().state === 'watching'
-        if (watching) await watcher.pause()
-        const outcome = await moveSessions(sessionIds, project.path, {
-          reader,
-          projectsDir: projectsDirOf(claudeDir()),
-          chatState: (id) => chat.chatState(id),
-          closeChat: (id) => chat.close(id),
-          log: logger
-        }).finally(() => {
-          if (watching) watcher.start()
-        })
+        const outcome = await withWatcherPaused(() =>
+          moveSessions(sessionIds, project.path, {
+            reader,
+            projectsDir: projectsDirOf(claudeDir()),
+            chatState: (id) => chat.chatState(id),
+            closeChat: (id) => chat.close(id),
+            log: logger
+          })
+        )
         if (outcome.sessions.length > 0) {
           const movedConversations = new Set(projectsService.conversationsOf(outcome.sessions))
           projectsService.clearFolders(conversations.filter((c) => movedConversations.has(c)))
@@ -603,7 +611,40 @@ app.whenReady().then(() => {
         return { moved: outcome.moved, skipped: outcome.skipped }
       }
     : undefined
-  registerProjectsIpc(projectsService, transcripts, follower, trash, move)
+  // Cambiar la carpeta de un proyecto: conversaciones y memoria a la carpeta de la ruta nueva.
+  const relocateDeps = (): RelocateDeps | null =>
+    reader
+      ? {
+          reader,
+          projectsDir: projectsDirOf(claudeDir()),
+          project: (id) => projectsService.get(id),
+          view: (id) => projectsService.view(id),
+          checkTarget: (id, path) => projectsService.checkTarget(id, path),
+          repoint: (id, path, ids) => projectsService.repoint(id, path, ids),
+          busyIn: (cwd) => chat.busyIn(cwd),
+          chatState: (id) => chat.chatState(id),
+          closeChat: (id) => chat.close(id),
+          paused: withWatcherPaused,
+          refresh: async () => {
+            await indexService?.refresh()
+          },
+          log: logger
+        }
+      : null
+  const relocate = reader
+    ? {
+        check: (id: string, path: string) => checkRelocate(id, path, relocateDeps()!),
+        run: async (id: string, path: string) => {
+          const result = await relocateProject(id, path, relocateDeps()!)
+          logger.info(
+            'projects',
+            `Carpeta cambiada: ${result.moved.length} conversaciones movidas, ${result.skipped.length} pendientes, memoria ${result.memory}`
+          )
+          return result
+        }
+      }
+    : undefined
+  registerProjectsIpc(projectsService, transcripts, follower, trash, move, relocate)
   registerFilesIpc({
     ...rootDeps,
     git,

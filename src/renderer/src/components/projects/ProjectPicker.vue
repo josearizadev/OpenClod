@@ -11,7 +11,15 @@ import {
   PopoverTrigger,
   type AcceptableValue
 } from 'reka-ui'
-import { Check, ChevronsUpDown, FolderPlus, FolderSearch, Pencil, X } from 'lucide-vue-next'
+import {
+  Check,
+  ChevronsUpDown,
+  FolderPen,
+  FolderPlus,
+  FolderSearch,
+  Pencil,
+  X
+} from 'lucide-vue-next'
 import { computed, nextTick, ref, watch } from 'vue'
 import type { ProjectView } from '../../../../shared/projects'
 import { useShortcut } from '../../composables/useShortcut'
@@ -104,6 +112,13 @@ async function onPick(value: AcceptableValue | AcceptableValue[] | undefined): P
 function requestEdit(project: ProjectView): void {
   open.value = false
   projects.startEditing(project)
+}
+
+async function requestRelocate(project: ProjectView): Promise<void> {
+  open.value = false
+  const outcome = await projects.askRelocate(project)
+  if (outcome === 'unchanged') ui.toast(t('El proyecto ya usa esa carpeta.'))
+  else if (typeof outcome === 'object') ui.toast(outcome.error, { tone: 'danger' })
 }
 
 function requestRemove(project: ProjectView): void {
@@ -202,6 +217,19 @@ defineExpose({ show })
                   @keydown.space.stop.prevent="requestEdit(project)"
                 >
                   <Pencil :size="14" :stroke-width="1.75" />
+                </button>
+                <button
+                  v-if="project.kind !== 'computer'"
+                  type="button"
+                  :aria-label="t('Cambiar carpeta de {name}', { name: project.name })"
+                  :title="t('Cambiar carpeta…')"
+                  class="inline-flex size-6 shrink-0 items-center justify-center rounded-[6px] text-muted opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-data-[highlighted]:opacity-100 hover:text-text focus-visible:opacity-100"
+                  @pointerdown.stop
+                  @click.stop="requestRelocate(project)"
+                  @keydown.enter.stop.prevent="requestRelocate(project)"
+                  @keydown.space.stop.prevent="requestRelocate(project)"
+                >
+                  <FolderPen :size="14" :stroke-width="1.75" />
                 </button>
                 <button
                   v-if="project.kind !== 'computer'"

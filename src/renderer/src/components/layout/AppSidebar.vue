@@ -3,6 +3,7 @@ import { t } from '../../i18n'
 import {
   Activity,
   Download,
+  FolderPen,
   FolderPlus,
   Gauge,
   FolderSearch,
@@ -23,6 +24,7 @@ import { useUpdateStore } from '../../stores/update'
 import DiscoverProjectsDialog from '../projects/DiscoverProjectsDialog.vue'
 import ProjectEditDialog from '../projects/ProjectEditDialog.vue'
 import ProjectMenu from '../projects/ProjectMenu.vue'
+import ProjectRelocateDialog from '../projects/ProjectRelocateDialog.vue'
 import ProjectPicker from '../projects/ProjectPicker.vue'
 import SessionList from '../sessions/SessionList.vue'
 import ConfirmDialog from '../ui/ConfirmDialog.vue'
@@ -46,6 +48,14 @@ const confirmOpen = ref(false)
 function askRemove(project: ProjectView): void {
   removing.value = project
   confirmOpen.value = true
+}
+
+/** Acceso directo cuando la carpeta del proyecto activo ya no existe. */
+async function relocateActive(): Promise<void> {
+  if (!projects.active) return
+  const outcome = await projects.askRelocate(projects.active)
+  if (outcome === 'unchanged') ui.toast(t('El proyecto ya usa esa carpeta.'))
+  else if (typeof outcome === 'object') ui.toast(outcome.error, { tone: 'danger' })
 }
 
 async function confirmRemove(): Promise<void> {
@@ -118,7 +128,18 @@ async function confirmRemove(): Promise<void> {
           @remove="askRemove"
         />
       </div>
-      <ProjectMenu v-if="!ui.sidebarCollapsed && projects.active && !projects.active.missing" />
+      <button
+        v-if="!ui.sidebarCollapsed && projects.active?.missing"
+        type="button"
+        :aria-label="t('Cambiar carpeta…')"
+        :title="t('Cambiar carpeta…')"
+        class="no-drag inline-flex size-8 shrink-0 items-center justify-center rounded-item text-warning transition-colors duration-150 hover:bg-surface-hover"
+        @click="relocateActive"
+      >
+        <FolderPen :size="18" :stroke-width="1.75" />
+      </button>
+      <!-- También sin carpeta: sus Ajustes permiten restablecerla. -->
+      <ProjectMenu v-if="!ui.sidebarCollapsed && projects.active" />
     </div>
 
     <div v-if="!ui.sidebarCollapsed" class="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
@@ -235,5 +256,6 @@ async function confirmRemove(): Promise<void> {
       @confirm="confirmRemove"
     />
     <ProjectEditDialog />
+    <ProjectRelocateDialog />
   </aside>
 </template>

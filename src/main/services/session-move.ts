@@ -20,6 +20,12 @@ export interface MoveDeps {
   chatState(sessionId: string): 'active' | 'idle' | null
   closeChat(sessionId: string): Promise<void>
   log?: { warn(scope: string, message: string): void }
+  /**
+   * Carpeta de `projects/` de destino ya calculada. Sin ella se usa la que ya usan las sesiones
+   * del destino o la de su ruta; al cambiar la carpeta de un proyecto hay que fijarla, porque la
+   * más usada podría ser todavía la anterior.
+   */
+  folder?: string
   /** Para tests: `rename` de `node:fs/promises`. */
   rename?: (from: string, to: string) => Promise<void>
 }
@@ -69,7 +75,7 @@ export async function moveSessions(
   )
   const outcome: MoveOutcome = { moved: [], skipped: [], sessions: [] }
 
-  const folder = destinationFolder(deps.reader, cwd)
+  const folder = deps.folder ?? destinationFolder(deps.reader, cwd)
   const target: string = folder ? join(deps.projectsDir, folder) : ''
   if (!folder || !isInside(target, deps.projectsDir) || basename(target) !== folder) {
     for (const sessionId of new Set(sessionIds)) {

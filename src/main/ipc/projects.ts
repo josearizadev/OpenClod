@@ -1,7 +1,12 @@
 import { ProjectError, type ProjectsService } from '../services/projects'
 import { TranscriptReadError, type TranscriptService } from '../services/transcript'
 import type { TranscriptFollower } from '../services/transcript-follower'
-import type { SessionMoveResult, SessionTrashResult } from '../../shared/projects'
+import type {
+  ProjectRelocateCheck,
+  ProjectRelocateResult,
+  SessionMoveResult,
+  SessionTrashResult
+} from '../../shared/projects'
 import { handle, IpcError } from './handle'
 import { t } from '../i18n'
 
@@ -27,13 +32,25 @@ export function registerProjectsIpc(
   transcripts: TranscriptService,
   follower?: TranscriptFollower,
   trash?: (sessionIds: string[]) => Promise<SessionTrashResult>,
-  move?: (sessionIds: string[], projectId: string) => Promise<SessionMoveResult>
+  move?: (sessionIds: string[], projectId: string) => Promise<SessionMoveResult>,
+  relocate?: {
+    check(id: string, path: string): Promise<ProjectRelocateCheck>
+    run(id: string, path: string): Promise<ProjectRelocateResult>
+  }
 ): void {
   handle('projects:list', () => service.list())
   handle('projects:import', ({ path }) => guarded(() => service.import(path)))
   handle('projects:importMany', ({ paths }) => guarded(() => service.importMany(paths)))
   handle('projects:remove', ({ id }) => guarded(() => service.remove(id)))
   handle('projects:customize', (input) => guarded(() => service.customize(input)))
+  handle('projects:relocateCheck', ({ id, path }) => {
+    if (!relocate) throw new IpcError('INTERNAL', t('El índice no está disponible.'))
+    return guarded(() => relocate.check(id, path))
+  })
+  handle('projects:relocate', ({ id, path }) => {
+    if (!relocate) throw new IpcError('INTERNAL', t('El índice no está disponible.'))
+    return guarded(() => relocate.run(id, path))
+  })
   handle('projects:select', ({ id }) => guarded(() => service.select(id)))
   handle('projects:active', () => service.active())
   handle('projects:discover', () => service.discover())

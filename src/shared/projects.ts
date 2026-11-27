@@ -112,6 +112,29 @@ export const SessionMoveResultSchema = z.object({
 })
 export type SessionMoveResult = z.infer<typeof SessionMoveResultSchema>
 
+/** Lo que se muestra antes de cambiar la carpeta de un proyecto. */
+export const ProjectRelocateCheckSchema = z.object({
+  /** Ruta nueva normalizada. */
+  path: z.string(),
+  /** Es la ruta actual: solo se reintentan las conversaciones pendientes. */
+  sameFolder: z.boolean(),
+  /** Conversaciones que se moverán. */
+  conversations: z.number(),
+  /** Escritura más reciente (ms) de las que se moverán. */
+  lastWriteAt: z.number().optional()
+})
+export type ProjectRelocateCheck = z.infer<typeof ProjectRelocateCheckSchema>
+
+/** Resultado del cambio: `moved`/`skipped` van por conversación (un id de sesión de cada una). */
+export const ProjectRelocateResultSchema = z.object({
+  project: ProjectViewSchema,
+  moved: z.array(z.string()),
+  skipped: SessionMoveResultSchema.shape.skipped,
+  /** Memoria de Claude Code: `conflict` = el destino ya tenía y no se tocó ninguna. */
+  memory: z.enum(['moved', 'none', 'conflict', 'failed'])
+})
+export type ProjectRelocateResult = z.infer<typeof ProjectRelocateResultSchema>
+
 export const LastPassSchema = z.object({
   finishedAt: z.string(),
   durationMs: z.number(),

@@ -262,6 +262,38 @@ export function conversationOf(db: Database.Database, sessionId: string): string
   )
 }
 
+/** Una sesión del índice con su carpeta de `projects/`, para cambiar la carpeta del proyecto. */
+export interface ProjectSessionFile {
+  sessionId: string
+  conversationId: string
+  /** Carpeta de `projects/` donde está su `.jsonl`. */
+  folder: string
+  /** `mtime` más reciente (ms) de sus archivos. */
+  lastWrite: number | null
+}
+
+/** Todas las sesiones de un proyecto, no solo las entradas de la lista. */
+export function projectSessionFiles(
+  db: Database.Database,
+  projectKey: string
+): ProjectSessionFile[] {
+  return db
+    .prepare<
+      [string],
+      { session_id: string; conversation_id: string; folder: string; last_write: number | null }
+    >(
+      `SELECT s.session_id, s.conversation_id, s.folder, ${LAST_WRITE}
+       FROM sessions s WHERE s.project_key = ?`
+    )
+    .all(projectKey)
+    .map((row) => ({
+      sessionId: row.session_id,
+      conversationId: row.conversation_id,
+      folder: row.folder,
+      lastWrite: row.last_write
+    }))
+}
+
 export interface ProjectStats {
   sessionCount: number
   lastActivityAt: string | null

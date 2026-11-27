@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { t } from '../i18n'
-import { Plus, X } from 'lucide-vue-next'
+import { FolderOpen, Plus, TriangleAlert, X } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { MODE_LABELS, type ChatMode } from '../../../shared/chat'
@@ -51,6 +51,31 @@ async function load(): Promise<void> {
 }
 
 watch(projectId, () => void load())
+// Tras cambiar la carpeta, el archivo personal es el de la ruta nueva.
+watch(
+  () => project.value?.path,
+  (path, before) => {
+    if (path && before && path !== before) void load()
+  }
+)
+
+/** Cambiar la carpeta: ruta escrita o elegida en el explorador; el error, junto al campo. */
+const folderInput = ref('')
+const folderError = ref<string | null>(null)
+const checkingFolder = ref(false)
+
+async function relocate(path?: string): Promise<void> {
+  const current = project.value
+  if (!current || checkingFolder.value) return
+  if (path !== undefined && !path.trim()) return
+  checkingFolder.value = true
+  folderError.value = null
+  const outcome = await projects.askRelocate(current, path?.trim())
+  checkingFolder.value = false
+  if (typeof outcome === 'object') folderError.value = outcome.error
+  else if (outcome === 'unchanged') folderError.value = t('El proyecto ya usa esa carpeta.')
+  else if (outcome === 'asked') folderInput.value = ''
+}
 onMounted(() => {
   ui.pageTitle = t('Ajustes del proyecto')
   void load()
@@ -244,6 +269,60 @@ const select = 'h-8 rounded-item border border-border bg-surface px-2 text-sm di
         {{ local?.path ?? project?.path ?? '' }}
       </p>
     </header>
+
+    <section v-if="project && project.kind !== 'computer'" aria-labelledby="proyecto-carpeta">
+      <h2 id="proyecto-carpeta" :class="sectionTitle">{{ t('Carpeta') }}</h2>
+      <p class="mb-2 text-xs text-muted">
+        {{
+          t(
+            'Si has movido o renombrado la carpeta, elige su nueva ubicación: se conservan las conversaciones, la memoria de Claude, las carpetas de sesiones y el contexto.'
+          )
+        }}
+      </p>
+      <div :class="section" class="flex flex-col gap-3 py-3">
+        <div class="flex min-w-0 items-center gap-2">
+          <p class="min-w-0 flex-1 truncate font-mono text-xs" :title="project.path">
+            {{ project.path }}
+          </p>
+          <span
+            v-if="project.missing"
+            class="flex shrink-0 items-center gap-1 text-xs text-warning"
+          >
+            <TriangleAlert :size="14" :stroke-width="1.75" aria-hidden="true" />
+            {{ t('Carpeta no encontrada') }}
+          </span>
+        </div>
+        <form class="flex flex-wrap gap-2" @submit.prevent="relocate(folderInput)">
+          <input
+            v-model="folderInput"
+            type="text"
+            spellcheck="false"
+            :placeholder="t('Pega o escribe la nueva ruta')"
+            :aria-label="t('Nueva ruta de la carpeta')"
+            :aria-invalid="folderError ? 'true' : undefined"
+            class="h-8 min-w-48 flex-1 rounded-item border border-border bg-surface px-2 font-mono text-xs outline-none focus-visible:border-accent"
+            @input="folderError = null"
+          />
+          <button
+            type="submit"
+            :disabled="!folderInput.trim() || checkingFolder"
+            class="h-8 rounded-item bg-accent px-3 text-sm text-on-accent transition-colors duration-150 hover:bg-accent-hover disabled:opacity-60"
+          >
+            {{ t('Cambiar') }}
+          </button>
+          <button
+            type="button"
+            :disabled="checkingFolder"
+            class="inline-flex h-8 items-center gap-1.5 rounded-item border border-border px-3 text-sm transition-colors duration-150 hover:bg-surface-hover disabled:opacity-60"
+            @click="relocate()"
+          >
+            <FolderOpen :size="14" :stroke-width="1.75" aria-hidden="true" />
+            {{ t('Elegir carpeta…') }}
+          </button>
+        </form>
+        <p v-if="folderError" class="text-sm text-danger" role="alert">{{ folderError }}</p>
+      </div>
+    </section>
 
     <p v-if="error" class="text-danger" role="alert">{{ error }}</p>
     <p

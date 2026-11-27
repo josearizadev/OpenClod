@@ -14,6 +14,7 @@ import { AttachmentError, buildUserContent, type UserContent } from './attachmen
 import { checkCwd, cwdErrorMessage } from './claude-runtime'
 import { ChatSession, IncognitoRestartError, type QueryFactory } from './chat-session'
 import { t } from '../../i18n'
+import { pathKey } from '../paths'
 
 /**
  * Registro de las sesiones de chat activas. Varias a la vez, sin límite
@@ -292,6 +293,17 @@ export class ChatService {
     const session = this.bySessionId.get(sessionId)
     if (!session || session.status === 'closed') return session ? 'idle' : null
     return session.status === 'idle' ? 'idle' : 'active'
+  }
+
+  /**
+   * Hay algún chat trabajando, arrancando o esperando en `cwd`, también de incógnito o recién
+   * creado (aún sin sesión en el índice).
+   */
+  busyIn(cwd: string): boolean {
+    const key = pathKey(cwd)
+    return [...this.sessions].some(
+      (s) => s.status !== 'idle' && s.status !== 'closed' && pathKey(s.cwd) === key
+    )
   }
 
   /**

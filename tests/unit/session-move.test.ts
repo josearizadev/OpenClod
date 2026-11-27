@@ -103,6 +103,13 @@ describe('mover conversaciones a otro proyecto', () => {
     expect(existsSync(join(projectsDir, other.folder, `${ORIGIN}.jsonl`))).toBe(true)
   })
 
+  it('deps.folder manda sobre la carpeta más usada del destino', async () => {
+    const { projectsDir, deps } = await setup()
+    // Las sesiones de «Z:\web\Nube» usan «Z--web-Nube», pero se fuerza otra carpeta.
+    await moveSessions([ORIGIN], 'Z:\\web\\Nube', { ...deps, folder: 'Z--web-Otra' })
+    expect(existsSync(join(projectsDir, 'Z--web-Otra', `${ORIGIN}.jsonl`))).toBe(true)
+  })
+
   it('no mueve una conversación con un chat trabajando', async () => {
     const { nube, deps } = await setup()
     const result = await moveSessions([ORIGIN], 'Z:\\x', {

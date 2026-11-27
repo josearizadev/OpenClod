@@ -21,7 +21,9 @@ import {
   SessionListItemSchema,
   SessionMetaStatsSchema,
   SessionTrashResultSchema,
-  SessionMoveResultSchema
+  SessionMoveResultSchema,
+  ProjectRelocateCheckSchema,
+  ProjectRelocateResultSchema
 } from './projects'
 import {
   ClaudeScanReportSchema,
@@ -168,6 +170,16 @@ export const invokeContract = {
       })
       .strict(),
     output: ProjectViewSchema
+  },
+  /** Valida la nueva carpeta de un proyecto y cuenta lo que se moverá (solo lectura). */
+  'projects:relocateCheck': {
+    input: z.object({ id: z.string().uuid(), path: z.string().min(1).max(1024) }).strict(),
+    output: ProjectRelocateCheckSchema
+  },
+  /** Cambia la carpeta del proyecto: mueve conversaciones y memoria de Claude Code. */
+  'projects:relocate': {
+    input: z.object({ id: z.string().uuid(), path: z.string().min(1).max(1024) }).strict(),
+    output: ProjectRelocateResultSchema
   },
   'projects:select': {
     input: z.object({ id: z.string().uuid() }),
@@ -512,6 +524,8 @@ export interface Api {
     customize(
       input: InvokeInput<'projects:customize'>
     ): Promise<Result<InvokeOutput<'projects:customize'>>>
+    relocateCheck(id: string, path: string): Promise<Result<InvokeOutput<'projects:relocateCheck'>>>
+    relocate(id: string, path: string): Promise<Result<InvokeOutput<'projects:relocate'>>>
     select(id: string): Promise<Result<InvokeOutput<'projects:select'>>>
     active(): Promise<Result<InvokeOutput<'projects:active'>>>
     discover(): Promise<Result<InvokeOutput<'projects:discover'>>>

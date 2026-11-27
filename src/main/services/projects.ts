@@ -38,7 +38,7 @@ import { t } from '../i18n'
 /** Rechazo previsto; la capa IPC lo traduce a `IpcError`. */
 export class ProjectError extends Error {
   constructor(
-    readonly code: 'INVALID_CWD' | 'NOT_FOUND' | 'PROTECTED',
+    readonly code: 'INVALID_CWD' | 'NOT_FOUND' | 'PROTECTED' | 'BUSY',
     message: string
   ) {
     super(message)
@@ -91,6 +91,20 @@ export interface ProjectsService {
   updateFolder(input: FolderPatch): SessionFolder
   /** Elimina la carpeta; sus sesiones se quedan sin carpeta. */
   removeFolder(id: string): void
+  /** El proyecto tal cual está en `state.json`. */
+  get(id: string): Project
+  view(id: string): Promise<ProjectView>
+  /**
+   * Valida la nueva ruta de un proyecto: carpeta existente, fuera de Claude Code, que no sea
+   * «Mi PC» ni la de otro proyecto. Devuelve la ruta normalizada.
+   */
+  checkTarget(id: string, path: string): Promise<string>
+  /**
+   * Apunta el proyecto a `path` conservando su `id` (y con él carpetas, contexto y preferencias):
+   * ajusta el nombre si era el predeterminado y reasigna `sessionIds` y las sesiones ya
+   * reasignadas a la ruta anterior.
+   */
+  repoint(id: string, path: string, sessionIds: readonly string[]): void
 }
 
 export interface FolderCreate {
@@ -259,7 +273,8 @@ export function createProjectsService(options: ProjectsServiceOptions): Projects
   }
 
   /** Valida y añade (o encuentra) un proyecto sin activarlo. */
-  async function add(raw: string): Promise<Project> {
+  /** Ruta normalizada de una carpeta existente y fuera de la de Claude Code. */
+  async function validFolder(raw: string): Promise<string> {
     const path = normalizePath(raw)
     if (path === '' || !(await isDirectory(path))) {
       throw new ProjectError('INVALID_CWD', t('La carpeta no existe.'))
@@ -267,6 +282,11 @@ export function createProjectsService(options: ProjectsServiceOptions): Projects
     if (isInside(path, options.claudeDir())) {
       throw new ProjectError('INVALID_CWD', t('No se puede importar la carpeta de Claude Code.'))
     }
+    return path
+  }
+
+  async function add(raw: string): Promise<Project> {
+    const path = await validFolder(raw)
     const key = pathKey(path)
     const existing = projects().find((p) => pathKey(p.path) === key)
     if (existing) return existing
@@ -547,6 +567,51 @@ export function createProjectsService(options: ProjectsServiceOptions): Projects
       store.set({
         sessionFolders: state.sessionFolders.filter((f) => f.id !== id),
         sessionMeta: meta
+      })
+    },
+
+    get: find,
+
+    view: (id) => view(find(id)),
+
+    async checkTarget(id, raw) {
+      if (find(id).kind === 'computer') {
+        throw new ProjectError('PROTECTED', t('Mi PC no se puede cambiar de carpeta.'))
+      }
+      const path = await validFolder(raw)
+      const key = pathKey(path)
+      const other = projects().find((p) => p.id !== id && pathKey(p.path) === key)
+      if (other) {
+        throw new ProjectError(
+          'INVALID_CWD',
+          t(
+            'Esa carpeta ya es el proyecto «{name}». Quítalo antes o usa «Mover a proyecto…» con sus conversaciones.',
+            { name: other.name }
+          )
+        )
+      }
+      return path
+    },
+
+    repoint(id, path, sessionIds) {
+      const project = find(id)
+      if (project.kind === 'computer') {
+        throw new ProjectError('PROTECTED', t('Mi PC no se puede cambiar de carpeta.'))
+      }
+      const next: Project = { ...project, path }
+      if (project.name === defaultName(project)) next.name = defaultName({ path })
+      const state = store.get()
+      const oldKey = pathKey(project.path)
+      const sessionMoves = Object.fromEntries(
+        Object.entries(state.sessionMoves).map(([sessionId, to]) => [
+          sessionId,
+          pathKey(to) === oldKey ? path : to
+        ])
+      )
+      for (const sessionId of sessionIds) sessionMoves[sessionId] = path
+      store.set({
+        projects: state.projects.map((p) => (p.id === id ? next : p)),
+        sessionMoves
       })
     },
 

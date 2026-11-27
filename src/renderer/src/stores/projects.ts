@@ -1,6 +1,11 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import type { DiscoveredProject, ProjectView } from '../../../shared/projects'
+import type {
+  DiscoveredProject,
+  ProjectRelocateCheck,
+  ProjectRelocateResult,
+  ProjectView
+} from '../../../shared/projects'
 import type { InvokeInput } from '../../../shared/ipc-contract'
 
 /**
@@ -88,6 +93,43 @@ export const useProjectsStore = defineStore('projects', () => {
     setTimeout(() => (editing.value = project), 0)
   }
 
+  /** Cambio de carpeta pendiente de confirmar (el diálogo está en la barra lateral). */
+  const relocateRequest = ref<{ project: ProjectView; check: ProjectRelocateCheck } | null>(null)
+
+  /**
+   * «Cambiar carpeta…»: sin `path` abre el selector de carpetas. Valida en el main y abre la
+   * confirmación. Devuelve el mensaje de error (o `null`) para que quien llama lo muestre;
+   * `unchanged` si ya es su carpeta y no queda nada pendiente.
+   */
+  async function askRelocate(
+    project: ProjectView,
+    path?: string
+  ): Promise<{ error: string } | 'unchanged' | 'cancelled' | 'asked'> {
+    let target = path
+    if (target === undefined) {
+      const picked = await window.api.system.pickFolder()
+      if (!picked.ok) return { error: picked.error.message }
+      if (!picked.data) return 'cancelled'
+      target = picked.data
+    }
+    const check = await window.api.projects.relocateCheck(project.id, target)
+    if (!check.ok) return { error: check.error.message }
+    if (check.data.sameFolder && check.data.conversations === 0 && check.data.path === project.path)
+      return 'unchanged'
+    // Después de cerrar el menú que lo abre, para que el foco no cierre el diálogo.
+    setTimeout(() => (relocateRequest.value = { project, check: check.data }), 0)
+    return 'asked'
+  }
+
+  async function relocate(
+    id: string,
+    path: string
+  ): Promise<{ ok: true; data: ProjectRelocateResult } | { ok: false; error: string }> {
+    const result = await window.api.projects.relocate(id, path)
+    await load()
+    return result.ok ? { ok: true, data: result.data } : { ok: false, error: result.error.message }
+  }
+
   async function select(id: string): Promise<void> {
     if (id === activeId.value) return
     const result = await window.api.projects.select(id)
@@ -127,6 +169,9 @@ export const useProjectsStore = defineStore('projects', () => {
     remove,
     customize,
     startEditing,
+    relocateRequest,
+    askRelocate,
+    relocate,
     select,
     discover,
     clearError

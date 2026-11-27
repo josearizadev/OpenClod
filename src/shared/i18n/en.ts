@@ -1248,5 +1248,38 @@ export const en = {
   '{n} de {total} activos · ≈ {tokens} tokens en cada sesión nueva':
     '{n} of {total} active · ≈ {tokens} tokens in each new session',
   '¿Eliminar «{name}»?': 'Delete “{name}”?',
-  '≈ {tokens} tokens': '≈ {tokens} tokens'
+  '≈ {tokens} tokens': '≈ {tokens} tokens',
+  'Mi PC no se puede cambiar de carpeta.': 'My PC’s folder can’t be changed.',
+  'Esa carpeta ya es el proyecto «{name}». Quítalo antes o usa «Mover a proyecto…» con sus conversaciones.':
+    'That folder is already the project “{name}”. Remove it first or use “Move to project…” with its conversations.',
+  'La ruta es demasiado larga para mover las conversaciones.':
+    'The path is too long to move the conversations.',
+  'Claude está trabajando en este proyecto. Espera a que termine para cambiar la carpeta.':
+    'Claude is working in this project. Wait for it to finish before changing the folder.',
+  'El proyecto ya usa esa carpeta.': 'The project already uses that folder.',
+  'Cambiar carpeta de {name}': 'Change folder of {name}',
+  'Cambiar carpeta…': 'Change folder…',
+  'Cambiar carpeta del proyecto': 'Change project folder',
+  'Se conservan el nombre, el aspecto, las carpetas de sesiones y el contexto. La carpeta real no se toca.':
+    'The name, look, session folders and context are kept. The actual folder isn’t touched.',
+  Antes: 'Before',
+  Ahora: 'Now',
+  'Se volverá a intentar mover {conversations} que quedaron pendientes.':
+    'It will try again to move {conversations} left pending.',
+  'El proyecto no tiene conversaciones que mover.': 'The project has no conversations to move.',
+  'Se moverán {conversations} y la memoria de Claude a la carpeta nueva.':
+    '{conversations} and Claude’s memory will move to the new folder.',
+  'Carpeta cambiada · {conversations} movidas': 'Folder changed · {conversations} moved',
+  'Carpeta cambiada': 'Folder changed',
+  '{n} no se pudieron mover: vuelve a elegir la misma carpeta para reintentarlo':
+    '{n} couldn’t be moved: choose the same folder again to retry',
+  'La carpeta nueva ya tenía memoria; la anterior sigue en su sitio':
+    'The new folder already had memory; the old one stays where it was',
+  'No se pudo mover la memoria': 'Couldn’t move the memory',
+  Cambiar: 'Change',
+  'Si has movido o renombrado la carpeta, elige su nueva ubicación: se conservan las conversaciones, la memoria de Claude, las carpetas de sesiones y el contexto.':
+    'If you moved or renamed the folder, choose its new location: conversations, Claude’s memory, session folders and context are kept.',
+  'Pega o escribe la nueva ruta': 'Paste or type the new path',
+  'Nueva ruta de la carpeta': 'New folder path',
+  'Elegir carpeta…': 'Choose folder…'
 } satisfies Record<string, string>
