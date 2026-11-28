@@ -65,12 +65,12 @@ async function importWorktree(path: string): Promise<void> {
 <template>
   <PopoverRoot v-if="status" v-model:open="open">
     <PopoverTrigger
-      class="no-drag mr-auto inline-flex h-7 max-w-[40%] min-w-0 items-center gap-1.5 rounded-item px-2 text-xs text-muted transition-colors duration-150 hover:bg-surface-hover hover:text-text"
+      class="no-drag inline-flex h-7 min-w-0 items-center justify-self-start gap-1.5 rounded-item px-2 text-xs text-muted transition-colors duration-150 hover:bg-surface-hover hover:text-text"
       :aria-label="summary"
       :title="summary"
     >
       <GitBranch :size="14" :stroke-width="1.75" class="shrink-0" aria-hidden="true" />
-      <span class="min-w-0 truncate font-medium">{{ shortBranch }}</span>
+      <span class="max-w-24 min-w-0 truncate font-medium @3xl:max-w-none">{{ shortBranch }}</span>
       <span v-if="status.ahead || status.behind" class="shrink-0 tabular-nums">
         <template v-if="status.ahead">↑{{ status.ahead }}</template>
         <template v-if="status.behind">↓{{ status.behind }}</template>

@@ -1,31 +1,49 @@
 <script setup lang="ts">
+import { ref } from 'vue'
+import { useTruncated } from '../../composables/useTruncated'
 import GitChip from '../git/GitChip.vue'
 import UsageMeter from '../usage/UsageMeter.vue'
 
-defineProps<{
+const props = defineProps<{
   title: string
 }>()
+
+const titleEl = ref<HTMLElement | null>(null)
+const truncated = useTruncated(titleEl, () => props.title)
 </script>
 
 <template>
   <!--
-    Toda la cabecera arrastra la ventana. A la derecha se reserva el hueco de los botones
-    nativos (titleBarOverlay): `titlebar-area-*` lo da Electron; sin overlay vale 0.
+    Rejilla [Git] [título] [uso + acciones]: los laterales nunca bajan de su contenido y se
+    reparten el sobrante a partes iguales, así el título va centrado mientras cabe, se desplaza
+    lo mínimo cuando no y, si aun así no cabe, se recorta con «…».
+    Toda la cabecera arrastra la ventana; el título solo deja de hacerlo cuando está recortado,
+    para que se vea su tooltip.
   -->
-  <header class="main-header drag-region relative flex h-12 shrink-0 items-center justify-end px-4">
+  <header class="main-header drag-region @container grid h-12 shrink-0 items-center gap-x-3 px-4">
+    <GitChip />
     <h1
-      class="pointer-events-none absolute left-1/2 max-w-[50%] -translate-x-1/2 truncate text-sm font-medium"
+      ref="titleEl"
+      class="col-start-2 row-start-1 min-w-0 truncate text-sm font-medium"
+      :class="truncated ? 'no-drag' : 'pointer-events-none'"
+      :title="truncated ? title : undefined"
     >
       {{ title }}
     </h1>
-    <GitChip />
-    <UsageMeter />
-    <slot name="actions" />
+    <div class="header-end col-start-3 row-start-1 flex items-center justify-self-end">
+      <UsageMeter />
+      <slot name="actions" />
+    </div>
   </header>
 </template>
 
 <style scoped>
 .main-header {
-  padding-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 1rem);
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr);
+}
+
+/* Hueco de los botones nativos (titleBarOverlay); sin overlay vale 0. */
+.header-end {
+  margin-right: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
 }
 </style>

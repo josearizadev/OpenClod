@@ -59,7 +59,12 @@ const text = computed(() => {
             :style="{ width: `${Math.round(view.fill * 100)}%` }"
           />
         </span>
-        <span class="tabular-nums whitespace-nowrap">{{ text }}</span>
+        <span class="hidden tabular-nums whitespace-nowrap @4xl:inline">{{ text }}</span>
+        <span
+          v-if="view.tone !== 'empty' && view.value"
+          class="hidden tabular-nums whitespace-nowrap @2xl:inline @4xl:hidden"
+          >{{ view.value }}</span
+        >
       </RouterLink>
     </TooltipTrigger>
     <TooltipPortal>
