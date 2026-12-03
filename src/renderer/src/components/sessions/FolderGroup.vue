@@ -24,6 +24,8 @@ import FolderTags from './FolderTags.vue'
 import SelectionMenu from './SelectionMenu.vue'
 import SessionListItem from './SessionListItem.vue'
 import SessionLook from './SessionLook.vue'
+import Expand from '../ui/Expand.vue'
+import MotionList from '../ui/MotionList.vue'
 
 /**
  * Carpeta de la lista: cabecera (chevrón, icono, nombre, etiquetas, nº de sesiones y acciones) y
@@ -243,16 +245,22 @@ const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-
       </ContextMenuPortal>
     </ContextMenuRoot>
 
-    <ul
-      v-if="!group.folder.collapsed"
-      class="mt-0.5 mb-1 ml-[11px] flex flex-col gap-0.5 border-l border-border pl-2"
-    >
-      <li v-for="item in group.items" :key="item.sessionId">
-        <SessionListItem :item="item" :now="now" />
-      </li>
-      <li v-if="group.items.length === 0" class="px-2 py-1 text-xs text-muted">
-        {{ archived ? t('Sin sesiones') : t('Arrastra sesiones aquí o usa «Mover a carpeta».') }}
-      </li>
-    </ul>
+    <Expand>
+      <ul
+        v-if="!group.folder.collapsed"
+        class="mt-0.5 mb-1 ml-[11px] flex flex-col gap-0.5 border-l border-border pl-2"
+      >
+        <MotionList>
+          <li v-for="item in group.items" :key="item.sessionId">
+            <SessionListItem :item="item" :now="now" />
+          </li>
+          <li v-if="group.items.length === 0" key="empty" class="px-2 py-1 text-xs text-muted">
+            {{
+              archived ? t('Sin sesiones') : t('Arrastra sesiones aquí o usa «Mover a carpeta».')
+            }}
+          </li>
+        </MotionList>
+      </ul>
+    </Expand>
   </div>
 </template>

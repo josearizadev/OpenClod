@@ -7,6 +7,7 @@ import { useProjectsStore } from '../../stores/projects'
 import { useTabsStore, type SessionTab } from '../../stores/tabs'
 import ProjectIcon from '../projects/ProjectIcon.vue'
 import SessionLook from '../sessions/SessionLook.vue'
+import MotionList from '../ui/MotionList.vue'
 
 /**
  * Barra de pestañas de sesiones: icono del proyecto, título y estado (trabajando, esperando
@@ -119,80 +120,82 @@ function onWheel(event: WheelEvent): void {
       class="tab-strip flex min-w-0 items-end gap-0.5 overflow-x-auto"
       @wheel.passive="onWheel"
     >
-      <div
-        v-for="(tab, index) in tabs.tabs"
-        :key="tab.key"
-        :data-tab="tab.key"
-        draggable="true"
-        class="group relative flex h-8 w-[13.75rem] min-w-[7.5rem] shrink items-center gap-1.5 rounded-t-item pr-1 pl-2.5 text-sm transition-colors duration-150"
-        :class="[
-          tab.key === tabs.activeKey
-            ? 'bg-surface text-text shadow-float'
-            : 'text-muted hover:bg-surface-hover hover:text-text',
-          dragging === tab.key ? 'opacity-50' : ''
-        ]"
-        @auxclick="onAuxClick($event, tab)"
-        @mousedown.middle.prevent
-        @dragstart="onDragStart($event, tab)"
-        @dragover="onDragOver($event, index)"
-        @drop="onDrop"
-        @dragend="endDrag"
-      >
-        <span
-          v-if="indicator(index)"
-          class="pointer-events-none absolute inset-y-1 w-0.5 rounded-full bg-accent"
-          :class="indicator(index) === 'before' ? '-left-0.5' : '-right-0.5'"
-          aria-hidden="true"
-        />
-        <button
-          type="button"
-          role="tab"
-          :aria-selected="tab.key === tabs.activeKey"
-          :title="label(tab)"
-          class="flex h-full min-w-0 flex-1 items-center gap-1.5 text-left outline-none focus-visible:underline"
-          @click="tabs.select(tab)"
+      <MotionList axis="x" from="translateY(4px) scale(0.96)">
+        <div
+          v-for="(tab, index) in tabs.tabs"
+          :key="tab.key"
+          :data-tab="tab.key"
+          draggable="true"
+          class="group relative flex h-8 w-[13.75rem] min-w-[7.5rem] shrink items-center gap-1.5 rounded-t-item pr-1 pl-2.5 text-sm transition-colors duration-150"
+          :class="[
+            tab.key === tabs.activeKey
+              ? 'bg-surface text-text shadow-float'
+              : 'text-muted hover:bg-surface-hover hover:text-text',
+            dragging === tab.key ? 'opacity-50' : ''
+          ]"
+          @auxclick="onAuxClick($event, tab)"
+          @mousedown.middle.prevent
+          @dragstart="onDragStart($event, tab)"
+          @dragover="onDragOver($event, index)"
+          @drop="onDrop"
+          @dragend="endDrag"
         >
-          <Ghost
-            v-if="tabs.isIncognito(tab)"
-            :size="14"
-            :stroke-width="1.75"
-            class="shrink-0"
+          <span
+            v-if="indicator(index)"
+            class="pointer-events-none absolute inset-y-1 w-0.5 rounded-full bg-accent"
+            :class="indicator(index) === 'before' ? '-left-0.5' : '-right-0.5'"
             aria-hidden="true"
           />
-          <SessionLook v-else-if="tab.icon" :icon="tab.icon" :color="tab.color" :size="14" />
-          <ProjectIcon v-else :project="projectOf(tab)" :size="14" />
-          <span class="truncate">{{ label(tab) }}</span>
-        </button>
-        <span
-          v-if="statusLabel(tab)"
-          class="inline-flex size-4 shrink-0 items-center justify-center"
-          role="img"
-          :title="statusLabel(tab) ?? undefined"
-          :aria-label="statusLabel(tab) ?? undefined"
-        >
-          <Loader2
-            v-if="tabs.statusOf(tab) === 'working'"
-            :size="14"
-            :stroke-width="2"
-            class="text-accent motion-safe:animate-spin"
-          />
+          <button
+            type="button"
+            role="tab"
+            :aria-selected="tab.key === tabs.activeKey"
+            :title="label(tab)"
+            class="flex h-full min-w-0 flex-1 items-center gap-1.5 text-left outline-none focus-visible:underline"
+            @click="tabs.select(tab)"
+          >
+            <Ghost
+              v-if="tabs.isIncognito(tab)"
+              :size="14"
+              :stroke-width="1.75"
+              class="shrink-0"
+              aria-hidden="true"
+            />
+            <SessionLook v-else-if="tab.icon" :icon="tab.icon" :color="tab.color" :size="14" />
+            <ProjectIcon v-else :project="projectOf(tab)" :size="14" />
+            <span class="truncate">{{ label(tab) }}</span>
+          </button>
           <span
-            v-else-if="tabs.statusOf(tab) === 'waiting'"
-            class="size-2 rounded-full bg-warning"
-          />
-          <CircleCheck v-else :size="14" :stroke-width="2" class="text-accent" />
-        </span>
-        <button
-          type="button"
-          :aria-label="t('Cerrar pestaña «{title}»', { title: label(tab) })"
-          :title="t('Cerrar (Ctrl+W)')"
-          class="inline-flex size-5 shrink-0 items-center justify-center rounded-[5px] text-muted transition-opacity duration-150 hover:bg-surface-hover hover:text-text focus-visible:opacity-100"
-          :class="tab.key === tabs.activeKey ? '' : 'opacity-0 group-hover:opacity-100'"
-          @click="tabs.close(tab)"
-        >
-          <X :size="13" :stroke-width="2" />
-        </button>
-      </div>
+            v-if="statusLabel(tab)"
+            class="inline-flex size-4 shrink-0 items-center justify-center"
+            role="img"
+            :title="statusLabel(tab) ?? undefined"
+            :aria-label="statusLabel(tab) ?? undefined"
+          >
+            <Loader2
+              v-if="tabs.statusOf(tab) === 'working'"
+              :size="14"
+              :stroke-width="2"
+              class="text-accent motion-safe:animate-spin"
+            />
+            <span
+              v-else-if="tabs.statusOf(tab) === 'waiting'"
+              class="size-2 rounded-full bg-warning"
+            />
+            <CircleCheck v-else :size="14" :stroke-width="2" class="text-accent" />
+          </span>
+          <button
+            type="button"
+            :aria-label="t('Cerrar pestaña «{title}»', { title: label(tab) })"
+            :title="t('Cerrar (Ctrl+W)')"
+            class="inline-flex size-5 shrink-0 items-center justify-center rounded-[5px] text-muted transition-opacity duration-150 hover:bg-surface-hover hover:text-text focus-visible:opacity-100"
+            :class="tab.key === tabs.activeKey ? '' : 'opacity-0 group-hover:opacity-100'"
+            @click="tabs.close(tab)"
+          >
+            <X :size="13" :stroke-width="2" />
+          </button>
+        </div>
+      </MotionList>
     </div>
     <button
       type="button"

@@ -237,7 +237,11 @@ onBeforeUnmount(() => {
           class="relative min-h-0 flex-1 overflow-y-auto"
           :class="incognito ? 'mr-2 mb-2 rounded-dialog bg-bg' : ''"
         >
-          <RouterView />
+          <RouterView v-slot="{ Component, route: view }">
+            <Transition name="oc-view" mode="out-in">
+              <component :is="Component" :key="view.name" />
+            </Transition>
+          </RouterView>
         </main>
       </div>
     </div>

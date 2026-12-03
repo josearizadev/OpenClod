@@ -1,6 +1,7 @@
 @import 'tailwindcss';
 @import './tokens.css';
 @import './markdown.css';
+@import './motion.css';
 
 /* Zonas para arrastrar la ventana (barra de título oculta). Los controles que
    haya dentro deben llevar `no-drag` o no recibirán clics. */

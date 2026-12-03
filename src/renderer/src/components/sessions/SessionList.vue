@@ -12,6 +12,8 @@ import { useSelectionStore } from '../../stores/selection'
 import { useSessionsStore } from '../../stores/sessions'
 import { useUiStore } from '../../stores/ui'
 import type { SessionListItem as SessionListItemData } from '../../../../shared/projects'
+import Expand from '../ui/Expand.vue'
+import MotionList from '../ui/MotionList.vue'
 import FolderGroup from './FolderGroup.vue'
 import ListSection from './ListSection.vue'
 import SessionListItem from './SessionListItem.vue'
@@ -190,109 +192,130 @@ const iconButton =
       {{ t('Este proyecto no tiene sesiones de Claude Code.') }}
     </p>
 
-    <template v-else>
-      <p
-        v-if="inArchived"
-        class="mt-1 flex items-center gap-1.5 px-2 text-xs whitespace-nowrap text-muted"
-        role="status"
-      >
-        <Archive :size="12" :stroke-width="1.75" class="shrink-0" aria-hidden="true" />
-        <span class="min-w-0 truncate">{{ t('Viendo lo archivado') }}</span>
-        <button
-          type="button"
-          class="no-drag ml-auto shrink-0 text-text underline-offset-2 hover:underline"
-          @click="sessions.view = 'active'"
-        >
-          {{ t('Volver a activas') }}
-        </button>
-      </p>
-
-      <ListSection
-        v-if="favoriteCount > 0 || favoriteTarget"
-        :title="t('Favoritas')"
-        :count="favoriteCount || undefined"
-        :folded="folded.favorites"
-        @toggle="ui.toggleSection(projects.activeId, 'favorites')"
-      >
-        <div
-          class="min-h-8 rounded-item border transition-colors duration-150"
-          :class="dropClass(favoriteDrop.over.value, favoriteTarget)"
-          v-on="favoriteDrop.handlers"
-        >
-          <p v-if="favoriteTarget && favoriteCount === 0" class="px-2 py-1 text-xs text-muted">
-            {{ t('Suelta aquí para marcarlas como favoritas.') }}
-          </p>
-          <FolderGroup
-            v-for="group in content.favorites.folders"
-            :key="group.folder.id"
-            :group="group"
-            :now="now"
-            :archived="inArchived"
-          />
-          <ul v-if="content.favorites.sessions.length > 0" class="flex flex-col gap-0.5 pl-4">
-            <li v-for="item in content.favorites.sessions" :key="item.sessionId">
-              <SessionListItem :item="item" :now="now" />
-            </li>
-          </ul>
-        </div>
-      </ListSection>
-
-      <ListSection
-        v-if="!inArchived || content.folders.length > 0"
-        :title="t('Carpetas')"
-        :count="content.folders.length || undefined"
-        :folded="folded.folders"
-        @toggle="ui.toggleSection(projects.activeId, 'folders')"
-      >
-        <template v-if="!inArchived" #actions>
-          <button
-            type="button"
-            :aria-label="t('Nueva carpeta')"
-            :title="t('Nueva carpeta')"
-            :class="iconButton"
-            @click="folders.startCreate()"
-          >
-            <FolderPlus :size="14" :stroke-width="1.75" />
-          </button>
-        </template>
-        <FolderGroup
-          v-for="group in content.folders"
-          :key="group.folder.id"
-          :group="group"
-          :now="now"
-          :archived="inArchived"
-        />
-      </ListSection>
-
-      <ListSection
-        :title="t('Sesiones')"
-        :count="content.sessions.length"
-        :folded="folded.sessions"
-        @toggle="ui.toggleSection(projects.activeId, 'sessions')"
-      >
-        <div
-          class="min-h-8 rounded-item border transition-colors duration-150"
-          :class="dropClass(restDrop.over.value, restTarget)"
-          v-on="restDrop.handlers"
-        >
-          <p v-if="restTarget" class="px-2 py-1 pl-4 text-xs text-muted">
-            {{ t('Suelta aquí para sacarlas de la carpeta o de favoritas.') }}
-          </p>
-          <ul class="flex flex-col gap-0.5 pl-4">
-            <li v-for="item in content.sessions" :key="item.sessionId">
-              <SessionListItem :item="item" :now="now" />
-            </li>
-          </ul>
+    <Transition v-else name="oc-fade" mode="out-in">
+      <div :key="sessions.view">
+        <Expand>
           <p
-            v-if="content.sessions.length === 0 && !restTarget"
-            class="px-2 py-1 pl-4 text-xs text-muted"
+            v-if="inArchived"
+            class="mt-1 flex items-center gap-1.5 px-2 text-xs whitespace-nowrap text-muted"
+            role="status"
           >
-            {{
-              inArchived ? t('No hay sesiones archivadas sueltas.') : t('No hay sesiones sueltas.')
-            }}
+            <Archive :size="12" :stroke-width="1.75" class="shrink-0" aria-hidden="true" />
+            <span class="min-w-0 truncate">{{ t('Viendo lo archivado') }}</span>
+            <button
+              type="button"
+              class="no-drag ml-auto shrink-0 text-text underline-offset-2 hover:underline"
+              @click="sessions.view = 'active'"
+            >
+              {{ t('Volver a activas') }}
+            </button>
           </p>
-        </div>
-      </ListSection>
-    </template>
+        </Expand>
+
+        <Expand>
+          <ListSection
+            v-if="favoriteCount > 0 || favoriteTarget"
+            :title="t('Favoritas')"
+            :count="favoriteCount || undefined"
+            :folded="folded.favorites"
+            @toggle="ui.toggleSection(projects.activeId, 'favorites')"
+          >
+            <div
+              class="min-h-8 rounded-item border transition-colors duration-150"
+              :class="dropClass(favoriteDrop.over.value, favoriteTarget)"
+              v-on="favoriteDrop.handlers"
+            >
+              <Expand>
+                <p
+                  v-if="favoriteTarget && favoriteCount === 0"
+                  class="px-2 py-1 text-xs text-muted"
+                >
+                  {{ t('Suelta aquí para marcarlas como favoritas.') }}
+                </p>
+              </Expand>
+              <MotionList>
+                <FolderGroup
+                  v-for="group in content.favorites.folders"
+                  :key="group.folder.id"
+                  :group="group"
+                  :now="now"
+                  :archived="inArchived"
+                />
+              </MotionList>
+              <MotionList tag="ul" class="flex flex-col gap-0.5 pl-4">
+                <li v-for="item in content.favorites.sessions" :key="item.sessionId">
+                  <SessionListItem :item="item" :now="now" />
+                </li>
+              </MotionList>
+            </div>
+          </ListSection>
+        </Expand>
+
+        <ListSection
+          v-if="!inArchived || content.folders.length > 0"
+          :title="t('Carpetas')"
+          :count="content.folders.length || undefined"
+          :folded="folded.folders"
+          @toggle="ui.toggleSection(projects.activeId, 'folders')"
+        >
+          <template v-if="!inArchived" #actions>
+            <button
+              type="button"
+              :aria-label="t('Nueva carpeta')"
+              :title="t('Nueva carpeta')"
+              :class="iconButton"
+              @click="folders.startCreate()"
+            >
+              <FolderPlus :size="14" :stroke-width="1.75" />
+            </button>
+          </template>
+          <MotionList>
+            <FolderGroup
+              v-for="group in content.folders"
+              :key="group.folder.id"
+              :group="group"
+              :now="now"
+              :archived="inArchived"
+            />
+          </MotionList>
+        </ListSection>
+
+        <ListSection
+          :title="t('Sesiones')"
+          :count="content.sessions.length"
+          :folded="folded.sessions"
+          @toggle="ui.toggleSection(projects.activeId, 'sessions')"
+        >
+          <div
+            class="min-h-8 rounded-item border transition-colors duration-150"
+            :class="dropClass(restDrop.over.value, restTarget)"
+            v-on="restDrop.handlers"
+          >
+            <Expand>
+              <p v-if="restTarget" class="px-2 py-1 pl-4 text-xs text-muted">
+                {{ t('Suelta aquí para sacarlas de la carpeta o de favoritas.') }}
+              </p>
+            </Expand>
+            <MotionList tag="ul" class="flex flex-col gap-0.5 pl-4">
+              <li v-for="item in content.sessions" :key="item.sessionId">
+                <SessionListItem :item="item" :now="now" />
+              </li>
+            </MotionList>
+            <Expand>
+              <p
+                v-if="content.sessions.length === 0 && !restTarget"
+                class="px-2 py-1 pl-4 text-xs text-muted"
+              >
+                {{
+                  inArchived
+                    ? t('No hay sesiones archivadas sueltas.')
+                    : t('No hay sesiones sueltas.')
+                }}
+              </p>
+            </Expand>
+          </div>
+        </ListSection>
+      </div>
+    </Transition>
   </section>
 </template>

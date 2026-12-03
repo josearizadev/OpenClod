@@ -13,6 +13,7 @@ import GenericTool from './tools/GenericTool.vue'
 import QuestionTool from './tools/QuestionTool.vue'
 import SubagentBlock from './SubagentBlock.vue'
 import WriteContent from './tools/WriteContent.vue'
+import Expand from '../ui/Expand.vue'
 
 /**
  * Una llamada a herramienta: icono, nombre y argumento principal en mono, con marca de error o
@@ -141,12 +142,14 @@ const detail = computed<Detail>(() => {
       />
     </button>
 
-    <div v-if="open" class="flex min-w-0 flex-col gap-2 pt-1 pb-2 pl-6">
-      <EditDiff v-if="detail === 'edit'" :call="call" />
-      <WriteContent v-else-if="detail === 'write'" :call="call" :cwd="cwd" />
-      <CommandOutput v-else-if="detail === 'command'" :call="call" />
-      <QuestionTool v-else-if="detail === 'question'" :call="call" />
-      <GenericTool v-else :call="call" :show-input="detail === 'generic'" />
-    </div>
+    <Expand>
+      <div v-if="open" class="flex min-w-0 flex-col gap-2 pt-1 pb-2 pl-6">
+        <EditDiff v-if="detail === 'edit'" :call="call" />
+        <WriteContent v-else-if="detail === 'write'" :call="call" :cwd="cwd" />
+        <CommandOutput v-else-if="detail === 'command'" :call="call" />
+        <QuestionTool v-else-if="detail === 'question'" :call="call" />
+        <GenericTool v-else :call="call" :show-input="detail === 'generic'" />
+      </div>
+    </Expand>
   </div>
 </template>

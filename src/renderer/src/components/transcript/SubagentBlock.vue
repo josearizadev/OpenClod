@@ -10,6 +10,7 @@ import { buildBlocks, type Block, type ToolCallView } from '../../lib/transcript
 import { useTranscriptStore } from '../../stores/transcript'
 import { useUiStore } from '../../stores/ui'
 import TranscriptBlock from './TranscriptBlock.vue'
+import Expand from '../ui/Expand.vue'
 
 /**
  * Subagente en el lugar de la llamada `Agent` que lo lanzó. Su transcript
@@ -137,49 +138,51 @@ const description = computed(() => props.call.subagent.description ?? '')
       />
     </button>
 
-    <div v-if="open" class="flex flex-col gap-4 border-t border-border py-3 pr-3 pl-4">
-      <p v-if="state === 'loading' && !liveItems" class="text-sm text-muted">
-        {{ t('Cargando…') }}
-      </p>
-      <div
-        v-else-if="state === 'error' && !liveItems"
-        class="flex items-center gap-3 text-sm"
-        role="alert"
-      >
-        <span class="text-danger">{{
-          t('No se pudo leer el subagente: {error}', { error: error ?? '' })
-        }}</span>
-        <button
-          type="button"
-          class="rounded-item border border-border px-2 py-0.5 hover:bg-surface-hover"
-          @click="load"
-        >
-          {{ t('Reintentar') }}
-        </button>
-      </div>
-      <p v-else-if="shown === null" class="text-sm text-muted">
-        {{ t('No se encontró el transcript del subagente.') }}
-      </p>
-      <template v-else-if="shown">
-        <p v-if="blocks.length === 0" class="text-sm text-muted">
-          {{ t('Nada que mostrar con los filtros actuales.') }}
+    <Expand>
+      <div v-if="open" class="flex flex-col gap-4 border-t border-border py-3 pr-3 pl-4">
+        <p v-if="state === 'loading' && !liveItems" class="text-sm text-muted">
+          {{ t('Cargando…') }}
         </p>
-        <TranscriptBlock
-          v-for="block in visible"
-          :key="block.key"
-          :block="block"
-          :cwd="cwd"
-          :session-id="sessionId"
-        />
-        <button
-          v-if="blocks.length > limit"
-          type="button"
-          class="w-fit rounded-item px-1 text-sm text-muted underline underline-offset-2 hover:text-text"
-          @click="limit += PAGE"
+        <div
+          v-else-if="state === 'error' && !liveItems"
+          class="flex items-center gap-3 text-sm"
+          role="alert"
         >
-          {{ t('Mostrar más ({n} restantes)', { n: formatNumber(blocks.length - limit) }) }}
-        </button>
-      </template>
-    </div>
+          <span class="text-danger">{{
+            t('No se pudo leer el subagente: {error}', { error: error ?? '' })
+          }}</span>
+          <button
+            type="button"
+            class="rounded-item border border-border px-2 py-0.5 hover:bg-surface-hover"
+            @click="load"
+          >
+            {{ t('Reintentar') }}
+          </button>
+        </div>
+        <p v-else-if="shown === null" class="text-sm text-muted">
+          {{ t('No se encontró el transcript del subagente.') }}
+        </p>
+        <template v-else-if="shown">
+          <p v-if="blocks.length === 0" class="text-sm text-muted">
+            {{ t('Nada que mostrar con los filtros actuales.') }}
+          </p>
+          <TranscriptBlock
+            v-for="block in visible"
+            :key="block.key"
+            :block="block"
+            :cwd="cwd"
+            :session-id="sessionId"
+          />
+          <button
+            v-if="blocks.length > limit"
+            type="button"
+            class="w-fit rounded-item px-1 text-sm text-muted underline underline-offset-2 hover:text-text"
+            @click="limit += PAGE"
+          >
+            {{ t('Mostrar más ({n} restantes)', { n: formatNumber(blocks.length - limit) }) }}
+          </button>
+        </template>
+      </div>
+    </Expand>
   </div>
 </template>

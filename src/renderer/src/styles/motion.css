@@ -1,0 +1,163 @@
+/*
+ * Movimiento global: nada aparece ni desaparece de golpe.
+ * - Flotantes de Reka (menús, submenús, popovers, tooltips): crecen desde su origen con un leve
+ *   desplazamiento hacia el lado en que se abren; al cerrarse, lo contrario (Reka espera a que
+ *   termine la animación para desmontarlos).
+ * - Diálogos: el fondo se funde y la ventana sube un poco mientras crece.
+ * - Transiciones de Vue con nombre: `oc-view` (cambio de vista) y `oc-toast` (avisos).
+ * Los diálogos se centran con la propiedad `translate` (Tailwind 4): aquí solo se usan `scale` y
+ * `transform`, que se suman a ella sin descolocarlos.
+ */
+:root {
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+/* --- Flotantes ------------------------------------------------------------- */
+[data-reka-popper-content-wrapper] > [data-state] {
+  transform-origin: var(--reka-popper-transform-origin);
+  --oc-pop-x: 0px;
+  --oc-pop-y: -4px;
+}
+[data-reka-popper-content-wrapper] > [data-side='top'] {
+  --oc-pop-y: 4px;
+}
+[data-reka-popper-content-wrapper] > [data-side='right'] {
+  --oc-pop-x: -4px;
+  --oc-pop-y: 0px;
+}
+[data-reka-popper-content-wrapper] > [data-side='left'] {
+  --oc-pop-x: 4px;
+  --oc-pop-y: 0px;
+}
+[data-reka-popper-content-wrapper] > [data-state]:not([data-state='closed']) {
+  animation: oc-pop-in 180ms var(--ease-out);
+}
+[data-reka-popper-content-wrapper] > [data-state='closed'] {
+  animation: oc-pop-out 120ms var(--ease-in) forwards;
+}
+@keyframes oc-pop-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+    transform: translate(var(--oc-pop-x), var(--oc-pop-y));
+  }
+}
+@keyframes oc-pop-out {
+  to {
+    opacity: 0;
+    scale: 0.97;
+    transform: translate(var(--oc-pop-x), var(--oc-pop-y));
+  }
+}
+
+/* --- Diálogos -------------------------------------------------------------- */
+.bg-overlay[data-state='open'] {
+  animation: oc-fade-in 200ms var(--ease-out);
+}
+.bg-overlay[data-state='closed'] {
+  animation: oc-fade-out 150ms var(--ease-in) forwards;
+}
+:is([role='dialog'], [role='alertdialog'])[data-state='open']:not(
+    [data-reka-popper-content-wrapper] > *
+  ) {
+  animation: oc-dialog-in 220ms var(--ease-out);
+}
+:is([role='dialog'], [role='alertdialog'])[data-state='closed']:not(
+    [data-reka-popper-content-wrapper] > *
+  ) {
+  animation: oc-dialog-out 150ms var(--ease-in) forwards;
+}
+@keyframes oc-fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes oc-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes oc-dialog-in {
+  from {
+    opacity: 0;
+    scale: 0.96;
+    transform: translateY(8px);
+  }
+}
+@keyframes oc-dialog-out {
+  to {
+    opacity: 0;
+    scale: 0.97;
+    transform: translateY(4px);
+  }
+}
+
+/* --- Transiciones de Vue --------------------------------------------------- */
+/* Cambio de vista: la nueva sube un poco mientras aparece. */
+.oc-view-enter-active {
+  transition:
+    opacity 200ms var(--ease-out),
+    transform 200ms var(--ease-out);
+}
+.oc-view-leave-active {
+  transition: opacity 100ms var(--ease-in);
+}
+.oc-view-enter-from {
+  opacity: 0;
+  transform: translateY(6px);
+}
+.oc-view-leave-to {
+  opacity: 0;
+}
+
+/* Avisos: suben desde abajo y crecen un poco; se van hacia la derecha. */
+.oc-toast-enter-active {
+  transition:
+    opacity 220ms var(--ease-out),
+    transform 220ms var(--ease-out),
+    scale 220ms var(--ease-out);
+}
+.oc-toast-leave-active {
+  transition:
+    opacity 160ms var(--ease-in),
+    transform 160ms var(--ease-in);
+}
+.oc-toast-enter-from {
+  opacity: 0;
+  transform: translateY(12px);
+  scale: 0.96;
+}
+.oc-toast-leave-to {
+  opacity: 0;
+  transform: translateX(16px);
+}
+
+/* Fundido sencillo (contenido que se sustituye en el mismo sitio). */
+.oc-fade-enter-active {
+  transition: opacity 180ms var(--ease-out);
+}
+.oc-fade-leave-active {
+  transition: opacity 100ms var(--ease-in);
+}
+.oc-fade-enter-from,
+.oc-fade-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-reka-popper-content-wrapper] > [data-state],
+  .bg-overlay[data-state],
+  [role='dialog'][data-state],
+  [role='alertdialog'][data-state] {
+    animation: none !important;
+  }
+  .oc-view-enter-active,
+  .oc-view-leave-active,
+  .oc-toast-enter-active,
+  .oc-toast-leave-active,
+  .oc-fade-enter-active,
+  .oc-fade-leave-active {
+    transition: none;
+  }
+}

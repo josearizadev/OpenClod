@@ -7,6 +7,7 @@ import type { Block } from '../../lib/transcript/blocks'
 import { groupLabel } from '../../lib/transcript/tools'
 import ThinkingLine from './ThinkingLine.vue'
 import ToolCall from './ToolCall.vue'
+import Expand from '../ui/Expand.vue'
 
 /**
  * Grupo de actividad: el thinking y las llamadas que hay entre un
@@ -64,21 +65,23 @@ const single = computed(() => props.block.steps.length === 1 && props.block.call
         {{ errors === 1 ? t('1 error') : t('{n} errores', { n: errors }) }}
       </span>
     </button>
-    <div v-if="open" class="ml-2 flex flex-col border-l border-border pl-3">
-      <template v-for="step in block.steps" :key="step.kind === 'call' ? step.call.id : step.key">
-        <ThinkingLine
-          v-if="step.kind === 'thinking'"
-          :fold-key="`${block.key}/${step.key}`"
-          :text="step.text"
-        />
-        <ToolCall
-          v-else
-          :call="step.call"
-          :fold-key="`${block.key}/${step.call.id}`"
-          :cwd="cwd"
-          :session-id="sessionId"
-        />
-      </template>
-    </div>
+    <Expand>
+      <div v-if="open" class="ml-2 flex flex-col border-l border-border pl-3">
+        <template v-for="step in block.steps" :key="step.kind === 'call' ? step.call.id : step.key">
+          <ThinkingLine
+            v-if="step.kind === 'thinking'"
+            :fold-key="`${block.key}/${step.key}`"
+            :text="step.text"
+          />
+          <ToolCall
+            v-else
+            :call="step.call"
+            :fold-key="`${block.key}/${step.call.id}`"
+            :cwd="cwd"
+            :session-id="sessionId"
+          />
+        </template>
+      </div>
+    </Expand>
   </div>
 </template>

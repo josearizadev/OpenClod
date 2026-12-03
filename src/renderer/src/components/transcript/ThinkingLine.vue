@@ -2,6 +2,7 @@
 import { t } from '../../i18n'
 import { Brain, ChevronRight } from 'lucide-vue-next'
 import { useFoldState } from '../../composables/useFoldState'
+import Expand from '../ui/Expand.vue'
 
 /** «Pensó» plegable; sin texto, una línea sin desplegable. */
 const props = defineProps<{
@@ -35,10 +36,12 @@ const fold = useFoldState()
       <Brain :size="16" :stroke-width="1.75" aria-hidden="true" />
       {{ t('Pensó') }}
     </p>
-    <p
-      v-if="props.text && fold.isOpen(props.foldKey)"
-      class="border-l-2 border-border pl-3 leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]"
-      v-text="props.text"
-    />
+    <Expand>
+      <p
+        v-if="props.text && fold.isOpen(props.foldKey)"
+        class="border-l-2 border-border pl-3 leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]"
+        v-text="props.text"
+      />
+    </Expand>
   </div>
 </template>

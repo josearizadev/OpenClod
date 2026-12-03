@@ -52,6 +52,7 @@ import { useFilesStore } from '../stores/files'
 import { useSessionsStore } from '../stores/sessions'
 import { useTranscriptStore } from '../stores/transcript'
 import { useUiStore } from '../stores/ui'
+import Expand from '../components/ui/Expand.vue'
 
 /**
  * Sesión abierta: cabecera + transcript virtualizado y, si tiene chat
@@ -841,14 +842,16 @@ async function setFavorite(value: boolean): Promise<void> {
           />
         </div>
       </div>
-      <FilesPanel
-        v-if="filesOpen"
-        :files="files"
-        :session-id="id"
-        :cwd="transcript.payload?.cwd ?? live?.cwd"
-        :class="overlay ? 'absolute inset-y-0 right-0 z-20 shadow-float' : ''"
-        @close="filesOpen = false"
-      />
+      <Expand axis="x" from="translateX(12px)">
+        <FilesPanel
+          v-if="filesOpen"
+          :files="files"
+          :session-id="id"
+          :cwd="transcript.payload?.cwd ?? live?.cwd"
+          :class="overlay ? 'absolute inset-y-0 right-0 z-20 shadow-float' : ''"
+          @close="filesOpen = false"
+        />
+      </Expand>
     </div>
   </div>
 </template>

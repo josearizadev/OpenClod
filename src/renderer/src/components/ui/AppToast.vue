@@ -34,32 +34,34 @@ function act(): void {
 
 <template>
   <div class="pointer-events-none fixed right-4 bottom-4 z-50 flex justify-end" aria-live="polite">
-    <div
-      v-if="shown"
-      :key="shown.id"
-      class="pointer-events-auto flex max-w-[min(28rem,calc(100vw-2rem))] items-center gap-3 rounded-menu bg-surface py-2 pr-2 pl-4 text-sm shadow-float"
-      :class="shown.tone === 'danger' ? 'border border-danger' : ''"
-      role="status"
-    >
-      <span class="min-w-0 flex-1" :class="shown.tone === 'danger' ? 'text-danger' : ''">{{
-        shown.text
-      }}</span>
-      <button
-        v-if="shown.action"
-        type="button"
-        class="shrink-0 rounded-item px-2 py-1 font-medium text-accent hover:text-accent-hover"
-        @click="act"
+    <Transition name="oc-toast" mode="out-in">
+      <div
+        v-if="shown"
+        :key="shown.id"
+        class="pointer-events-auto flex max-w-[min(28rem,calc(100vw-2rem))] items-center gap-3 rounded-menu bg-surface py-2 pr-2 pl-4 text-sm shadow-float"
+        :class="shown.tone === 'danger' ? 'border border-danger' : ''"
+        role="status"
       >
-        {{ shown.action.label }}
-      </button>
-      <button
-        type="button"
-        class="inline-flex size-7 shrink-0 items-center justify-center rounded-item text-muted hover:bg-surface-hover hover:text-text"
-        :aria-label="t('Cerrar el aviso')"
-        @click="hide"
-      >
-        <X :size="16" :stroke-width="1.75" />
-      </button>
-    </div>
+        <span class="min-w-0 flex-1" :class="shown.tone === 'danger' ? 'text-danger' : ''">{{
+          shown.text
+        }}</span>
+        <button
+          v-if="shown.action"
+          type="button"
+          class="shrink-0 rounded-item px-2 py-1 font-medium text-accent hover:text-accent-hover"
+          @click="act"
+        >
+          {{ shown.action.label }}
+        </button>
+        <button
+          type="button"
+          class="inline-flex size-7 shrink-0 items-center justify-center rounded-item text-muted hover:bg-surface-hover hover:text-text"
+          :aria-label="t('Cerrar el aviso')"
+          @click="hide"
+        >
+          <X :size="16" :stroke-width="1.75" />
+        </button>
+      </div>
+    </Transition>
   </div>
 </template>

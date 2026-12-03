@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ChevronRight } from 'lucide-vue-next'
 import { useId } from 'vue'
+import Expand from '../ui/Expand.vue'
 
 /**
  * Sección de la lista («Carpetas», «Sesiones»): título plegable con contador y un hueco a la
@@ -35,8 +36,10 @@ const id = useId()
       </h3>
       <slot name="actions" />
     </div>
-    <div v-if="!folded">
-      <slot />
-    </div>
+    <Expand>
+      <div v-if="!folded">
+        <slot />
+      </div>
+    </Expand>
   </section>
 </template>

@@ -4,6 +4,7 @@ import { ChevronRight, LogIn, TriangleAlert } from 'lucide-vue-next'
 import { ref } from 'vue'
 import type { ChatErrorView } from '../../../../shared/chat'
 import { useTerminalStore } from '../../stores/terminal'
+import Expand from '../ui/Expand.vue'
 
 /**
  * Error de un turno o de Claude Code: mensaje y detalle técnico plegable. Sin sesión iniciada,
@@ -61,9 +62,11 @@ const terminals = useTerminalStore()
       />
       {{ t('Detalle técnico') }}
     </button>
-    <pre
-      v-if="open && error.detail"
-      class="ml-6 max-h-48 overflow-auto rounded-item bg-code-bg p-2 font-mono text-xs whitespace-pre-wrap"
-      >{{ error.detail }}</pre>
+    <Expand>
+      <pre
+        v-if="open && error.detail"
+        class="ml-6 max-h-48 overflow-auto rounded-item bg-code-bg p-2 font-mono text-xs whitespace-pre-wrap"
+        >{{ error.detail }}</pre>
+    </Expand>
   </div>
 </template>

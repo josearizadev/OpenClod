@@ -8,6 +8,7 @@ import { formatDuration } from '../../lib/dates'
 import type { Block } from '../../lib/transcript/blocks'
 import { stripTags, taskNotice } from '../../lib/transcript/notices'
 import TruncatedText from './TruncatedText.vue'
+import Expand from '../ui/Expand.vue'
 
 /**
  * Filas compactas del transcript: comando del usuario con su salida,
@@ -105,7 +106,9 @@ const task = computed(() =>
     >
       {{ t('Ir a la llamada') }}
     </button>
-    <TruncatedText v-if="open" :text="detail" class="w-full" />
+    <Expand>
+      <TruncatedText v-if="open" :text="detail" class="w-full" />
+    </Expand>
   </div>
 
   <!-- Duración del turno, al final de la respuesta. -->
