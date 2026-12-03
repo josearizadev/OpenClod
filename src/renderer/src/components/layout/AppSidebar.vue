@@ -65,7 +65,8 @@ async function confirmRemove(): Promise<void> {
 </script>
 
 <template>
-  <!-- 288 px desplegada, riel de 56 px plegada. -->
+  <!-- 288 px desplegada, riel de 56 px plegada. Plegada, cada bloque mide ya 56 px
+       para que los iconos no se recoloquen mientras se anima el ancho. -->
   <aside
     :class="[
       'app-sidebar flex h-full shrink-0 flex-col overflow-hidden bg-bg-sidebar transition-[width] duration-200',
@@ -77,7 +78,7 @@ async function confirmRemove(): Promise<void> {
     <div
       :class="[
         'drag-region flex h-12 shrink-0 items-center gap-2 px-3',
-        ui.sidebarCollapsed ? 'justify-center' : ''
+        ui.sidebarCollapsed ? 'w-14 justify-center' : ''
       ]"
     >
       <IconButton
@@ -89,7 +90,10 @@ async function confirmRemove(): Promise<void> {
       <span v-if="!ui.sidebarCollapsed" class="truncate font-serif text-lg">OpenClod</span>
     </div>
 
-    <nav class="flex shrink-0 flex-col gap-0.5 px-3 pb-2" :aria-label="t('Acciones')">
+    <nav
+      :class="['flex shrink-0 flex-col gap-0.5 px-3 pb-2', ui.sidebarCollapsed ? 'w-14' : '']"
+      :aria-label="t('Acciones')"
+    >
       <SidebarItem
         :label="t('Nueva sesión')"
         :icon="SquarePen"
@@ -120,7 +124,7 @@ async function confirmRemove(): Promise<void> {
     </nav>
 
     <!-- Proyecto activo. En el riel solo se ve su icono, que despliega la barra. -->
-    <div class="flex shrink-0 items-center gap-1 px-3 pb-1">
+    <div :class="['flex shrink-0 items-center gap-1 px-3 pb-1', ui.sidebarCollapsed ? 'w-14' : '']">
       <div class="min-w-0 flex-1">
         <ProjectPicker
           :collapsed="ui.sidebarCollapsed"
@@ -194,7 +198,7 @@ async function confirmRemove(): Promise<void> {
     <footer
       :class="[
         'flex shrink-0 gap-2 px-3 py-3',
-        ui.sidebarCollapsed ? 'flex-col items-center' : 'items-center'
+        ui.sidebarCollapsed ? 'w-14 flex-col items-center' : 'items-center'
       ]"
     >
       <button
