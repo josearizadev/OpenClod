@@ -211,7 +211,9 @@ export function liquidGlass(
   }
 
   refresh()
-  target.style.backdropFilter = `url(#${id}) blur(${o.blur}px) saturate(${o.saturate})`
+  const refracting = `url(#${id}) blur(${o.blur}px) saturate(${o.saturate})`
+  const frosted = `blur(${o.blur}px) saturate(${o.saturate})`
+  target.style.backdropFilter = refracting
 
   let timer: ReturnType<typeof setTimeout> | undefined
   const observer = new ResizeObserver(() => {
@@ -220,10 +222,24 @@ export function liquidGlass(
   })
   observer.observe(target)
 
+  // Si un contenedor con scroll recorta el elemento, Chromium recorta también la región del
+  // filtro: el mapa (hecho para el elemento entero) se aplica a la franja visible y la llena de
+  // rayas de colores. Mientras no se vea entero, solo cristal esmerilado.
+  const visibility = new IntersectionObserver(
+    (entries) => {
+      const entry = entries[entries.length - 1]
+      if (!entry) return
+      target.style.backdropFilter = entry.intersectionRatio >= 0.995 ? refracting : frosted
+    },
+    { threshold: [0, 0.995, 1] }
+  )
+  visibility.observe(target)
+
   return {
     refresh,
     destroy: () => {
       observer.disconnect()
+      visibility.disconnect()
       clearTimeout(timer)
       parts.filter.remove()
       target.style.backdropFilter = ''
