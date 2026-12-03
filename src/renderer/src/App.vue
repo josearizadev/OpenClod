@@ -234,12 +234,12 @@ onBeforeUnmount(() => {
         <SessionTabs :class="incognito ? 'incognito text-text' : ''" />
         <!-- `relative`: lo posicionado dentro (p. ej. tablas `sr-only`) se queda en este scroll. -->
         <main
-          class="relative min-h-0 flex-1 overflow-y-auto"
+          class="relative min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
           :class="incognito ? 'mr-2 mb-2 rounded-dialog bg-bg' : ''"
         >
           <RouterView v-slot="{ Component, route: view }">
             <Transition name="oc-view" mode="out-in">
-              <component :is="Component" :key="view.name" />
+              <component :is="Component" :key="`${String(view.name)}:${view.params['id'] ?? ''}`" />
             </Transition>
           </RouterView>
         </main>

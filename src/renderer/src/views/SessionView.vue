@@ -53,6 +53,7 @@ import { useSessionsStore } from '../stores/sessions'
 import { useTranscriptStore } from '../stores/transcript'
 import { useUiStore } from '../stores/ui'
 import Expand from '../components/ui/Expand.vue'
+import MotionList from '../components/ui/MotionList.vue'
 
 /**
  * Sesión abierta: cabecera + transcript virtualizado y, si tiene chat
@@ -667,16 +668,18 @@ async function setFavorite(value: boolean): Promise<void> {
             </button>
           </div>
 
-          <FindBar
-            v-if="findOpen"
-            ref="findBar"
-            v-model="findQuery"
-            :current="findPosition"
-            :total="findHits.length"
-            @next="findGo(1)"
-            @previous="findGo(-1)"
-            @close="closeFind"
-          />
+          <Expand>
+            <FindBar
+              v-if="findOpen"
+              ref="findBar"
+              v-model="findQuery"
+              :current="findPosition"
+              :total="findHits.length"
+              @next="findGo(1)"
+              @previous="findGo(-1)"
+              @close="closeFind"
+            />
+          </Expand>
           <div
             v-if="jumpNotice"
             class="absolute bottom-4 left-1/2 z-10 -translate-x-1/2 rounded-full bg-surface px-4 py-1.5 text-sm whitespace-nowrap text-muted shadow-float"
@@ -750,48 +753,58 @@ async function setFavorite(value: boolean): Promise<void> {
               v-if="live && (live.error || live.permissions.length > 0 || activityRow)"
               #footer
             >
-              <ActivityRow
-                v-if="activityRow && activity"
-                :label="activity"
-                :started-at="live.turnStartedAt"
-              />
+              <Expand>
+                <ActivityRow
+                  v-if="activityRow && activity"
+                  :label="activity"
+                  :started-at="live.turnStartedAt"
+                />
+              </Expand>
               <!-- Las peticiones pendientes, al final y en orden de llegada. -->
-              <template v-for="(request, index) in live.permissions" :key="request.requestId">
-                <QuestionCard
-                  v-if="request.kind === 'question'"
-                  :request="request"
-                  @answer="respond(request.requestId, 'allow', { answers: $event })"
-                  @skip="respond(request.requestId, 'deny')"
+              <MotionList from="translateY(6px) scale(0.98)">
+                <template v-for="(request, index) in live.permissions" :key="request.requestId">
+                  <QuestionCard
+                    v-if="request.kind === 'question'"
+                    :request="request"
+                    @answer="respond(request.requestId, 'allow', { answers: $event })"
+                    @skip="respond(request.requestId, 'deny')"
+                  />
+                  <PlanCard
+                    v-else-if="request.kind === 'plan'"
+                    :request="request"
+                    @approve="respond(request.requestId, 'allow')"
+                    @keep-planning="respond(request.requestId, 'deny', { message: $event })"
+                  />
+                  <PermissionCard
+                    v-else
+                    :request="request"
+                    :cwd="transcript.payload?.cwd ?? live.cwd"
+                    :autofocus="index === 0 && draft.trim() === ''"
+                    @allow="respond(request.requestId, 'allow')"
+                    @always="respond(request.requestId, 'always', { scope: $event })"
+                    @all="respond(request.requestId, 'all')"
+                    @deny="respond(request.requestId, 'deny', { message: $event })"
+                  />
+                </template>
+              </MotionList>
+              <Expand>
+                <RateLimitNotice v-if="live.rateLimit" :window="live.rateLimit" />
+              </Expand>
+              <Expand>
+                <ChatErrorNotice
+                  v-if="live.error && !(live.rateLimit?.status === 'rejected')"
+                  :error="live.error"
+                  @dismiss="chat.clearError(id)"
                 />
-                <PlanCard
-                  v-else-if="request.kind === 'plan'"
-                  :request="request"
-                  @approve="respond(request.requestId, 'allow')"
-                  @keep-planning="respond(request.requestId, 'deny', { message: $event })"
-                />
-                <PermissionCard
-                  v-else
-                  :request="request"
-                  :cwd="transcript.payload?.cwd ?? live.cwd"
-                  :autofocus="index === 0 && draft.trim() === ''"
-                  @allow="respond(request.requestId, 'allow')"
-                  @always="respond(request.requestId, 'always', { scope: $event })"
-                  @all="respond(request.requestId, 'all')"
-                  @deny="respond(request.requestId, 'deny', { message: $event })"
-                />
-              </template>
-              <RateLimitNotice v-if="live.rateLimit" :window="live.rateLimit" />
-              <ChatErrorNotice
-                v-if="live.error && !(live.rateLimit?.status === 'rejected')"
-                :error="live.error"
-                @dismiss="chat.clearError(id)"
-              />
+              </Expand>
             </template>
           </TranscriptList>
         </div>
 
         <div class="mx-auto w-full max-w-chat shrink-0 px-6 pb-4">
-          <p v-if="sendError" class="mb-2 text-sm text-danger" role="alert">{{ sendError }}</p>
+          <Expand>
+            <p v-if="sendError" class="mb-2 text-sm text-danger" role="alert">{{ sendError }}</p>
+          </Expand>
           <Composer
             v-model="draft"
             v-model:attachments="attachments"

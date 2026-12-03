@@ -94,18 +94,20 @@
 }
 
 /* --- Transiciones de Vue --------------------------------------------------- */
-/* Cambio de vista: la nueva sube un poco mientras aparece. */
+/* Cambio de vista: la nueva crece un poco desde atrás mientras aparece. Solo encoge (nunca se sale
+   de su caja), para que no asome una barra de desplazamiento durante la transición. */
 .oc-view-enter-active {
+  transform-origin: 50% 0;
   transition:
     opacity 200ms var(--ease-out),
-    transform 200ms var(--ease-out);
+    scale 200ms var(--ease-out);
 }
 .oc-view-leave-active {
   transition: opacity 100ms var(--ease-in);
 }
 .oc-view-enter-from {
   opacity: 0;
-  transform: translateY(6px);
+  scale: 0.985;
 }
 .oc-view-leave-to {
   opacity: 0;
@@ -145,7 +147,22 @@
   opacity: 0;
 }
 
+/* Bloque nuevo del transcript: aparece y crece un poco (sin desplazarse fuera de su sitio). */
+.oc-rise {
+  transform-origin: 0 0;
+  animation: oc-rise 260ms var(--ease-out);
+}
+@keyframes oc-rise {
+  from {
+    opacity: 0;
+    scale: 0.98;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .oc-rise {
+    animation: none;
+  }
   [data-reka-popper-content-wrapper] > [data-state],
   .bg-overlay[data-state],
   [role='dialog'][data-state],

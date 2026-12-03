@@ -484,18 +484,20 @@ const button =
           </button>
         </div>
 
-        <textarea
-          v-if="tab === 'write'"
-          v-model="draft"
-          class="min-h-0 w-full flex-1 resize-none rounded-item border border-border bg-surface p-3 font-mono text-[13px] leading-relaxed outline-none focus:border-accent"
-          :aria-label="t('Contenido de {name}', { name: file.name })"
-          spellcheck="false"
-          @keydown.ctrl.s.prevent="save"
-        />
-        <div v-else class="min-h-0 flex-1 overflow-y-auto rounded-item border border-border p-3">
-          <MarkdownContent v-if="draft.trim()" :source="draft" />
-          <p v-else class="text-sm text-muted">{{ t('Archivo vacío.') }}</p>
-        </div>
+        <Transition name="oc-fade" mode="out-in">
+          <textarea
+            v-if="tab === 'write'"
+            v-model="draft"
+            class="min-h-0 w-full flex-1 resize-none rounded-item border border-border bg-surface p-3 font-mono text-[13px] leading-relaxed outline-none focus:border-accent"
+            :aria-label="t('Contenido de {name}', { name: file.name })"
+            spellcheck="false"
+            @keydown.ctrl.s.prevent="save"
+          />
+          <div v-else class="min-h-0 flex-1 overflow-y-auto rounded-item border border-border p-3">
+            <MarkdownContent v-if="draft.trim()" :source="draft" />
+            <p v-else class="text-sm text-muted">{{ t('Archivo vacío.') }}</p>
+          </div>
+        </Transition>
       </section>
       <p v-else-if="listing && listing.files.length > 0" class="flex-1 text-sm text-muted">
         {{ t('Elige un archivo para editarlo.') }}

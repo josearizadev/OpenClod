@@ -62,6 +62,10 @@ function animate(el: HTMLElement, entering: boolean, options: SizeMotion, done: 
     open[key] = style[key]
     shut[key] = '0px'
   }
+  // Un mínimo (p. ej. `min-width` de las pestañas) impediría llegar a 0: también se anima.
+  const min = axis === 'y' ? 'minHeight' : 'minWidth'
+  open[min] = style[min]
+  shut[min] = '0px'
   const previousOverflow = el.style.overflow
   el.style.overflow = 'hidden'
   const animation = el.animate(entering ? [shut, open] : [open, shut], {

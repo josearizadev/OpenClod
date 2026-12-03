@@ -181,24 +181,26 @@ const tabClass =
                 </button>
               </div>
             </div>
-            <textarea
-              v-if="tab === 'write'"
-              v-model="context"
-              aria-labelledby="folder-context"
-              rows="8"
-              spellcheck="false"
-              :placeholder="
-                t('Qué tarea es, decisiones tomadas, archivos importantes, qué no tocar…')
-              "
-              class="min-h-40 w-full resize-y rounded-item border border-border bg-bg p-3 font-mono text-[13px] leading-relaxed outline-none placeholder:text-muted focus:border-accent"
-            />
-            <div
-              v-else
-              class="max-h-80 min-h-40 overflow-y-auto rounded-item border border-border bg-bg p-3"
-            >
-              <MarkdownContent v-if="context.trim()" :source="context" />
-              <p v-else class="text-sm text-muted">{{ t('Sin contexto.') }}</p>
-            </div>
+            <Transition name="oc-fade" mode="out-in">
+              <textarea
+                v-if="tab === 'write'"
+                v-model="context"
+                aria-labelledby="folder-context"
+                rows="8"
+                spellcheck="false"
+                :placeholder="
+                  t('Qué tarea es, decisiones tomadas, archivos importantes, qué no tocar…')
+                "
+                class="min-h-40 w-full resize-y rounded-item border border-border bg-bg p-3 font-mono text-[13px] leading-relaxed outline-none placeholder:text-muted focus:border-accent"
+              />
+              <div
+                v-else
+                class="max-h-80 min-h-40 overflow-y-auto rounded-item border border-border bg-bg p-3"
+              >
+                <MarkdownContent v-if="context.trim()" :source="context" />
+                <p v-else class="text-sm text-muted">{{ t('Sin contexto.') }}</p>
+              </div>
+            </Transition>
             <p class="flex gap-2 text-xs text-muted">
               <span class="min-w-0 flex-1">
                 {{

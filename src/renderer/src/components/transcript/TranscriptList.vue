@@ -63,6 +63,28 @@ const virtualizer = useVirtualizer(
 
 const items = computed(() => virtualizer.value.getVirtualItems())
 
+/**
+ * Bloques que acaban de llegar al final de un transcript ya pintado: aparecen con suavidad una sola
+ * vez (al volver a montarse por el scroll ya no). Si cambian muchos a la vez (otra sesión, recarga),
+ * no se anima ninguno.
+ */
+const fresh = ref(new Set<string>())
+watch(
+  () => props.blocks.map((b) => b.key),
+  (keys, before) => {
+    if (!before || before.length === 0) return
+    const old = new Set(before)
+    const added = keys.filter((k) => !old.has(k))
+    if (added.length === 0 || added.length > 20) return
+    fresh.value = new Set([...fresh.value, ...added])
+    setTimeout(() => {
+      const next = new Set(fresh.value)
+      for (const k of added) next.delete(k)
+      fresh.value = next
+    }, 600)
+  }
+)
+
 useTextHighlight(
   scroller,
   computed(() => props.highlight ?? []),
@@ -317,7 +339,7 @@ defineExpose({
   <div class="relative min-h-0 flex-1">
     <div
       ref="scroller"
-      class="h-full overflow-y-auto focus-visible:outline-offset-[-2px]"
+      class="h-full overflow-y-auto [scrollbar-gutter:stable] focus-visible:outline-offset-[-2px]"
       tabindex="0"
       role="feed"
       :aria-label="t('Transcript')"
@@ -340,6 +362,7 @@ defineExpose({
             :block="blocks[item.index] as Block"
             :cwd="cwd"
             :session-id="sessionId"
+            :class="fresh.has(blocks[item.index]?.key ?? '') ? 'oc-rise' : undefined"
           />
         </article>
       </div>
@@ -352,7 +375,9 @@ defineExpose({
         <slot name="footer" />
       </div>
     </div>
-    <NewMessagesPill v-if="newCount > 0" :count="newCount" @go="scrollToEnd" />
+    <Transition name="oc-toast">
+      <NewMessagesPill v-if="newCount > 0" :count="newCount" @go="scrollToEnd" />
+    </Transition>
     <TranscriptNav
       :at-start="atStart"
       :at-end="atEnd"

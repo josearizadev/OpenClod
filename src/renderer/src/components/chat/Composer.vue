@@ -18,6 +18,7 @@ import ModePicker from './ModePicker.vue'
 import ModelPicker from './ModelPicker.vue'
 import MentionMenu from './MentionMenu.vue'
 import SlashMenu from './SlashMenu.vue'
+import Expand from '../ui/Expand.vue'
 
 /**
  * Compositor del chat: textarea autoexpandible, selectores de modo y
@@ -304,14 +305,16 @@ defineExpose({ focus, textarea })
         @pick="pickMention"
         @hover="mentionActive = $event"
       />
-      <ul v-if="attachments.length > 0" class="flex flex-wrap gap-2" :aria-label="t('Adjuntos')">
-        <AttachmentChip
-          v-for="(attachment, index) in attachments"
-          :key="attachment.kind === 'file' ? attachment.path : `${index}-${attachment.name}`"
-          :attachment="attachment"
-          @remove="remove(index)"
-        />
-      </ul>
+      <Expand>
+        <ul v-if="attachments.length > 0" class="flex flex-wrap gap-2" :aria-label="t('Adjuntos')">
+          <AttachmentChip
+            v-for="(attachment, index) in attachments"
+            :key="attachment.kind === 'file' ? attachment.path : `${index}-${attachment.name}`"
+            :attachment="attachment"
+            @remove="remove(index)"
+          />
+        </ul>
+      </Expand>
       <p v-if="attachError" class="px-1 text-sm text-danger" role="alert">{{ attachError }}</p>
       <!-- `field-sizing: content` crece con el texto (1 → 12 líneas) sin medir en JS. -->
       <textarea
