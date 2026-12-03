@@ -101,8 +101,10 @@ export const useSessionsStore = defineStore('sessions', () => {
     }
   )
 
-  /** «Archivadas (N)» desplegado en la lista: preferencia de esta ejecución, no se guarda. */
-  const showHidden = ref(false)
+  /** Vista de la lista: lo activo o lo archivado. Preferencia de esta ejecución, no se guarda. */
+  const view = ref<'active' | 'archived'>('active')
+  /** Se ve lo archivado: la búsqueda lo incluye. */
+  const showHidden = computed(() => view.value === 'archived')
 
   /**
    * Renombrar, favorita o archivar (`hidden`). Recarga la lista; la vista abierta recarga su
@@ -136,45 +138,15 @@ export const useSessionsStore = defineStore('sessions', () => {
   }
 
   // --- Selección múltiple y papelera -----------------------------
+  /** Sesiones seleccionadas; el modo de seleccionar (clic, `Ctrl`, `Mayús`) está en `selection.ts`. */
   const selected = ref<string[]>([])
-  /** Última fila marcada: un extremo del rango de `Mayús+clic`. */
-  let anchor: string | null = null
-  const selecting = computed(() => selected.value.length > 0)
 
   function isSelected(sessionId: string): boolean {
     return selected.value.includes(sessionId)
   }
 
-  function toggleSelect(sessionId: string): void {
-    selected.value = isSelected(sessionId)
-      ? selected.value.filter((id) => id !== sessionId)
-      : [...selected.value, sessionId]
-    anchor = sessionId
-  }
-
-  /**
-   * `order`: ids en el orden en que se ven en la lista. Sin ancla, el rango empieza en la sesión
-   * abierta, como en un explorador de archivos: clic en una y `Mayús+clic` en otra.
-   */
-  function selectRange(sessionId: string, order: readonly string[]): void {
-    const route = router.currentRoute.value
-    const open = route.name === 'session' ? String(route.params['id'] ?? '') : null
-    const start = anchor ?? open
-    const from = start ? order.indexOf(start) : -1
-    const to = order.indexOf(sessionId)
-    if (from === -1 || to === -1) return toggleSelect(sessionId)
-    const range = order.slice(Math.min(from, to), Math.max(from, to) + 1)
-    selected.value = [...new Set([...selected.value, ...range])]
-    anchor = start
-  }
-
-  function selectAll(order: readonly string[]): void {
-    selected.value = [...order]
-  }
-
   function clearSelection(): void {
     selected.value = []
-    anchor = null
   }
 
   /** Archivar o desarchivar todas las seleccionadas de una vez. */
@@ -284,11 +256,7 @@ export const useSessionsStore = defineStore('sessions', () => {
 
   return {
     selected,
-    selecting,
     isSelected,
-    toggleSelect,
-    selectRange,
-    selectAll,
     clearSelection,
     setHiddenMany,
     setFavoriteMany,
@@ -305,6 +273,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     items,
     clock,
     status,
+    view,
     showHidden,
     update,
     renaming,

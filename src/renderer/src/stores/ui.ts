@@ -42,11 +42,26 @@ function writeSidebarCollapsed(collapsed: boolean): void {
   }
 }
 
+const SECTIONS_KEY = 'openclod.lista.secciones'
+
+/** Secciones de la lista de sesiones que se pueden plegar. */
+export type ListSectionId = 'folders' | 'sessions'
+type FoldedSections = Record<string, Partial<Record<ListSectionId, true>>>
+
+function readFoldedSections(): FoldedSections {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(SECTIONS_KEY) ?? '{}')
+    return raw && typeof raw === 'object' && !Array.isArray(raw) ? (raw as FoldedSections) : {}
+  } catch {
+    return {}
+  }
+}
+
 /**
  * Estado de la interfaz. La preferencia de tema vive en el main (`state.json`) y
  * se aplica con `nativeTheme.themeSource`; el renderer solo observa `prefers-color-scheme`,
  * que ya refleja esa elección, y pone o quita `.dark` en `<html>`.
- * El estado plegado de la barra lateral se guarda en `localStorage`.
+ * El estado plegado de la barra lateral y de las secciones de la lista se guarda en `localStorage`.
  */
 export const useUiStore = defineStore('ui', () => {
   const media = window.matchMedia('(prefers-color-scheme: dark)')
@@ -208,6 +223,29 @@ export const useUiStore = defineStore('ui', () => {
     sidebarCollapsed.value = !sidebarCollapsed.value
   }
 
+  /** Secciones plegadas de la lista de sesiones, por proyecto. */
+  const foldedSections = ref<FoldedSections>(readFoldedSections())
+
+  function isSectionFolded(projectId: string | null, section: ListSectionId): boolean {
+    return projectId ? foldedSections.value[projectId]?.[section] === true : false
+  }
+
+  function toggleSection(projectId: string | null, section: ListSectionId): void {
+    if (!projectId) return
+    const current = { ...foldedSections.value[projectId] }
+    if (current[section]) delete current[section]
+    else current[section] = true
+    const next = { ...foldedSections.value }
+    if (Object.keys(current).length > 0) next[projectId] = current
+    else delete next[projectId]
+    foldedSections.value = next
+    try {
+      localStorage.setItem(SECTIONS_KEY, JSON.stringify(next))
+    } catch {
+      // Sin persistencia: las secciones vuelven a verse desplegadas al reiniciar.
+    }
+  }
+
   /** Título de la cabecera que fija la vista abierta (p. ej. la ficha de una sesión). */
   const pageTitle = ref<string | null>(null)
   /** Fantasma activado en «Nueva sesión»: la próxima sesión será de incógnito. */
@@ -240,6 +278,8 @@ export const useUiStore = defineStore('ui', () => {
     toast,
     sidebarCollapsed,
     toggleSidebar,
+    isSectionFolded,
+    toggleSection,
     pageTitle,
     incognitoNext
   }

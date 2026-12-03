@@ -5,7 +5,6 @@ import {
   formatDuration,
   shortDateTime,
   timeOfDay,
-  groupByDate,
   longDateTime,
   relativeTime
 } from '../../src/renderer/src/lib/dates'
@@ -21,54 +20,6 @@ describe('calendarDaysAgo', () => {
     expect(calendarDaysAgo(at(2026, 10, 14, 0, 0), now)).toBe(0)
     expect(calendarDaysAgo(at(2026, 9, 30), at(2026, 10, 1))).toBe(1)
     expect(calendarDaysAgo(at(2025, 12, 31), at(2026, 1, 1))).toBe(1)
-  })
-})
-
-describe('groupByDate', () => {
-  const now = at(2026, 10, 14, 9)
-  const label = (date: Date | null): string =>
-    groupByDate([{ d: date ? iso(date) : undefined }], now, (x) => x.d)[0]?.label ?? ''
-
-  it('límites de Hoy, Ayer, 7 y 30 días', () => {
-    expect(label(at(2026, 10, 14, 0, 0))).toBe('Hoy')
-    expect(label(at(2026, 10, 13, 23, 59))).toBe('Ayer')
-    expect(label(at(2026, 10, 12))).toBe('Últimos 7 días') // 2 días
-    expect(label(at(2026, 10, 7))).toBe('Últimos 7 días') // 7
-    expect(label(at(2026, 10, 6))).toBe('Últimos 30 días') // 8
-    expect(label(at(2026, 9, 14))).toBe('Últimos 30 días') // 30
-    expect(label(at(2026, 9, 13))).toBe('septiembre de 2026') // 31
-  })
-
-  it('después, por mes en español, también con cambio de año', () => {
-    expect(label(at(2026, 8, 2))).toBe('agosto de 2026')
-    expect(label(at(2025, 12, 31))).toBe('diciembre de 2025')
-    const jan = at(2026, 1, 2, 9)
-    expect(groupByDate([{ d: iso(at(2025, 12, 31)) }], jan, (x) => x.d)[0]?.label).toBe(
-      'Últimos 7 días'
-    )
-  })
-
-  it('una fecha futura (otro reloj) cuenta como hoy', () => {
-    expect(label(at(2026, 10, 15))).toBe('Hoy')
-  })
-
-  it('agrupa conservando el orden y deja «Sin fecha» al final', () => {
-    const items = [
-      { id: 'a', d: iso(at(2026, 10, 14, 8)) },
-      { id: 'x', d: undefined },
-      { id: 'b', d: iso(at(2026, 10, 14, 7)) },
-      { id: 'c', d: iso(at(2026, 10, 13)) },
-      { id: 'y', d: 'no es fecha' },
-      { id: 'e', d: iso(at(2026, 7, 1)) }
-    ]
-    const groups = groupByDate(items, now, (x) => x.d)
-    expect(groups.map((g) => [g.label, g.items.map((i) => i.id).join('')])).toEqual([
-      ['Hoy', 'ab'],
-      ['Ayer', 'c'],
-      ['julio de 2026', 'e'],
-      ['Sin fecha', 'xy']
-    ])
-    expect(groupByDate([], now, () => null)).toEqual([])
   })
 })
 

@@ -22,40 +22,15 @@ export const useFoldersStore = defineStore('folders', () => {
   const error = ref<string | null>(null)
   let ticket = 0
 
-  // --- Selección múltiple --------------------------------------------
-  // Excluye la de sesiones: quien empieza una selección vacía la otra.
+  /** Carpetas seleccionadas; el modo de seleccionar (clic, `Ctrl`, `Mayús`) está en `selection.ts`. */
   const selected = ref<string[]>([])
-  /** Última carpeta marcada: un extremo del rango de `Mayús+clic`. */
-  let anchor: string | null = null
-  const selecting = computed(() => selected.value.length > 0)
 
   function isSelected(id: string): boolean {
     return selected.value.includes(id)
   }
 
-  function toggleSelect(id: string): void {
-    selected.value = isSelected(id)
-      ? selected.value.filter((x) => x !== id)
-      : [...selected.value, id]
-    anchor = id
-  }
-
-  /** `order`: ids de las carpetas en el orden en que se ven en la lista. */
-  function selectRange(id: string, order: readonly string[]): void {
-    const from = anchor ? order.indexOf(anchor) : -1
-    const to = order.indexOf(id)
-    if (from === -1 || to === -1) return toggleSelect(id)
-    const range = order.slice(Math.min(from, to), Math.max(from, to) + 1)
-    selected.value = [...new Set([...selected.value, ...range])]
-  }
-
-  function selectAll(order: readonly string[]): void {
-    selected.value = [...order]
-  }
-
   function clearSelection(): void {
     selected.value = []
-    anchor = null
   }
 
   async function load(): Promise<void> {
@@ -212,8 +187,15 @@ export const useFoldersStore = defineStore('folders', () => {
     await load()
   }
 
-  /** Archivar o desarchivar varias de una vez, con un solo aviso y «Deshacer». */
-  async function setArchivedMany(ids: readonly string[], archived: boolean): Promise<void> {
+  /**
+   * Archivar o desarchivar varias de una vez. Devuelve las que cambiaron; con `toast` (por
+   * defecto) avisa con «Deshacer».
+   */
+  async function setArchivedMany(
+    ids: readonly string[],
+    archived: boolean,
+    options: { toast?: boolean } = {}
+  ): Promise<string[]> {
     const changed: string[] = []
     for (const id of ids) {
       if (Boolean(byId(id)?.archived) === archived) continue
@@ -227,7 +209,7 @@ export const useFoldersStore = defineStore('folders', () => {
     }
     await load()
     await sessions.load()
-    if (changed.length === 0) return
+    if (changed.length === 0 || options.toast === false) return changed
     const n = changed.length
     const label = archived
       ? n === 1
@@ -239,6 +221,7 @@ export const useFoldersStore = defineStore('folders', () => {
     ui.toast(label, {
       action: { label: t('Deshacer'), run: () => void setArchivedMany(changed, !archived) }
     })
+    return changed
   }
 
   /** Eliminar varias (ya confirmado). Sus sesiones vuelven a la lista del proyecto. */
@@ -306,7 +289,7 @@ export const useFoldersStore = defineStore('folders', () => {
     if (projects.activeId !== folder.projectId) await projects.select(folder.projectId)
     await load()
     // Una archivada solo se ve dentro de «Archivadas».
-    if (byId(folder.id)?.archived) sessions.showHidden = true
+    sessions.view = byId(folder.id)?.archived ? 'archived' : 'active'
     if (byId(folder.id)?.collapsed) toggle(folder.id)
     revealId.value = folder.id
   }
@@ -332,11 +315,7 @@ export const useFoldersStore = defineStore('folders', () => {
     setArchivedMany,
     removeMany,
     selected,
-    selecting,
     isSelected,
-    toggleSelect,
-    selectRange,
-    selectAll,
     clearSelection,
     startCreate,
     startEdit,

@@ -1,28 +1,5 @@
 import type { SessionListItem } from '../../../shared/projects'
 import type { SessionFolder } from '../../../shared/types'
-import { groupByDate, type DateGroup } from './dates'
-import { t } from '../i18n'
-
-/**
- * Grupos de la lista de sesiones: «Favoritas» primero y después los grupos por fecha con el
- * resto. Las archivadas (`hidden`) no salen en ninguno (van en «Archivadas», `groupArchived`).
- * Las que están en una carpeta (de `folders`, archivada o no) solo salen en su carpeta.
- */
-export function groupSessions(
-  items: readonly SessionListItem[],
-  now: Date,
-  folders: readonly Pick<SessionFolder, 'id'>[] = []
-): DateGroup<SessionListItem>[] {
-  const inFolder = new Set(folders.map((f) => f.id))
-  const visible = items.filter(
-    (item) => !item.hidden && !(item.folderId && inFolder.has(item.folderId))
-  )
-  const favorites = visible.filter((item) => item.favorite)
-  const rest = visible.filter((item) => !item.favorite)
-  const groups = groupByDate(rest, now, (item) => item.updatedAt)
-  if (favorites.length > 0) groups.unshift({ label: t('Favoritas'), items: favorites })
-  return groups
-}
 
 export interface FolderGroup {
   folder: SessionFolder
@@ -31,6 +8,21 @@ export interface FolderGroup {
   /** ISO: la última actividad de sus sesiones o, vacía, su fecha de creación. */
   activity: string
 }
+
+/** Sesiones sueltas de una vista: «Favoritas» y el resto, cada una la más reciente primero. */
+export interface SessionSplit {
+  favorites: SessionListItem[]
+  rest: SessionListItem[]
+}
+
+/** Lo que pinta la lista en una vista: la sección «Carpetas» y la sección «Sesiones». */
+export interface ListContent {
+  folders: FolderGroup[]
+  sessions: SessionSplit
+}
+
+const byRecent = (a: SessionListItem, b: SessionListItem): number =>
+  (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')
 
 /** Las carpetas dadas con sus sesiones no archivadas, la de actividad más reciente primero. */
 function withSessions(
@@ -44,40 +36,55 @@ function withSessions(
   }
   return folders
     .map((folder) => {
-      const list = [...(byFolder.get(folder.id) ?? [])].sort((a, b) =>
-        (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')
-      )
+      const list = [...(byFolder.get(folder.id) ?? [])].sort(byRecent)
       const activity = list[0]?.updatedAt ?? folder.createdAt
       return { folder, items: list, activity }
     })
     .sort((a, b) => b.activity.localeCompare(a.activity))
 }
 
-/** Carpetas activas (no archivadas) con sus sesiones, la de actividad más reciente primero. */
-export function groupFolders(
-  items: readonly SessionListItem[],
-  folders: readonly SessionFolder[]
-): FolderGroup[] {
-  return withSessions(
-    items,
-    folders.filter((f) => !f.archived)
-  )
+function split(items: readonly SessionListItem[]): SessionSplit {
+  const sorted = [...items].sort(byRecent)
+  return {
+    favorites: sorted.filter((i) => i.favorite),
+    rest: sorted.filter((i) => !i.favorite)
+  }
 }
 
 /**
- * Contenido de «Archivadas»: las carpetas archivadas con sus sesiones y las sesiones archivadas
- * sueltas (estén o no en una carpeta), en el orden de la lista.
+ * Vista «Activas»: carpetas no archivadas con sus sesiones y, sueltas, las sesiones no archivadas
+ * que no están en una carpeta existente (archivada o no: las de una carpeta archivada no salen).
  */
-export function groupArchived(
+export function activeContent(
   items: readonly SessionListItem[],
   folders: readonly SessionFolder[]
-): { folders: FolderGroup[]; items: SessionListItem[] } {
+): ListContent {
+  const known = new Set(folders.map((f) => f.id))
+  return {
+    folders: withSessions(
+      items,
+      folders.filter((f) => !f.archived)
+    ),
+    sessions: split(
+      items.filter((item) => !item.hidden && !(item.folderId && known.has(item.folderId)))
+    )
+  }
+}
+
+/**
+ * Vista «Archivadas»: las carpetas archivadas con sus sesiones y las sesiones archivadas sueltas
+ * (estén o no en una carpeta).
+ */
+export function archivedContent(
+  items: readonly SessionListItem[],
+  folders: readonly SessionFolder[]
+): ListContent {
   return {
     folders: withSessions(
       items,
       folders.filter((f) => f.archived)
     ),
-    items: items.filter((item) => item.hidden)
+    sessions: split(items.filter((item) => item.hidden))
   }
 }
 

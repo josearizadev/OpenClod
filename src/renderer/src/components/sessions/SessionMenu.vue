@@ -20,11 +20,9 @@ import {
   PanelTop,
   Pencil,
   SquareTerminal,
-  SquareCheck,
   Star,
   StarOff,
-  Trash2,
-  X
+  Trash2
 } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useSessionsStore } from '../../stores/sessions'
@@ -37,8 +35,7 @@ import { useUiStore } from '../../stores/ui'
  * Acciones de una sesión: Renombrar… · Favorita · Archivar/Desarchivar · Personalizar… ·
  * Mover a carpeta ▸ / Sacar de la carpeta (en la lista) ·
  * Copiar id · Eliminar…. Lo usan el botón ⋯ y el menú contextual de la fila, y el ⋯ de
- * la cabecera; `kind` elige los primitivos de Reka del menú que lo contiene. `inList` añade
- * «Seleccionar». En la lista, si la sesión es parte de una selección de varias, el menú actúa
+ * la cabecera; `kind` elige los primitivos de Reka del menú que lo contiene. En la lista, si la sesión es parte de una selección de varias, el menú actúa
  * sobre toda la selección y solo ofrece lo que vale para varias.
  */
 const props = defineProps<{
@@ -117,10 +114,6 @@ const tabs = useTabsStore()
 function askMove(): void {
   const ids = targets.value
   setTimeout(() => sessions.askMove(ids), 0)
-}
-
-function unselectAll(): void {
-  sessions.clearSelection()
 }
 
 /**
@@ -210,11 +203,6 @@ const itemClass =
       <FolderInput :size="16" :stroke-width="1.75" aria-hidden="true" />
       {{ t('Mover a proyecto…') }}
     </component>
-    <component :is="Item" :class="itemClass" @select="unselectAll">
-      <X :size="16" :stroke-width="1.75" aria-hidden="true" />
-      {{ t('Quitar la selección') }}
-      <span class="ml-auto pl-4 text-xs text-muted">Esc</span>
-    </component>
     <component :is="Separator" class="my-1 h-px bg-border" />
     <component :is="Item" :class="[itemClass, 'text-danger']" @select="askTrash">
       <Trash2 :size="16" :stroke-width="1.75" aria-hidden="true" />
@@ -245,16 +233,6 @@ const itemClass =
         aria-hidden="true"
       />
       {{ hidden ? t('Desarchivar') : t('Archivar') }}
-    </component>
-    <component
-      :is="Item"
-      v-if="inList"
-      :class="itemClass"
-      @select="sessions.toggleSelect(sessionId)"
-    >
-      <SquareCheck :size="16" :stroke-width="1.75" aria-hidden="true" />
-      {{ sessions.isSelected(sessionId) ? t('Quitar de la selección') : t('Seleccionar') }}
-      <span class="ml-auto pl-4 text-xs text-muted">{{ t('Ctrl+clic') }}</span>
     </component>
     <component :is="Item" :class="itemClass" @select="askLook">
       <Palette :size="16" :stroke-width="1.75" aria-hidden="true" />

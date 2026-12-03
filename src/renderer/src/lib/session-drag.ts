@@ -1,3 +1,5 @@
+import { ref } from 'vue'
+
 /** Tipo propio de `dataTransfer` al arrastrar sesiones de la lista: JSON con sus ids. */
 export const SESSIONS_DRAG_TYPE = 'application/x-openclod-sessions'
 
@@ -17,3 +19,9 @@ export function draggedSessions(event: DragEvent): string[] | null {
 export function isSessionsDrag(event: DragEvent): boolean {
   return event.dataTransfer?.types.includes(SESSIONS_DRAG_TYPE) === true
 }
+
+/**
+ * Arrastre de sesiones en curso (o `null`): la lista lo usa para marcar dónde se puede soltar.
+ * `inFolder`: alguna de las arrastradas está en una carpeta (se puede sacar de ella).
+ */
+export const sessionsDrag = ref<{ inFolder: boolean } | null>(null)

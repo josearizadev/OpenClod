@@ -10,32 +10,59 @@ import {
   DropdownMenuRoot,
   DropdownMenuTrigger
 } from 'reka-ui'
-import { ChevronRight, CircleCheck, Ellipsis, Folder, FolderOpen } from 'lucide-vue-next'
-import { computed, nextTick, ref, watch } from 'vue'
-import { draggedSessions, isSessionsDrag } from '../../lib/session-drag'
+import { Archive, ChevronRight, Ellipsis, Folder, FolderOpen } from 'lucide-vue-next'
+import { computed, inject, nextTick, ref, watch } from 'vue'
+import { folderKey, LIST_ORDER } from '../../lib/list-order'
+import { draggedSessions, isSessionsDrag, sessionsDrag } from '../../lib/session-drag'
 import type { FolderGroup } from '../../lib/sessions-groups'
 import { useFoldersStore } from '../../stores/folders'
+import { useSelectionStore } from '../../stores/selection'
 import { useSessionsStore } from '../../stores/sessions'
 import FolderMenu from './FolderMenu.vue'
 import FolderTags from './FolderTags.vue'
+import SelectionMenu from './SelectionMenu.vue'
 import SessionListItem from './SessionListItem.vue'
 import SessionLook from './SessionLook.vue'
 
 /**
- * Carpeta de la lista: cabecera plegable (icono, nombre, nº de sesiones y acciones) y sus
- * sesiones. Soltar sesiones encima las mete en ella, salvo si está archivada (`archived`).
+ * Carpeta de la lista: cabecera (chevrón, icono, nombre, etiquetas, nº de sesiones y acciones) y
+ * sus sesiones, unidas por una guía vertical. El chevrón siempre pliega; el resto de la cabecera
+ * pliega con un clic normal y selecciona con `Ctrl`/`Mayús`. Soltar sesiones encima las mete en
+ * ella, salvo si está archivada (`archived`).
  */
 const props = defineProps<{ group: FolderGroup; now: Date; archived?: boolean }>()
-const emit = defineEmits<{
-  select: [sessionId: string, range: boolean]
-  selectFolder: [folderId: string, range: boolean]
-}>()
 
 const folders = useFoldersStore()
 const sessions = useSessionsStore()
+const selection = useSelectionStore()
+const order = inject(
+  LIST_ORDER,
+  computed(() => [])
+)
 
+const key = computed(() => folderKey(props.group.folder.id))
+const selected = computed(() => folders.isSelected(props.group.folder.id))
+/** La selección tiene más elementos que esta carpeta: el menú es el de la selección. */
+const selectionMenu = computed(() => selected.value && selection.count > 1)
+
+function onHeaderClick(event: MouseEvent): void {
+  if (!selection.click(key.value, event, order.value)) folders.toggle(props.group.folder.id)
+}
+
+/** Sin esto, `Mayús+clic` seleccionaría el texto de la lista. */
+function onHeaderMouseDown(event: MouseEvent): void {
+  if (event.shiftKey) event.preventDefault()
+}
+
+function onMenuOpen(open: boolean): void {
+  if (open) selection.onContextMenu(key.value)
+}
+
+// --- Soltar sesiones ------------------------------------------------
 const over = ref(false)
 let depth = 0
+/** Destino posible mientras se arrastran sesiones. */
+const dropTarget = computed(() => !props.archived && sessionsDrag.value !== null)
 
 function onDragEnter(event: DragEvent): void {
   if (props.archived || !isSessionsDrag(event)) return
@@ -60,6 +87,8 @@ function onDrop(event: DragEvent): void {
   if (props.archived) return
   depth = 0
   over.value = false
+  // La fila arrastrada puede desmontarse al moverse y no recibir `dragend`.
+  sessionsDrag.value = null
   const ids = draggedSessions(event)
   if (!ids) return
   event.preventDefault()
@@ -79,25 +108,11 @@ watch(
     if (id !== props.group.folder.id) return
     await nextTick()
     root.value?.scrollIntoView({ block: 'nearest' })
-    root.value?.querySelector<HTMLElement>('button')?.focus()
+    root.value?.querySelector<HTMLElement>('[data-folder-header]')?.focus()
     folders.revealId = null
   },
   { immediate: true }
 )
-
-/** `Ctrl`/`Mayús`+clic, o un clic con carpetas seleccionadas, marca la carpeta en vez de plegarla. */
-const selected = computed(() => folders.isSelected(props.group.folder.id))
-function onHeaderClick(event: MouseEvent): void {
-  if (event.ctrlKey || event.metaKey || event.shiftKey || folders.selecting) {
-    emit('selectFolder', props.group.folder.id, event.shiftKey)
-  } else {
-    folders.toggle(props.group.folder.id)
-  }
-}
-/** Sin esto, `Mayús+clic` seleccionaría el texto de la lista. */
-function onHeaderMouseDown(event: MouseEvent): void {
-  if (event.shiftKey) event.preventDefault()
-}
 
 const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-float'
 </script>
@@ -105,41 +120,55 @@ const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-
 <template>
   <div
     ref="root"
-    class="mt-1 rounded-item transition-colors duration-150"
-    :class="over ? 'bg-surface-hover ring-1 ring-accent' : ''"
+    class="mt-0.5 rounded-item border transition-colors duration-150"
+    :class="
+      over
+        ? 'border-transparent bg-surface-hover ring-1 ring-accent'
+        : dropTarget
+          ? 'border-dashed border-border'
+          : 'border-transparent'
+    "
     @dragenter="onDragEnter"
     @dragover="onDragOver"
     @dragleave="onDragLeave"
     @drop="onDrop"
   >
-    <ContextMenuRoot>
+    <ContextMenuRoot @update:open="onMenuOpen">
       <ContextMenuTrigger as-child>
-        <div class="group relative">
+        <div
+          class="group relative flex h-8 items-center rounded-item transition-colors duration-150"
+          :class="[
+            selected ? 'bg-selected' : 'hover:bg-surface-hover',
+            group.folder.archived ? 'opacity-60' : ''
+          ]"
+        >
           <button
             type="button"
-            class="no-drag @container flex h-8 w-full items-center gap-1.5 rounded-item pr-8 pl-1 text-left transition-colors duration-150 hover:bg-surface-hover"
-            :class="selected ? 'bg-surface-hover' : ''"
+            class="no-drag inline-flex size-6 shrink-0 items-center justify-center rounded-[6px] text-muted transition-colors duration-150 hover:text-text"
             :aria-expanded="!group.folder.collapsed"
-            :aria-pressed="folders.selecting ? selected : undefined"
+            :aria-label="
+              group.folder.collapsed
+                ? t('Desplegar «{name}»', { name: group.folder.name })
+                : t('Plegar «{name}»', { name: group.folder.name })
+            "
+            @click="folders.toggle(group.folder.id)"
+          >
+            <ChevronRight
+              :size="14"
+              :stroke-width="1.75"
+              class="transition-transform duration-150"
+              :class="group.folder.collapsed ? '' : 'rotate-90'"
+            />
+          </button>
+          <button
+            type="button"
+            data-folder-header
+            class="no-drag @container flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-item pr-8 text-left"
+            :aria-selected="selected || undefined"
             :title="group.folder.name"
             @mousedown="onHeaderMouseDown"
             @click="onHeaderClick"
           >
-            <CircleCheck
-              v-if="selected"
-              :size="14"
-              :stroke-width="2"
-              class="shrink-0 text-accent"
-              :aria-label="t('Seleccionada')"
-            />
-            <ChevronRight
-              v-else
-              :size="14"
-              :stroke-width="1.75"
-              class="shrink-0 text-muted transition-transform duration-150"
-              :class="group.folder.collapsed ? '' : 'rotate-90'"
-              aria-hidden="true"
-            />
             <SessionLook
               v-if="group.folder.icon || group.folder.color"
               :icon="group.folder.icon"
@@ -156,13 +185,20 @@ const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-
             />
             <span class="min-w-0 truncate font-medium">{{ group.folder.name }}</span>
             <FolderTags :tags="group.folder.tags ?? []" />
+            <Archive
+              v-if="group.folder.archived"
+              :size="12"
+              :stroke-width="1.75"
+              class="shrink-0 text-muted"
+              :aria-label="t('Archivada')"
+            />
             <span
               class="ml-auto shrink-0 pl-0.5 text-xs text-muted tabular-nums"
               :aria-label="t('{n} sesiones', { n: group.items.length })"
               >{{ group.items.length }}</span
             >
           </button>
-          <DropdownMenuRoot>
+          <DropdownMenuRoot @update:open="onMenuOpen">
             <DropdownMenuTrigger
               :aria-label="t('Acciones de la carpeta «{name}»', { name: group.folder.name })"
               class="no-drag absolute top-1 right-1 inline-flex size-6 items-center justify-center rounded-[6px] text-muted opacity-0 transition-opacity duration-150 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-surface-hover hover:text-text focus-visible:opacity-100 data-[state=open]:opacity-100"
@@ -177,7 +213,8 @@ const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-
                 :collision-padding="8"
                 :class="menuContent"
               >
-                <FolderMenu kind="dropdown" :folder="group.folder" />
+                <SelectionMenu v-if="selectionMenu" kind="dropdown" />
+                <FolderMenu v-else kind="dropdown" :folder="group.folder" />
               </DropdownMenuContent>
             </DropdownMenuPortal>
           </DropdownMenuRoot>
@@ -185,18 +222,18 @@ const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-
       </ContextMenuTrigger>
       <ContextMenuPortal>
         <ContextMenuContent :collision-padding="8" :class="menuContent">
-          <FolderMenu kind="context" :folder="group.folder" />
+          <SelectionMenu v-if="selectionMenu" kind="context" />
+          <FolderMenu v-else kind="context" :folder="group.folder" />
         </ContextMenuContent>
       </ContextMenuPortal>
     </ContextMenuRoot>
 
-    <ul v-if="!group.folder.collapsed" class="flex flex-col gap-0.5 pb-1 pl-3">
+    <ul
+      v-if="!group.folder.collapsed"
+      class="mt-0.5 mb-1 ml-[11px] flex flex-col gap-0.5 border-l border-border pl-2"
+    >
       <li v-for="item in group.items" :key="item.sessionId">
-        <SessionListItem
-          :item="item"
-          :now="now"
-          @select="(range: boolean) => emit('select', item.sessionId, range)"
-        />
+        <SessionListItem :item="item" :now="now" />
       </li>
       <li v-if="group.items.length === 0" class="px-2 py-1 text-xs text-muted">
         {{ archived ? t('Sin sesiones') : t('Arrastra sesiones aquí o usa «Mover a carpeta».') }}

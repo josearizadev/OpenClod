@@ -17,6 +17,8 @@
   --accent: #d97757;
   --accent-hover: #c6613f;
   --on-accent: #ffffff;
+  /* Fila seleccionada en la lista de sesiones: tinte suave del acento. */
+  --selected: color-mix(in srgb, var(--accent) 14%, transparent);
   --danger: #b53333;
   --warning: #a35a00;
   --code-bg: #f5f4ed;
@@ -101,6 +103,7 @@
   --accent: #d97757;
   --accent-hover: #e08a6d;
   --on-accent: #ffffff;
+  --selected: color-mix(in srgb, var(--accent) 22%, transparent);
   --danger: #e5534b;
   --warning: #e0a043;
   --code-bg: #1f1e1d;
@@ -213,6 +216,7 @@
   --color-accent: var(--accent);
   --color-accent-hover: var(--accent-hover);
   --color-on-accent: var(--on-accent);
+  --color-selected: var(--selected);
   --color-danger: var(--danger);
   --color-warning: var(--warning);
   --color-code-bg: var(--code-bg);
