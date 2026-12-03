@@ -351,7 +351,6 @@ export const en = {
     "Import a project folder or pick one you've already used with Claude Code.",
   'Importar carpeta': 'Import folder',
   'Descubrir proyectos': 'Discover projects',
-  'Usuario local': 'Local user',
   'Reiniciar para actualizar a la {version}': 'Restart to update to {version}',
   '¿Quitar «{name}» de OpenClod?': 'Remove “{name}” from OpenClod?',
 

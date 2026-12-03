@@ -190,21 +190,13 @@ async function confirmRemove(): Promise<void> {
     </div>
     <div v-else class="flex-1" />
 
-    <!-- Pie: usuario, diagnóstico y tema. -->
+    <!-- Pie: diagnóstico, ajustes y tema. -->
     <footer
       :class="[
         'flex shrink-0 gap-2 px-3 py-3',
         ui.sidebarCollapsed ? 'flex-col items-center' : 'items-center'
       ]"
     >
-      <div v-if="!ui.sidebarCollapsed" class="flex min-w-0 flex-1 items-center gap-2">
-        <span
-          class="flex size-7 shrink-0 items-center justify-center rounded-full bg-text text-xs font-medium text-bg"
-          aria-hidden="true"
-          >U</span
-        >
-        <span class="truncate">{{ t('Usuario local') }}</span>
-      </div>
       <button
         v-if="readyVersion"
         type="button"
