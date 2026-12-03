@@ -11,12 +11,12 @@ const SELECTOR = `${CARD}, ${FLOATING}`
 const MAX_WIDTH = 1200
 const MAX_HEIGHT = 900
 
-/** Tarjetas: refracción sutil. Flotantes: más desenfoque, porque suelen ir sobre texto. */
-const CARD_OPTIONS: Partial<LiquidGlassOptions> = { scale: -70, chroma: 4, blur: 2, saturate: 1.6 }
+/** Tarjetas y flotantes: la refracción del original; los flotantes, con algo más de desenfoque. */
+const CARD_OPTIONS: Partial<LiquidGlassOptions> = { scale: -112, chroma: 6, blur: 3, saturate: 1.5 }
 const FLOATING_OPTIONS: Partial<LiquidGlassOptions> = {
-  scale: -90,
-  chroma: 5,
-  blur: 14,
+  scale: -112,
+  chroma: 6,
+  blur: 4,
   saturate: 1.8,
   mapBlur: 10
 }
