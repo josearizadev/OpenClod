@@ -12,8 +12,10 @@ import { computed, nextTick, onMounted, ref, toRaw, useTemplateRef, watch } from
 import type { ChatAttachment, ChatMode, ChatModel } from '../../../../shared/chat'
 import type { MentionEntry, MentionTarget } from '../../../../shared/files'
 import { attachFiles, attachPaths, type AttachResult } from '../../lib/attachments'
+import { composeWithQuotes, type Quote } from '../../lib/quotes'
 import type { SlashEntry } from '../../lib/slash-commands'
 import AttachmentChip from './AttachmentChip.vue'
+import QuoteChip from './QuoteChip.vue'
 import ModePicker from './ModePicker.vue'
 import ModelPicker from './ModelPicker.vue'
 import MentionMenu from './MentionMenu.vue'
@@ -25,7 +27,8 @@ import Expand from '../ui/Expand.vue'
  * modelo, enviar y detener. Mientras Claude trabaja sigue activo: `Enter` envía (el main
  * lo encola), `Ctrl+Enter` lo envía ya, `Shift+Enter` salto de línea y `Esc` detiene.
  * Adjuntos: clip, pegar y soltar; se envían con el mensaje. `@ruta` menciona un archivo
- * como en la terminal: va tal cual en el texto y Claude Code lo lee.
+ * como en la terminal: va tal cual en el texto y Claude Code lo lee. Las citas («Citar» en el
+ * menú contextual) van como bloques `> …` delante del texto.
  */
 const props = defineProps<{
   /** Claude está trabajando: aparece detener y enviar encola. */
@@ -55,10 +58,13 @@ const text = defineModel<string>({ default: '' })
 const model = defineModel<string | null>('model', { default: null })
 const mode = defineModel<ChatMode>('mode', { default: 'default' })
 const attachments = defineModel<ChatAttachment[]>('attachments', { default: () => [] })
+const quotes = defineModel<Quote[]>('quotes', { default: () => [] })
 const textarea = useTemplateRef<HTMLTextAreaElement>('textarea')
 
 const canSend = computed(
-  () => !props.disabled && (text.value.trim() !== '' || attachments.value.length > 0)
+  () =>
+    !props.disabled &&
+    (text.value.trim() !== '' || attachments.value.length > 0 || quotes.value.length > 0)
 )
 
 // --- Adjuntos ---------------------------------------------------------------------------
@@ -70,6 +76,11 @@ function add(result: AttachResult): void {
   if (result.attachments.length > 0)
     attachments.value = [...attachments.value, ...result.attachments]
   attachError.value = result.errors[0] ?? null
+}
+
+function removeQuote(id: number): void {
+  quotes.value = quotes.value.filter((q) => q.id !== id)
+  focus()
 }
 
 function remove(index: number): void {
@@ -255,12 +266,20 @@ function onKeydown(event: KeyboardEvent): void {
 
 function send(now = false): void {
   // Del propio textarea: el `v-model` del padre puede no haberse propagado aún.
-  const value = (textarea.value?.value ?? text.value).trim()
+  const typed = (textarea.value?.value ?? text.value).trim()
+  const value =
+    quotes.value.length > 0
+      ? composeWithQuotes(quotes.value, typed, {
+          user: t('Yo escribí:'),
+          assistant: t('Claude escribió:')
+        })
+      : typed
   if (props.disabled || (value === '' && attachments.value.length === 0)) return
   emit('send', value, now, [...attachments.value])
   text.value = ''
   caret.value = 0
   attachments.value = []
+  quotes.value = []
   attachError.value = null
 }
 
@@ -305,6 +324,16 @@ defineExpose({ focus, textarea })
         @pick="pickMention"
         @hover="mentionActive = $event"
       />
+      <Expand>
+        <ul v-if="quotes.length > 0" class="flex flex-wrap gap-2" :aria-label="t('Citas')">
+          <QuoteChip
+            v-for="quote in quotes"
+            :key="quote.id"
+            :quote="quote"
+            @remove="removeQuote(quote.id)"
+          />
+        </ul>
+      </Expand>
       <Expand>
         <ul v-if="attachments.length > 0" class="flex flex-wrap gap-2" :aria-label="t('Adjuntos')">
           <AttachmentChip

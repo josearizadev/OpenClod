@@ -140,6 +140,13 @@ export const invokeContract = {
     input: z.object({ on: z.boolean() }).strict(),
     output: z.void()
   },
+  /** Cortar, copiar, pegar o seleccionar todo en el elemento con el foco (menú contextual). */
+  'system:edit': {
+    input: z.object({ action: z.enum(['cut', 'copy', 'paste', 'selectAll']) }).strict(),
+    output: z.void()
+  },
+  /** Si el portapapeles tiene algo que pegar; no lee su contenido. */
+  'system:clipboardHasData': { input: z.void(), output: z.boolean() },
   /** Archivos para adjuntar al chat; vacío si se cancela. */
   'system:pickFiles': {
     input: z.void(),
@@ -487,6 +494,8 @@ export interface Api {
     shellMenu(): Promise<Result<InvokeOutput<'system:shellMenu'>>>
     setShellMenu(enabled: boolean): Promise<Result<InvokeOutput<'system:setShellMenu'>>>
     setIncognitoFrame(on: boolean): Promise<Result<void>>
+    edit(action: InvokeInput<'system:edit'>['action']): Promise<Result<void>>
+    clipboardHasData(): Promise<Result<boolean>>
   }
   git: {
     info(args: InvokeInput<'git:info'>): Promise<Result<InvokeOutput<'git:info'>>>

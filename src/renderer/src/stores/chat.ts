@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import type { LimitWindow } from '../../../shared/usage'
 import { computed, reactive, ref, shallowRef, toRaw } from 'vue'
+import { cleanQuote, QUOTES_MAX, type Quote, type QuoteAuthor } from '../lib/quotes'
 import type {
   ChatAttachment,
   ChatCatalog,
@@ -96,6 +97,9 @@ export const useChatStore = defineStore('chat', () => {
   const drafts = reactive(new Map<string, string>())
   /** Adjuntos del borrador, con la misma clave. */
   const draftAttachments = reactive(new Map<string, ChatAttachment[]>())
+  /** Citas del borrador («Citar» en el menú contextual), con la misma clave. */
+  const draftQuotes = reactive(new Map<string, Quote[]>())
+  let quoteSeq = 0
   const catalog = shallowRef<ChatCatalog>({ models: [], commands: [] })
   const subscribed = ref(false)
   /**
@@ -383,8 +387,23 @@ export const useChatStore = defineStore('chat', () => {
       aliases.delete(id)
       drafts.delete(id)
       draftAttachments.delete(id)
+      draftQuotes.delete(id)
       outbox.delete(id)
     }
+  }
+
+  /** Añade una cita al borrador de la sesión; `full` si ya tiene el máximo. */
+  function addQuote(
+    sessionId: string,
+    author: QuoteAuthor,
+    raw: string
+  ): 'added' | 'truncated' | 'full' | 'empty' {
+    const current = draftQuotes.get(sessionId) ?? []
+    if (current.length >= QUOTES_MAX) return 'full'
+    const { text, truncated } = cleanQuote(raw)
+    if (text === '') return 'empty'
+    draftQuotes.set(sessionId, [...current, { id: ++quoteSeq, author, text }])
+    return truncated ? 'truncated' : 'added'
   }
 
   function clearError(sessionId: string): void {
@@ -414,6 +433,8 @@ export const useChatStore = defineStore('chat', () => {
     sessions,
     drafts,
     draftAttachments,
+    draftQuotes,
+    addQuote,
     catalog,
     activeCount,
     workingCount,

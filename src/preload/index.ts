@@ -29,7 +29,9 @@ const api: Api = {
     pickFiles: () => invoke('system:pickFiles', undefined),
     shellMenu: () => invoke('system:shellMenu', undefined),
     setShellMenu: (enabled) => invoke('system:setShellMenu', { enabled }),
-    setIncognitoFrame: (on) => invoke('system:setIncognitoFrame', { on })
+    setIncognitoFrame: (on) => invoke('system:setIncognitoFrame', { on }),
+    edit: (action) => invoke('system:edit', { action }),
+    clipboardHasData: () => invoke('system:clipboardHasData', undefined)
   },
   git: {
     info: (args) => invoke('git:info', args)

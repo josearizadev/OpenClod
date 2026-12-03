@@ -18,6 +18,7 @@ import FolderRemoveDialog from './components/sessions/FolderRemoveDialog.vue'
 import RemoveSelectionDialog from './components/sessions/RemoveSelectionDialog.vue'
 import AboutDialog from './components/ui/AboutDialog.vue'
 import AppToast from './components/ui/AppToast.vue'
+import EditContextMenu from './components/ui/EditContextMenu.vue'
 import type { AppCommand } from '../../shared/types'
 import ConfirmDialog from './components/ui/ConfirmDialog.vue'
 import WelcomeScreen from './components/welcome/WelcomeScreen.vue'
@@ -260,6 +261,7 @@ onBeforeUnmount(() => {
     <RemoveSelectionDialog />
     <SearchDialog />
     <AppToast />
+    <EditContextMenu />
     <AboutDialog v-model:open="ui.aboutOpen" />
     <ConfirmDialog
       v-model:open="resumeOpen"

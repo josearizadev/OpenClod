@@ -1323,5 +1323,14 @@ export const en = {
   'Filtro por etiqueta': 'Tag filter',
   'Filtrando por:': 'Filtering by:',
   'Quitar «{tag}» del filtro': 'Remove “{tag}” from the filter',
-  'Nada con estas etiquetas': 'Nothing with these tags'
+  'Nada con estas etiquetas': 'Nothing with these tags',
+
+  // --- Menú contextual y citas ---
+  Citar: 'Quote',
+  Citas: 'Quotes',
+  'Quitar la cita': 'Remove quote',
+  'Yo escribí:': 'I wrote:',
+  'Claude escribió:': 'Claude wrote:',
+  'Ya hay 10 citas en el mensaje.': 'The message already has 10 quotes.',
+  'La cita era muy larga: se ha recortado.': 'The quote was too long and has been trimmed.'
 } satisfies Record<string, string>

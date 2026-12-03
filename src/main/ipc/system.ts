@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog } from 'electron'
+import { app, BrowserWindow, clipboard, dialog } from 'electron'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { logger } from '../services/logger'
@@ -28,6 +28,9 @@ function claudeCodeVersion(): string | null {
   }
   return null
 }
+
+/** Lo que el compositor sabe pegar: texto, capturas y archivos copiados. */
+const PASTEABLE = ['text/plain', 'image/png', 'text/uri-list'] as const
 
 export function registerSystemIpc(opts: {
   gitVersion: () => Promise<string | null>
@@ -70,6 +73,12 @@ export function registerSystemIpc(opts: {
   })
   handle('system:shellMenu', () => opts.shellMenu.status())
   handle('system:setIncognitoFrame', ({ on }) => setIncognitoFrame(on))
+  // Lo mismo que los atajos de teclado: pegar dispara el `paste` del campo (adjuntos incluidos).
+  handle('system:edit', ({ action }, event) => event.sender[action]())
+  handle('system:clipboardHasData', async () => {
+    const found = await Promise.all(PASTEABLE.map((type) => clipboard.has(type).catch(() => false)))
+    return found.some(Boolean)
+  })
   handle('system:setShellMenu', async ({ enabled }) => {
     try {
       const status = enabled

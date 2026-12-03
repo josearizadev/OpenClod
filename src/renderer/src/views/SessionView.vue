@@ -18,6 +18,7 @@ import BackgroundTasks from '../components/chat/BackgroundTasks.vue'
 import ChatErrorNotice from '../components/chat/ChatErrorNotice.vue'
 import RateLimitNotice from '../components/chat/RateLimitNotice.vue'
 import ActivityRow from '../components/chat/ActivityRow.vue'
+import type { Quote } from '../lib/quotes'
 import Composer from '../components/chat/Composer.vue'
 import IncognitoHeader from '../components/chat/IncognitoHeader.vue'
 import PermissionCard from '../components/chat/PermissionCard.vue'
@@ -402,6 +403,18 @@ const attachments = computed({
   get: () => chat.draftAttachments.get(id.value) ?? [],
   set: (value: ChatAttachment[]) => void chat.draftAttachments.set(id.value, value)
 })
+const quotes = computed({
+  get: () => chat.draftQuotes.get(id.value) ?? [],
+  set: (value: Quote[]) => void chat.draftQuotes.set(id.value, value)
+})
+const composer = ref<InstanceType<typeof Composer> | null>(null)
+// «Citar» añade la cita desde el menú contextual: el foco pasa al compositor para seguir escribiendo.
+watch(
+  () => [id.value, quotes.value.length] as const,
+  ([session, count], [sessionBefore, before]) => {
+    if (session === sessionBefore && count > before) composer.value?.focus()
+  }
+)
 /** Modelo y modo elegidos antes de reanudar una sesión inactiva: se aplican al enviar. */
 const pendingModel = ref<string | null | undefined>(undefined)
 const pendingMode = ref<ChatMode | undefined>(undefined)
@@ -741,6 +754,7 @@ async function setFavorite(value: boolean): Promise<void> {
             ref="list"
             :blocks="blocks"
             :list-key="transcript.payload?.sessionId ?? id"
+            :data-quote-session="id"
             :cwd="transcript.payload?.cwd ?? live?.cwd"
             :session-id="id"
             :tail="tail"
@@ -807,7 +821,9 @@ async function setFavorite(value: boolean): Promise<void> {
             <p v-if="sendError" class="mb-2 text-sm text-danger" role="alert">{{ sendError }}</p>
           </Expand>
           <Composer
+            ref="composer"
             v-model="draft"
+            v-model:quotes="quotes"
             v-model:attachments="attachments"
             v-model:model="model"
             v-model:mode="mode"

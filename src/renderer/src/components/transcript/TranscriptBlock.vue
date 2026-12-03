@@ -36,6 +36,7 @@ defineProps<{
     class="relative"
     aria-live="polite"
     aria-busy="true"
+    data-quote="assistant"
   >
     <MarkdownContent :source="block.text" streaming />
     <!-- Indicador de escritura: el icono de la app pulsando. -->
@@ -49,7 +50,7 @@ defineProps<{
   </div>
 
   <div v-else-if="block.kind === 'assistant'" class="group relative">
-    <MarkdownContent :source="block.text" />
+    <MarkdownContent :source="block.text" data-quote="assistant" />
     <MessageActions
       :text="block.text"
       :timestamp="block.timestamp"
