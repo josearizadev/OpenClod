@@ -288,13 +288,14 @@
   --bg-raised: rgb(120 120 128 / 0.2);
   --bg-active: rgb(255 255 255 / 0.7);
   --edge-light: rgb(255 255 255 / 0.9);
-  --glass-tint: linear-gradient(180deg, rgb(255 255 255 / 0.55), rgb(255 255 255 / 0.32));
+  /* Más transparente que en oscuro: si el cristal es casi blanco, el reflejo blanco no se ve. */
+  --glass-tint: linear-gradient(180deg, rgb(255 255 255 / 0.42), rgb(255 255 255 / 0.2));
   --glass-float-tint: linear-gradient(180deg, rgb(255 255 255 / 0.78), rgb(255 255 255 / 0.66));
   --plate-shadow:
     inset 0 1px 1px rgb(255 255 255 / 0.95), inset 0 0 0 1px rgb(255 255 255 / 0.55),
     0 10px 30px rgb(0 0 0 / 0.08);
-  /* Brillo especular que sigue al ratón (blanco). */
-  --spot-strength: 0.55;
+  /* Reflejo blanco que sigue al ratón: núcleo intenso y halo amplio. */
+  --spot-strength: 0.95;
   --btn-primary-bg: rgb(var(--neon-red) / 0.85);
   --btn-primary-bg-hover: rgb(var(--neon-red));
   --btn-primary-text: #ffffff;
@@ -399,7 +400,7 @@
   --plate-shadow:
     inset 0 1px 1px rgb(255 255 255 / 0.35), inset 0 0 0 1px rgb(255 255 255 / 0.1),
     0 16px 40px rgb(0 0 0 / 0.35);
-  --spot-strength: 0.14;
+  --spot-strength: 0.22;
   --btn-primary-bg: rgb(var(--neon-red) / 0.7);
   --btn-primary-bg-hover: rgb(var(--neon-red) / 0.9);
   --btn-primary-text: #ffffff;

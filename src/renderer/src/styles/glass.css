@@ -47,14 +47,20 @@
 }
 
 /* ── Tarjetas (`.spot`): tinte, canto especular, borde de 1 px claro y sombra ─────────────
-   El brillo que sigue al ratón es una capa de fondo blanca centrada en --x/--y (useSpotlight). */
+   El reflejo que sigue al ratón son dos capas de fondo blancas (núcleo y halo) centradas en
+   --x/--y (useSpotlight). */
 :root[data-skin='glass'] .spot {
   --spot: 255 255 255;
   background-color: transparent;
   background-image:
     radial-gradient(
-      240px circle at var(--x, 50%) var(--y, 50%),
+      90px circle at var(--x, 50%) var(--y, 50%),
       rgb(var(--spot) / calc(var(--spot-strength) * var(--spot-on))),
+      transparent 100%
+    ),
+    radial-gradient(
+      260px circle at var(--x, 50%) var(--y, 50%),
+      rgb(var(--spot) / calc(var(--spot-strength) * 0.45 * var(--spot-on))),
       transparent 100%
     ),
     var(--glass-tint);
@@ -72,8 +78,13 @@
 :root[data-skin='glass'] [role='alertdialog'].spot {
   background-image:
     radial-gradient(
-      240px circle at var(--x, 50%) var(--y, 50%),
+      90px circle at var(--x, 50%) var(--y, 50%),
       rgb(var(--spot) / calc(var(--spot-strength) * var(--spot-on))),
+      transparent 100%
+    ),
+    radial-gradient(
+      260px circle at var(--x, 50%) var(--y, 50%),
+      rgb(var(--spot) / calc(var(--spot-strength) * 0.45 * var(--spot-on))),
       transparent 100%
     ),
     var(--glass-float-tint);
