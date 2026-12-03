@@ -1,5 +1,5 @@
 /*
- * Tema Neón: efectos que no son color (los colores están en tokens.css).
+ * Tema Neón (claro y oscuro): efectos que no son color (los colores están en tokens.css).
  * Todo va bajo `:root[data-skin='neon']`: en el tema Clásico estas reglas no hacen nada y las
  * clases-gancho (`spot`, `btn-primary`, `nav-item`, `switch`, `app-sidebar`, `meter-fill`,
  * `chart-guide`) no tienen estilo.
@@ -21,13 +21,11 @@
   --spot: var(--neon-red);
   background-image: radial-gradient(
     220px circle at var(--x, 50%) var(--y, 50%),
-    rgb(var(--spot) / calc(0.4 * var(--spot-on))),
-    rgb(var(--spot) / calc(0.13 * var(--spot-on))) 45%,
+    rgb(var(--spot) / calc(var(--spot-strength) * var(--spot-on))),
+    rgb(var(--spot) / calc(var(--spot-strength) * 0.33 * var(--spot-on))) 45%,
     transparent 100%
   );
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.06),
-    0 8px 24px rgb(0 0 0 / 0.35);
+  box-shadow: var(--plate-shadow);
   transition:
     --spot-on var(--slow) var(--ease),
     border-color var(--slow) var(--ease);
@@ -79,21 +77,21 @@
 
 /* ── Botón principal: cristal rojo oscuro translúcido con relieve ─────────────────────── */
 :root[data-skin='neon'] .btn-primary {
-  background-color: rgb(var(--neon-red) / 0.32);
-  background-image: linear-gradient(to bottom, rgb(255 255 255 / 0.1), transparent 55%);
-  color: var(--text);
+  background-color: var(--btn-primary-bg);
+  background-image: linear-gradient(to bottom, rgb(255 255 255 / 0.14), transparent 55%);
+  color: var(--btn-primary-text);
   box-shadow:
-    inset 0 1px 0 var(--edge-light),
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
     inset 0 0 0 1px rgb(var(--neon-red) / 0.45),
-    0 2px 6px rgb(0 0 0 / 0.5);
+    var(--btn-shadow);
   transition:
     background-color var(--fast) var(--ease),
     box-shadow var(--fast) var(--ease);
 }
 :root[data-skin='neon'] .btn-primary:hover:not(:disabled) {
-  background-color: rgb(var(--neon-red) / 0.5);
+  background-color: var(--btn-primary-bg-hover);
   box-shadow:
-    inset 0 1px 0 var(--edge-light),
+    inset 0 1px 0 rgb(255 255 255 / 0.18),
     inset 0 0 0 1px rgb(var(--neon-red) / 0.7),
     0 0 16px rgb(var(--neon-red) / 0.45);
 }
@@ -102,7 +100,7 @@
 :root[data-skin='neon'] .switch {
   border-radius: 6px;
   background-color: var(--bg-raised);
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.6);
+  box-shadow: var(--well-shadow);
   transition:
     background-color 200ms var(--ease),
     box-shadow 200ms var(--ease);
@@ -137,13 +135,13 @@
     linear-gradient(
       120deg,
       transparent 18%,
-      rgb(var(--neon-red) / 0.2) 30%,
+      rgb(var(--neon-red) / calc(0.2 * var(--streak))) 30%,
       transparent 40%,
-      rgb(var(--neon-green) / 0.13) 48%,
+      rgb(var(--neon-green) / calc(0.13 * var(--streak))) 48%,
       transparent 55%,
-      rgb(var(--neon-blue) / 0.15) 62%,
+      rgb(var(--neon-blue) / calc(0.15 * var(--streak))) 62%,
       transparent 70%,
-      rgb(var(--neon-gold) / 0.13) 78%,
+      rgb(var(--neon-gold) / calc(0.13 * var(--streak))) 78%,
       transparent 88%
     );
   box-shadow: inset -1px 0 0 var(--border);
@@ -178,7 +176,7 @@
 
 /* ── Medidores de uso: carril hundido, relleno naranja → rojo con brillo ─────────────── */
 :root[data-skin='neon'] .bg-meter-track {
-  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.7);
+  box-shadow: var(--well-shadow);
 }
 :root[data-skin='neon'] .meter-fill {
   transform-origin: left center;

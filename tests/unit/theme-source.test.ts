@@ -2,17 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { effectiveThemeSource } from '../../src/main/theme-source'
 
 describe('effectiveThemeSource', () => {
-  it.each(['system', 'light', 'dark'] as const)(
-    'con Neón siempre es oscuro (theme %s)',
-    (theme) => {
-      expect(effectiveThemeSource({ theme, skin: 'neon' })).toBe('dark')
-    }
-  )
-
-  it.each(['system', 'light', 'dark'] as const)(
-    'con Clásico respeta el modo guardado (%s)',
-    (theme) => {
-      expect(effectiveThemeSource({ theme, skin: 'classic' })).toBe(theme)
-    }
-  )
+  it.each(['classic', 'neon'] as const)('el tema %s respeta el modo guardado', (skin) => {
+    for (const theme of ['system', 'light', 'dark'] as const)
+      expect(effectiveThemeSource({ theme, skin })).toBe(theme)
+  })
 })

@@ -183,12 +183,13 @@
 }
 
 /*
- * Tema Neón: cristal oscuro y luces de neón. Siempre oscuro (el main fuerza `themeSource`).
- * `.incognito` vuelve a declarar los tokens oscuros clásicos, así que hay que pisarlos también ahí.
+ * Tema Neón: cristal y luces de neón. Sigue el modo claro/oscuro como el Clásico.
+ * Este bloque lleva lo común y la variante clara; el siguiente (`.dark`) la oscura.
+ * `.incognito` vuelve a declarar los tokens oscuros clásicos, así que el bloque oscuro de Neón
+ * también se aplica ahí: el marco de incógnito es oscuro en las dos variantes.
  * Los efectos que no son color están en neon.css.
  */
-:root[data-skin='neon'],
-:root[data-skin='neon'] .incognito {
+:root[data-skin='neon'] {
   /* Neones en «R G B» para poder variar la opacidad: rgb(var(--neon-red) / 0.5). */
   --neon-red: 224 40 44;
   --neon-cyan: 80 200 210;
@@ -198,6 +199,107 @@
   /* Solo para las estelas de la barra lateral. */
   --neon-blue: 70 120 240;
 
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --fast: 150ms;
+  --slow: 350ms;
+  --app-font-sans: 'Figtree Variable', system-ui, sans-serif;
+  --app-font-serif: var(--app-font-sans);
+
+  /* Variante clara: gris neutro frío, placas blancas y neones algo más oscuros para el contraste. */
+  --bg: #eeeeec;
+  --bg-sidebar: #f8f8f7;
+  --surface: #ffffff;
+  --surface-hover: #e6e5e3;
+  --bubble-user: #e6e5e3;
+  --border: #d9d9d6;
+  --text: #161616;
+  --text-muted: #5e5e5e;
+  --accent: #d0262a;
+  --accent-hover: #b81f23;
+  --accent-text: #b81f23;
+  --on-accent: #ffffff;
+  --selected: rgb(var(--neon-red) / 0.12);
+  --danger: #9f1239;
+  --warning: #8a6a00;
+  --code-bg: #f4f4f2;
+  --overlay: #16161640;
+
+  --code-text: #161616;
+  --code-comment: #6b6b6b;
+  --code-keyword: #b81f23;
+  --code-string: #3f7a12;
+  --code-number: #8a6a00;
+  --code-function: #0e7c86;
+  --code-variable: #6b3fb8;
+  --code-punctuation: #555555;
+
+  --diff-add: #2f7a12;
+  --diff-del: #b81f23;
+  --diff-add-bg: rgb(var(--neon-green) / 0.12);
+  --diff-del-bg: rgb(var(--neon-red) / 0.1);
+
+  --live: #0e9aa6;
+  --live-halo: rgb(var(--neon-cyan) / 0.4);
+  --find-match: rgb(var(--neon-gold) / 0.35);
+  --find-current: rgb(var(--neon-orange) / 0.5);
+
+  --chart-1: #1a9fab;
+  --chart-2: #e0641f;
+  --chart-3: #4f9a14;
+  --chart-4: #c79a12;
+  --chart-other: #a3a3a3;
+  --meter-track: rgb(0 0 0 / 0.08);
+
+  --project-red: #c4262a;
+  --project-orange: #c2561d;
+  --project-amber: #8a6a00;
+  --project-green: #3f7a12;
+  --project-teal: #0e7c86;
+  --project-blue: #2563c9;
+  --project-violet: #6b3fb8;
+  --project-pink: #b8306f;
+  --project-gray: #5e5e5e;
+
+  --term-black: #161616;
+  --term-red: #c4262a;
+  --term-green: #3f7a12;
+  --term-yellow: #8a6a00;
+  --term-blue: #2563c9;
+  --term-magenta: #6b3fb8;
+  --term-cyan: #0e7c86;
+  --term-white: #5e5e5e;
+  --term-bright-black: #555555;
+  --term-bright-red: #d0262a;
+  --term-bright-green: #4f9a14;
+  --term-bright-yellow: #9a7600;
+  --term-bright-blue: #2f6fd8;
+  --term-bright-magenta: #7d4fc9;
+  --term-bright-cyan: #138a95;
+  --term-bright-white: #8c8c8c;
+  --term-selection: rgb(var(--neon-red) / 0.2);
+
+  --shadow-float: 0 8px 24px rgb(0 0 0 / 0.08), 0 0 0 1px var(--border);
+
+  /* Solo los usa neon.css. */
+  --bg-raised: #e4e4e2;
+  --bg-active: #ffffff;
+  --edge-light: rgb(255 255 255 / 0.9);
+  --float-bg: rgb(255 255 255 / 0.85);
+  --plate-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 6px 18px rgb(0 0 0 / 0.06);
+  --spot-strength: 0.22;
+  --btn-primary-bg: rgb(var(--neon-red));
+  --btn-primary-bg-hover: #e0393d;
+  --btn-primary-text: #ffffff;
+  --btn-shadow: 0 2px 6px rgb(var(--neon-red) / 0.3);
+  --well-shadow: inset 0 1px 2px rgb(0 0 0 / 0.12);
+  --streak: 0.8;
+
+  color-scheme: light;
+}
+
+/* Variante oscura de Neón (y marco de incógnito en las dos variantes). */
+:root[data-skin='neon'].dark,
+:root[data-skin='neon'] .incognito {
   --bg: #1d1d1d;
   --bg-sidebar: #0b0b0b;
   --surface: #0b0b0b;
@@ -278,12 +380,14 @@
   --bg-active: #282726;
   --edge-light: rgb(255 255 255 / 0.12);
   --float-bg: rgb(11 11 11 / 0.85);
-  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
-  --fast: 150ms;
-  --slow: 350ms;
-
-  --app-font-sans: 'Figtree Variable', system-ui, sans-serif;
-  --app-font-serif: var(--app-font-sans);
+  --plate-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 8px 24px rgb(0 0 0 / 0.35);
+  --spot-strength: 0.4;
+  --btn-primary-bg: rgb(var(--neon-red) / 0.32);
+  --btn-primary-bg-hover: rgb(var(--neon-red) / 0.5);
+  --btn-primary-text: var(--text);
+  --btn-shadow: 0 2px 6px rgb(0 0 0 / 0.5);
+  --well-shadow: inset 0 1px 2px rgb(0 0 0 / 0.6);
+  --streak: 1;
 
   color-scheme: dark;
 }

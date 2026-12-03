@@ -1309,6 +1309,5 @@ export const en = {
   Modo: 'Mode',
   Clásico: 'Classic',
   Neón: 'Neon',
-  'Aspecto de la app. Las funciones no cambian.': "The app's look. Features stay the same.",
-  'El tema Neón es siempre oscuro.': 'The Neon theme is always dark.'
+  'Aspecto de la app. Las funciones no cambian.': "The app's look. Features stay the same."
 } satisfies Record<string, string>

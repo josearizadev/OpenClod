@@ -9,7 +9,7 @@ import { FOLDER_TAG_COUNT, FOLDER_TAG_MAX } from './folder-tags'
 export const ThemeSchema = z.enum(['system', 'light', 'dark'])
 export type Theme = z.infer<typeof ThemeSchema>
 
-/** Aspecto de la app («Tema» en la interfaz). `neon` es siempre oscuro, sea cual sea `theme`. */
+/** Aspecto de la app («Tema» en la interfaz). Los dos siguen el modo claro/oscuro (`theme`). */
 export const SkinSchema = z.enum(['classic', 'neon'])
 export type Skin = z.infer<typeof SkinSchema>
 

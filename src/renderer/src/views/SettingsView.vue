@@ -205,14 +205,7 @@ const section =
         >
           <SkinPicker />
         </SettingRow>
-        <SettingRow
-          :label="t('Modo')"
-          :description="
-            ui.skin === 'neon'
-              ? t('El tema Neón es siempre oscuro.')
-              : t('Claro, oscuro o el del sistema.')
-          "
-        >
+        <SettingRow :label="t('Modo')" :description="t('Claro, oscuro o el del sistema.')">
           <ThemeToggle />
         </SettingRow>
       </div>

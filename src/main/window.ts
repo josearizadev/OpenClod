@@ -15,8 +15,9 @@ import icon from '../../resources/icon.png?asset'
 const WINDOW_COLORS = {
   light: { bg: '#FAF9F5', text: '#141413' },
   dark: { bg: '#262624', text: '#FAF9F5' },
-  /** Tema Neón: siempre oscuro. */
-  neon: { bg: '#1D1D1D', text: '#F2F2F2' },
+  /** Tema Neón, en sus variantes clara y oscura. */
+  neonLight: { bg: '#EEEEEC', text: '#161616' },
+  neonDark: { bg: '#1D1D1D', text: '#F2F2F2' },
   /** Marco de incógnito (`--incognito-frame`): la cabecera es oscura en los dos temas. */
   incognito: { light: '#141413', dark: '#0E0E0D', neon: '#0B0B0B', text: '#FAF9F5' }
 } as const
@@ -36,7 +37,7 @@ function currentColors(): { bg: string; text: string } {
     const frame = WINDOW_COLORS.incognito
     return { bg: neon ? frame.neon : dark ? frame.dark : frame.light, text: frame.text }
   }
-  if (neon) return WINDOW_COLORS.neon
+  if (neon) return dark ? WINDOW_COLORS.neonDark : WINDOW_COLORS.neonLight
   return dark ? WINDOW_COLORS.dark : WINDOW_COLORS.light
 }
 
