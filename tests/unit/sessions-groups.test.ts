@@ -3,7 +3,7 @@ import {
   activeContent,
   archivedContent,
   archivedCount,
-  type SessionSplit
+  type ListContent
 } from '../../src/renderer/src/lib/sessions-groups'
 import type { SessionListItem } from '../../src/shared/projects'
 import type { SessionFolder } from '../../src/shared/types'
@@ -40,25 +40,29 @@ const list = [
   item('vieja', 40)
 ]
 
-const ids = (s: SessionSplit): [string[], string[]] => [
-  s.favorites.map((i) => i.sessionId),
-  s.rest.map((i) => i.sessionId)
-]
+const sid = (list: { sessionId: string }[]): string[] => list.map((i) => i.sessionId)
+const fids = (groups: ListContent['folders']): [string, string[]][] =>
+  groups.map((g) => [g.folder.id, sid(g.items)])
 
 describe('sesiones sueltas', () => {
-  it('«Favoritas» primero y el resto, la más reciente primero, sin grupos por fecha', () => {
-    expect(ids(activeContent(list, []).sessions)).toEqual([
-      ['fav-hoy', 'fav-vieja'],
-      ['hoy', 'ayer', 'vieja']
-    ])
+  it('favoritas en «Favoritas» y el resto, la más reciente primero, sin grupos por fecha', () => {
+    const c = activeContent(list, [])
+    expect(sid(c.favorites.sessions)).toEqual(['fav-hoy', 'fav-vieja'])
+    expect(sid(c.sessions)).toEqual(['hoy', 'ayer', 'vieja'])
   })
 
   it('las archivadas, también las favoritas, solo salen en «Archivadas»', () => {
-    expect(ids(archivedContent(list, []).sessions)).toEqual([['fav-oculta'], ['oculta']])
+    const c = archivedContent(list, [])
+    expect(sid(c.favorites.sessions)).toEqual(['fav-oculta'])
+    expect(sid(c.sessions)).toEqual(['oculta'])
   })
 
   it('sin sesiones, listas vacías', () => {
-    expect(activeContent([], [])).toEqual({ folders: [], sessions: { favorites: [], rest: [] } })
+    expect(activeContent([], [])).toEqual({
+      favorites: { folders: [], sessions: [] },
+      folders: [],
+      sessions: []
+    })
   })
 
   it('archivedCount', () => {
@@ -84,37 +88,46 @@ describe('carpetas', () => {
     item('en-a-archivada', 0, { folderId: 'a', hidden: true }),
     item('carpeta-borrada', 0, { folderId: 'zzz' })
   ]
-  const shape = (groups: ReturnType<typeof activeContent>['folders']): [string, string[]][] =>
-    groups.map((g) => [g.folder.id, g.items.map((i) => i.sessionId)])
 
-  it('las sesiones de una carpeta solo salen en ella, también si son favoritas', () => {
-    expect(ids(activeContent(withFolders, [a, b, c]).sessions)).toEqual([
-      [],
-      ['hoy', 'carpeta-borrada']
+  it('una sesión favorita sale en «Favoritas» y no en su carpeta', () => {
+    const content = activeContent(withFolders, [a, b, c])
+    expect(sid(content.favorites.sessions)).toEqual(['en-a-ayer'])
+    expect(sid(content.sessions)).toEqual(['hoy', 'carpeta-borrada'])
+  })
+
+  it('carpetas por actividad (vacías por creación), sin archivadas ni favoritas dentro', () => {
+    expect(fids(activeContent(withFolders, [a, b, c]).folders)).toEqual([
+      ['b', []],
+      ['a', ['en-a-vieja']],
+      ['c', []]
     ])
   })
 
-  it('carpetas por actividad (vacías por creación) y sesiones por fecha, sin archivadas', () => {
-    expect(shape(activeContent(withFolders, [a, b, c]).folders)).toEqual([
+  it('una carpeta favorita va a «Favoritas» con sus sesiones', () => {
+    const content = activeContent(withFolders, [{ ...a, favorite: true }, b, c])
+    expect(fids(content.favorites.folders)).toEqual([['a', ['en-a-vieja']]])
+    expect(fids(content.folders)).toEqual([
       ['b', []],
-      ['a', ['en-a-ayer', 'en-a-vieja']],
       ['c', []]
     ])
   })
 
   const archivedA = { ...a, archived: true as const }
 
-  it('una carpeta archivada sale de «Activas» con sus sesiones', () => {
+  it('una carpeta archivada sale de «Activas» con todas sus sesiones, también las favoritas', () => {
     const active = activeContent(withFolders, [archivedA, b, c])
     expect(active.folders.map((g) => g.folder.id)).toEqual(['b', 'c'])
-    expect(ids(active.sessions)).toEqual([[], ['hoy', 'carpeta-borrada']])
+    expect(sid(active.favorites.sessions)).toEqual([])
+    expect(sid(active.sessions)).toEqual(['hoy', 'carpeta-borrada'])
   })
 
   it('«Archivadas»: la carpeta con sus sesiones y las archivadas sueltas aparte', () => {
     const archived = archivedContent(withFolders, [archivedA, b, c])
-    expect(shape(archived.folders)).toEqual([['a', ['en-a-ayer', 'en-a-vieja']]])
-    expect(ids(archived.sessions)).toEqual([[], ['en-a-archivada']])
+    expect(fids(archived.folders)).toEqual([['a', ['en-a-ayer', 'en-a-vieja']]])
+    expect(sid(archived.sessions)).toEqual(['en-a-archivada'])
     expect(archivedContent(withFolders, [a, b, c]).folders).toEqual([])
+    const fav = archivedContent(withFolders, [{ ...archivedA, favorite: true }, b, c])
+    expect(fids(fav.favorites.folders)).toEqual([['a', ['en-a-ayer', 'en-a-vieja']]])
   })
 
   it('archivedCount cuenta carpetas archivadas (también vacías) y sesiones sueltas', () => {

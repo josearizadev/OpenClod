@@ -26,7 +26,7 @@ function onKeydown(event: KeyboardEvent): void {
   <div
     role="radiogroup"
     :aria-label="t('Vista de la lista')"
-    class="no-drag inline-flex h-6 items-center rounded-item bg-surface-hover p-0.5"
+    class="no-drag flex h-7 min-w-0 flex-1 items-center rounded-item bg-surface-hover p-0.5"
     @keydown="onKeydown"
   >
     <button
@@ -36,7 +36,7 @@ function onKeydown(event: KeyboardEvent): void {
       role="radio"
       :aria-checked="sessions.view === option.value"
       :tabindex="sessions.view === option.value ? 0 : -1"
-      class="inline-flex h-5 items-center gap-1 rounded-[6px] px-2 text-xs transition-colors duration-150"
+      class="inline-flex h-6 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-[6px] px-2 text-xs transition-colors duration-150"
       :class="
         sessions.view === option.value
           ? 'bg-surface text-text shadow-float'
@@ -44,8 +44,12 @@ function onKeydown(event: KeyboardEvent): void {
       "
       @click="sessions.view = option.value"
     >
-      {{ option.label }}
-      <span v-if="option.value === 'archived'" class="tabular-nums">{{ archived }}</span>
+      <span class="truncate">{{ option.label }}</span>
+      <span
+        v-if="option.value === 'archived'"
+        class="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-border px-1 text-[10px] leading-none font-medium text-text tabular-nums"
+        >{{ archived }}</span
+      >
     </button>
   </div>
 </template>

@@ -3,31 +3,39 @@ import type { SessionFolder } from '../../../shared/types'
 
 export interface FolderGroup {
   folder: SessionFolder
-  /** Sus sesiones no archivadas, la más reciente primero. */
+  /** Sus sesiones que se pintan dentro, la más reciente primero. */
   items: SessionListItem[]
   /** ISO: la última actividad de sus sesiones o, vacía, su fecha de creación. */
   activity: string
 }
 
-/** Sesiones sueltas de una vista: «Favoritas» y el resto, cada una la más reciente primero. */
-export interface SessionSplit {
-  favorites: SessionListItem[]
-  rest: SessionListItem[]
+/** Un grupo de la lista: carpetas (con sus sesiones) y sesiones sueltas. */
+export interface ListGroup {
+  folders: FolderGroup[]
+  sessions: SessionListItem[]
 }
 
-/** Lo que pinta la lista en una vista: la sección «Carpetas» y la sección «Sesiones». */
+/**
+ * Lo que pinta la lista en una vista: «Favoritas» (carpetas y sesiones favoritas), «Carpetas» y
+ * «Sesiones» (sueltas, la más reciente primero).
+ */
 export interface ListContent {
+  favorites: ListGroup
   folders: FolderGroup[]
-  sessions: SessionSplit
+  sessions: SessionListItem[]
 }
 
 const byRecent = (a: SessionListItem, b: SessionListItem): number =>
   (b.updatedAt ?? '').localeCompare(a.updatedAt ?? '')
 
-/** Las carpetas dadas con sus sesiones no archivadas, la de actividad más reciente primero. */
+/**
+ * Las carpetas dadas con sus sesiones no archivadas que cumplan `keep`, la de actividad más
+ * reciente primero (la actividad cuenta todas sus sesiones no archivadas).
+ */
 function withSessions(
   items: readonly SessionListItem[],
-  folders: readonly SessionFolder[]
+  folders: readonly SessionFolder[],
+  keep: (item: SessionListItem) => boolean = () => true
 ): FolderGroup[] {
   const byFolder = new Map<string, SessionListItem[]>(folders.map((f) => [f.id, []]))
   for (const item of items) {
@@ -36,55 +44,74 @@ function withSessions(
   }
   return folders
     .map((folder) => {
-      const list = [...(byFolder.get(folder.id) ?? [])].sort(byRecent)
-      const activity = list[0]?.updatedAt ?? folder.createdAt
-      return { folder, items: list, activity }
+      const all = [...(byFolder.get(folder.id) ?? [])].sort(byRecent)
+      const activity = all[0]?.updatedAt ?? folder.createdAt
+      return { folder, items: all.filter(keep), activity }
     })
     .sort((a, b) => b.activity.localeCompare(a.activity))
 }
 
-function split(items: readonly SessionListItem[]): SessionSplit {
-  const sorted = [...items].sort(byRecent)
-  return {
-    favorites: sorted.filter((i) => i.favorite),
-    rest: sorted.filter((i) => !i.favorite)
-  }
-}
-
 /**
- * Vista «Activas»: carpetas no archivadas con sus sesiones y, sueltas, las sesiones no archivadas
- * que no están en una carpeta existente (archivada o no: las de una carpeta archivada no salen).
+ * Vista «Activas».
+ * - «Favoritas»: carpetas favoritas no archivadas y sesiones favoritas no archivadas, aunque estén
+ *   en una carpeta (salvo si la carpeta está archivada: entonces van con ella).
+ * - «Carpetas»: las no archivadas ni favoritas, sin sus sesiones favoritas.
+ * - «Sesiones»: no archivadas, no favoritas y fuera de toda carpeta existente.
  */
 export function activeContent(
   items: readonly SessionListItem[],
   folders: readonly SessionFolder[]
 ): ListContent {
   const known = new Set(folders.map((f) => f.id))
+  const archivedFolders = new Set(folders.filter((f) => f.archived).map((f) => f.id))
+  const active = folders.filter((f) => !f.archived)
+  const notFavorite = (item: SessionListItem): boolean => !item.favorite
+  const visible = items.filter((item) => !item.hidden)
   return {
+    favorites: {
+      folders: withSessions(
+        items,
+        active.filter((f) => f.favorite),
+        notFavorite
+      ),
+      sessions: visible
+        .filter((item) => item.favorite && !(item.folderId && archivedFolders.has(item.folderId)))
+        .sort(byRecent)
+    },
     folders: withSessions(
       items,
-      folders.filter((f) => !f.archived)
+      active.filter((f) => !f.favorite),
+      notFavorite
     ),
-    sessions: split(
-      items.filter((item) => !item.hidden && !(item.folderId && known.has(item.folderId)))
-    )
+    sessions: visible
+      .filter((item) => !item.favorite && !(item.folderId && known.has(item.folderId)))
+      .sort(byRecent)
   }
 }
 
 /**
- * Vista «Archivadas»: las carpetas archivadas con sus sesiones y las sesiones archivadas sueltas
- * (estén o no en una carpeta).
+ * Vista «Archivadas»: las carpetas archivadas con todas sus sesiones no archivadas y las sesiones
+ * archivadas sueltas (estén o no en una carpeta); las favoritas de ambas, en «Favoritas».
  */
 export function archivedContent(
   items: readonly SessionListItem[],
   folders: readonly SessionFolder[]
 ): ListContent {
+  const archived = folders.filter((f) => f.archived)
+  const hidden = items.filter((item) => item.hidden).sort(byRecent)
   return {
+    favorites: {
+      folders: withSessions(
+        items,
+        archived.filter((f) => f.favorite)
+      ),
+      sessions: hidden.filter((item) => item.favorite)
+    },
     folders: withSessions(
       items,
-      folders.filter((f) => f.archived)
+      archived.filter((f) => !f.favorite)
     ),
-    sessions: split(items.filter((item) => item.hidden))
+    sessions: hidden.filter((item) => !item.favorite)
   }
 }
 

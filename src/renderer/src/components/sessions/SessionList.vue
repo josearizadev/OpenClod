@@ -1,25 +1,27 @@
 <script setup lang="ts">
 import { t } from '../../i18n'
 import { Archive, FolderPlus } from 'lucide-vue-next'
+import { useSessionDrop } from '../../composables/useSessionDrop'
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { LIST_ORDER, visibleOrder } from '../../lib/list-order'
-import { draggedSessions, isSessionsDrag, sessionsDrag } from '../../lib/session-drag'
+import { sessionsDrag } from '../../lib/session-drag'
 import { activeContent, archivedContent, archivedCount } from '../../lib/sessions-groups'
 import { useFoldersStore } from '../../stores/folders'
 import { useProjectsStore } from '../../stores/projects'
 import { useSelectionStore } from '../../stores/selection'
 import { useSessionsStore } from '../../stores/sessions'
 import { useUiStore } from '../../stores/ui'
+import type { SessionListItem as SessionListItemData } from '../../../../shared/projects'
 import FolderGroup from './FolderGroup.vue'
 import ListSection from './ListSection.vue'
 import SessionListItem from './SessionListItem.vue'
 import SessionListToolbar from './SessionListToolbar.vue'
 
 /**
- * Sesiones del proyecto activo, en dos vistas («Activas» y «Archivadas») con dos secciones
- * plegables: «Carpetas» y «Sesiones» (favoritas primero y el resto por actividad). Selección como
- * en el Explorador de Windows (`selection.ts`); soltar sesiones en «Sesiones» las saca de su
- * carpeta.
+ * Sesiones del proyecto activo, en dos vistas («Activas» y «Archivadas») con tres secciones
+ * plegables: «Favoritas» (carpetas y sesiones), «Carpetas» y «Sesiones» (por actividad). Selección
+ * como en el Explorador de Windows (`selection.ts`). Soltar sesiones en «Favoritas» las marca;
+ * en «Sesiones», las saca de su carpeta y de favoritas.
  */
 const sessions = useSessionsStore()
 const folders = useFoldersStore()
@@ -39,8 +41,8 @@ const content = computed(() =>
     ? archivedContent(sessions.items, folders.items)
     : activeContent(sessions.items, folders.items)
 )
-const sessionCount = computed(
-  () => content.value.sessions.favorites.length + content.value.sessions.rest.length
+const favoriteCount = computed(
+  () => content.value.favorites.folders.length + content.value.favorites.sessions.length
 )
 
 // Si «Archivadas» se queda vacía, de vuelta a «Activas» (el control desaparece).
@@ -49,41 +51,49 @@ watch(archived, (n) => {
 })
 
 const folded = computed(() => ({
+  favorites: ui.isSectionFolded(projects.activeId, 'favorites'),
   folders: ui.isSectionFolded(projects.activeId, 'folders'),
   sessions: ui.isSectionFolded(projects.activeId, 'sessions')
 }))
 const order = computed(() => visibleOrder(content.value, folded.value))
 provide(LIST_ORDER, order)
 
-// Soltar en «Sesiones»: las que estaban en una carpeta salen de ella.
-const overRest = ref(false)
-let restDepth = 0
-const restTarget = computed(() => !inArchived.value && sessionsDrag.value?.inFolder === true)
-function onRestDragEnter(event: DragEvent): void {
-  if (inArchived.value || !isSessionsDrag(event)) return
-  event.preventDefault()
-  restDepth += 1
-  overRest.value = true
-}
-function onRestDragOver(event: DragEvent): void {
-  if (inArchived.value || !isSessionsDrag(event)) return
-  event.preventDefault()
-  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
-}
-function onRestDragLeave(): void {
-  restDepth = Math.max(0, restDepth - 1)
-  if (restDepth === 0) overRest.value = false
-}
-function onRestDrop(event: DragEvent): void {
-  restDepth = 0
-  overRest.value = false
-  sessionsDrag.value = null
-  const ids = draggedSessions(event)
-  if (!ids) return
-  event.preventDefault()
-  const inFolder = ids.filter((id) => sessions.items.find((i) => i.sessionId === id)?.folderId)
-  if (inFolder.length > 0) void sessions.setFolderMany(inFolder, null)
-}
+const itemOf = (id: string): SessionListItemData | undefined =>
+  sessions.items.find((i) => i.sessionId === id)
+
+// Soltar en «Favoritas»: se marcan (y se quedan en su carpeta, si tienen).
+const favoriteDrop = useSessionDrop(
+  () => !inArchived.value,
+  (ids) => {
+    const plain = ids.filter((id) => !itemOf(id)?.favorite)
+    if (plain.length > 0) void sessions.setFavoriteMany(plain, true)
+  }
+)
+const favoriteTarget = computed(() => !inArchived.value && sessionsDrag.value !== null)
+
+// Soltar en «Sesiones»: salen de su carpeta y de favoritas.
+const restDrop = useSessionDrop(
+  () => !inArchived.value,
+  async (ids) => {
+    const favorites = ids.filter((id) => itemOf(id)?.favorite)
+    const inFolder = ids.filter((id) => itemOf(id)?.folderId)
+    if (favorites.length > 0) await sessions.setFavoriteMany(favorites, false)
+    if (inFolder.length > 0) await sessions.setFolderMany(inFolder, null)
+  }
+)
+const restTarget = computed(
+  () =>
+    !inArchived.value &&
+    (sessionsDrag.value?.inFolder === true || sessionsDrag.value?.favorite === true)
+)
+
+/** Borde de una zona de soltar: resaltada encima, discontinua si es destino posible. */
+const dropClass = (over: boolean, target: boolean): string =>
+  over
+    ? 'border-transparent bg-surface-hover ring-1 ring-accent'
+    : target
+      ? 'border-dashed border-border'
+      : 'border-transparent'
 
 // Teclas, con el foco en la lista o en ninguna parte (en el compositor o en un diálogo son
 // suyas): `Esc` vacía la selección, `Supr` pide eliminar y `Ctrl+A` selecciona todo lo visible.
@@ -198,6 +208,36 @@ const iconButton =
       </p>
 
       <ListSection
+        v-if="favoriteCount > 0 || favoriteTarget"
+        :title="t('Favoritas')"
+        :count="favoriteCount || undefined"
+        :folded="folded.favorites"
+        @toggle="ui.toggleSection(projects.activeId, 'favorites')"
+      >
+        <div
+          class="min-h-8 rounded-item border transition-colors duration-150"
+          :class="dropClass(favoriteDrop.over.value, favoriteTarget)"
+          v-on="favoriteDrop.handlers"
+        >
+          <p v-if="favoriteTarget && favoriteCount === 0" class="px-2 py-1 text-xs text-muted">
+            {{ t('Suelta aquí para marcarlas como favoritas.') }}
+          </p>
+          <FolderGroup
+            v-for="group in content.favorites.folders"
+            :key="group.folder.id"
+            :group="group"
+            :now="now"
+            :archived="inArchived"
+          />
+          <ul v-if="content.favorites.sessions.length > 0" class="flex flex-col gap-0.5 pl-4">
+            <li v-for="item in content.favorites.sessions" :key="item.sessionId">
+              <SessionListItem :item="item" :now="now" />
+            </li>
+          </ul>
+        </div>
+      </ListSection>
+
+      <ListSection
         v-if="!inArchived || content.folders.length > 0"
         :title="t('Carpetas')"
         :count="content.folders.length || undefined"
@@ -226,46 +266,27 @@ const iconButton =
 
       <ListSection
         :title="t('Sesiones')"
-        :count="sessionCount"
+        :count="content.sessions.length"
         :folded="folded.sessions"
         @toggle="ui.toggleSection(projects.activeId, 'sessions')"
       >
         <div
           class="min-h-8 rounded-item border transition-colors duration-150"
-          :class="
-            overRest
-              ? 'border-transparent bg-surface-hover ring-1 ring-accent'
-              : restTarget
-                ? 'border-dashed border-border'
-                : 'border-transparent'
-          "
-          @dragenter="onRestDragEnter"
-          @dragover="onRestDragOver"
-          @dragleave="onRestDragLeave"
-          @drop="onRestDrop"
+          :class="dropClass(restDrop.over.value, restTarget)"
+          v-on="restDrop.handlers"
         >
-          <p v-if="restTarget" class="px-2 py-1 text-xs text-muted">
-            {{ t('Suelta aquí para sacarlas de la carpeta.') }}
+          <p v-if="restTarget" class="px-2 py-1 pl-4 text-xs text-muted">
+            {{ t('Suelta aquí para sacarlas de la carpeta o de favoritas.') }}
           </p>
-          <template v-if="content.sessions.favorites.length > 0">
-            <h4 class="px-2 pt-1 pb-0.5 text-xs text-muted">{{ t('Favoritas') }}</h4>
-            <ul class="flex flex-col gap-0.5">
-              <li v-for="item in content.sessions.favorites" :key="item.sessionId">
-                <SessionListItem :item="item" :now="now" />
-              </li>
-            </ul>
-            <div
-              v-if="content.sessions.rest.length > 0"
-              class="my-1.5 ml-2 h-px w-6 bg-border"
-              aria-hidden="true"
-            />
-          </template>
-          <ul class="flex flex-col gap-0.5">
-            <li v-for="item in content.sessions.rest" :key="item.sessionId">
+          <ul class="flex flex-col gap-0.5 pl-4">
+            <li v-for="item in content.sessions" :key="item.sessionId">
               <SessionListItem :item="item" :now="now" />
             </li>
           </ul>
-          <p v-if="sessionCount === 0 && !restTarget" class="px-2 py-1 text-xs text-muted">
+          <p
+            v-if="content.sessions.length === 0 && !restTarget"
+            class="px-2 py-1 pl-4 text-xs text-muted"
+          >
             {{
               inArchived ? t('No hay sesiones archivadas sueltas.') : t('No hay sesiones sueltas.')
             }}

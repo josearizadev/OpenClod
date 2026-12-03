@@ -128,6 +128,7 @@ export interface FolderPatch {
   tags?: string[] | undefined
   /** Solo marca la carpeta: no toca los datos de sus sesiones. */
   archived?: boolean | undefined
+  favorite?: boolean | undefined
 }
 
 /** `title` vacío o `null` vuelve al título calculado; `null` en el resto, lo quita. */
@@ -549,7 +550,7 @@ export function createProjectsService(options: ProjectsServiceOptions): Projects
       return folder
     },
 
-    updateFolder({ id, name, icon, color, context, collapsed, tags, archived }) {
+    updateFolder({ id, name, icon, color, context, collapsed, tags, archived, favorite }) {
       const all = store.get().sessionFolders
       const current = all.find((f) => f.id === id)
       if (!current) throw new ProjectError('NOT_FOUND', t('La carpeta no existe.'))
@@ -576,6 +577,10 @@ export function createProjectsService(options: ProjectsServiceOptions): Projects
       if (archived !== undefined) {
         if (archived) next.archived = true
         else delete next.archived
+      }
+      if (favorite !== undefined) {
+        if (favorite) next.favorite = true
+        else delete next.favorite
       }
       store.set({ sessionFolders: all.map((f) => (f.id === id ? next : f)) })
       return next

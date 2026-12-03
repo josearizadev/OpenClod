@@ -242,6 +242,8 @@ export const SessionFolderSchema = z.object({
   collapsed: z.literal(true).optional(),
   /** Archivada: fuera de la lista principal, con sus sesiones, en «Archivadas». */
   archived: z.literal(true).optional(),
+  /** Favorita: la lista la pone en «Favoritas», arriba de todo. */
+  favorite: z.literal(true).optional(),
   /** Etiquetas del usuario; no se mandan a Claude Code. */
   tags: z.array(FolderTagSchema).max(FOLDER_TAG_COUNT).optional()
 })

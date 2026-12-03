@@ -17,7 +17,7 @@ const running = computed(() => sessions.status?.running ?? false)
 
 <template>
   <div
-    class="sticky top-0 z-10 -mx-3 flex h-9 items-center gap-1 border-b bg-bg-sidebar px-3 transition-colors duration-150"
+    class="sticky top-0 z-10 -mx-3 flex h-10 items-center gap-1.5 border-b bg-bg-sidebar px-3 transition-colors duration-150"
     :class="stuck ? 'border-border' : 'border-transparent'"
   >
     <ListViewSwitch v-if="archived > 0" :archived="archived" />

@@ -6,14 +6,14 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator
 } from 'reka-ui'
-import { Archive, ArchiveRestore, Pencil, SquarePen, Trash2 } from 'lucide-vue-next'
+import { Archive, ArchiveRestore, Pencil, SquarePen, Star, StarOff, Trash2 } from 'lucide-vue-next'
 import { computed } from 'vue'
 import type { SessionFolder } from '../../../../shared/types'
 import { useFoldersStore } from '../../stores/folders'
 
 /**
- * Acciones de una carpeta: Nueva sesión en esta carpeta · Editar… · Archivar · Eliminar….
- * Archivada: Editar… · Desarchivar · Eliminar….
+ * Acciones de una carpeta: Nueva sesión en esta carpeta · Editar… · Favorita · Archivar ·
+ * Eliminar…. Archivada: Editar… · Favorita · Desarchivar · Eliminar….
  */
 const props = defineProps<{ kind: 'dropdown' | 'context'; folder: SessionFolder }>()
 
@@ -50,6 +50,19 @@ const itemClass =
   <component :is="Item" :class="itemClass" @select="edit">
     <Pencil :size="16" :stroke-width="1.75" aria-hidden="true" />
     {{ t('Editar carpeta…') }}
+  </component>
+  <component
+    :is="Item"
+    :class="itemClass"
+    @select="folders.setFavorite(folder.id, !folder.favorite)"
+  >
+    <component
+      :is="folder.favorite ? StarOff : Star"
+      :size="16"
+      :stroke-width="1.75"
+      aria-hidden="true"
+    />
+    {{ folder.favorite ? t('Quitar de favoritas') : t('Marcar como favorita') }}
   </component>
   <component
     :is="Item"

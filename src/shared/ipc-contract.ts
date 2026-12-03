@@ -262,7 +262,8 @@ export const invokeContract = {
         context: z.string().max(FOLDER_CONTEXT_MAX).optional(),
         collapsed: z.boolean().optional(),
         tags: z.array(FolderTagSchema).max(FOLDER_TAG_COUNT).optional(),
-        archived: z.boolean().optional()
+        archived: z.boolean().optional(),
+        favorite: z.boolean().optional()
       })
       .strict(),
     output: SessionFolderSchema

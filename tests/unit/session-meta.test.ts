@@ -297,6 +297,8 @@ describe('aspecto y carpetas de las sesiones', () => {
     const id = '6f1c2b4e-8d3a-4f5b-9c7e-1a2b3c4d5e6f'
     expect(folderUpdate.safeParse({ id, tags: ['a', 'b'], archived: true }).success).toBe(true)
     expect(folderUpdate.safeParse({ id, archived: 'sí' }).success).toBe(false)
+    expect(folderUpdate.safeParse({ id, favorite: true }).success).toBe(true)
+    expect(folderUpdate.safeParse({ id, favorite: 1 }).success).toBe(false)
     expect(folderUpdate.safeParse({ id, tags: ['x'.repeat(31)] }).success).toBe(false)
     expect(folderUpdate.safeParse({ id, tags: ['  '] }).success).toBe(false)
     expect(
@@ -340,6 +342,18 @@ describe('carpetas archivadas y etiquetas', () => {
     const back = service.updateFolder({ id: folder.id, archived: false })
     expect('archived' in back).toBe(false)
     expect(store.get().sessionMeta).toEqual(meta)
+  })
+
+  it('favorita se pone y se quita sin tocar sus sesiones', async () => {
+    const { store, service, nube } = await setup()
+    const folder = service.createFolder({ projectId: nube, name: 'Tarea' })
+    service.update({ sessionId: NUBE_RECENT, folderId: folder.id })
+    const meta = store.get().sessionMeta
+    expect(service.updateFolder({ id: folder.id, favorite: true }).favorite).toBe(true)
+    expect(store.get().sessionFolders.find((f) => f.id === folder.id)?.favorite).toBe(true)
+    expect(store.get().sessionMeta).toEqual(meta)
+    const back = service.updateFolder({ id: folder.id, favorite: false })
+    expect('favorite' in back).toBe(false)
   })
 
   it('una carpeta archivada no admite sesiones nuevas ni movidas', async () => {

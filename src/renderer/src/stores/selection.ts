@@ -93,6 +93,21 @@ export const useSelectionStore = defineStore('selection', () => {
       sessions.selected.every((id) => sessions.items.find((i) => i.sessionId === id)?.hidden)
   )
 
+  /** Todo lo seleccionado es favorito: el menú ofrece «Quitar de favoritas». */
+  const allFavorite = computed(
+    () =>
+      folders.selected.every((id) => folders.byId(id)?.favorite) &&
+      sessions.selected.every((id) => sessions.items.find((i) => i.sessionId === id)?.favorite)
+  )
+
+  /** Marcar o quitar de favoritas todo lo seleccionado; la selección se mantiene. */
+  async function setFavorite(favorite: boolean): Promise<void> {
+    for (const id of folders.selected) {
+      if (Boolean(folders.byId(id)?.favorite) !== favorite) await folders.setFavorite(id, favorite)
+    }
+    if (sessions.selected.length > 0) await sessions.setFavoriteMany(sessions.selected, favorite)
+  }
+
   /** Archivar o desarchivar todo lo seleccionado, con un solo aviso y «Deshacer». */
   async function archive(archived: boolean): Promise<void> {
     const folderIds = [...folders.selected]
@@ -159,6 +174,8 @@ export const useSelectionStore = defineStore('selection', () => {
     clear,
     allArchived,
     archive,
+    allFavorite,
+    setFavorite,
     removeRequest,
     askRemove,
     confirmRemove

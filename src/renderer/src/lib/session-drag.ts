@@ -22,6 +22,7 @@ export function isSessionsDrag(event: DragEvent): boolean {
 
 /**
  * Arrastre de sesiones en curso (o `null`): la lista lo usa para marcar dónde se puede soltar.
- * `inFolder`: alguna de las arrastradas está en una carpeta (se puede sacar de ella).
+ * `inFolder`/`favorite`: alguna de las arrastradas está en una carpeta o es favorita (se puede
+ * sacar de ahí soltándola en «Sesiones»).
  */
-export const sessionsDrag = ref<{ inFolder: boolean } | null>(null)
+export const sessionsDrag = ref<{ inFolder: boolean; favorite: boolean } | null>(null)

@@ -30,32 +30,42 @@ const folder = (id: string, collapsed = false): SessionFolder => ({
 })
 
 const content = (aCollapsed = false): ListContent => ({
+  favorites: {
+    folders: [{ folder: folder('fa'), items: [item('fa1')], activity: '' }],
+    sessions: [item('f1')]
+  },
   folders: [
     { folder: folder('a', aCollapsed), items: [item('a1'), item('a2')], activity: '' },
     { folder: folder('b'), items: [], activity: '' }
   ],
-  sessions: { favorites: [item('f1')], rest: [item('r1'), item('r2')] }
+  sessions: [item('r1'), item('r2')]
 })
 
+const open = { favorites: false, folders: false, sessions: false }
+
 describe('visibleOrder', () => {
-  it('carpeta, sus sesiones, favoritas y resto', () => {
-    expect(visibleOrder(content(), { folders: false, sessions: false })).toEqual([
+  it('favoritas (carpetas y sesiones), carpetas con sus sesiones y sesiones', () => {
+    expect(visibleOrder(content(), open)).toEqual([
+      'f:fa',
+      's:fa1',
+      's:f1',
       'f:a',
       's:a1',
       's:a2',
       'f:b',
-      's:f1',
       's:r1',
       's:r2'
     ])
   })
 
   it('una carpeta plegada solo aporta su cabecera; una sección plegada, nada', () => {
-    expect(visibleOrder(content(true), { folders: false, sessions: true })).toEqual(['f:a', 'f:b'])
-    expect(visibleOrder(content(), { folders: true, sessions: false })).toEqual([
-      's:f1',
-      's:r1',
-      's:r2'
+    expect(
+      visibleOrder(content(true), { favorites: true, folders: false, sessions: true })
+    ).toEqual(['f:a', 'f:b'])
+    expect(visibleOrder(content(), { favorites: false, folders: true, sessions: true })).toEqual([
+      'f:fa',
+      's:fa1',
+      's:f1'
     ])
   })
 })

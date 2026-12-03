@@ -86,8 +86,11 @@ function onDragStart(event: DragEvent): void {
   const ids = selected.value ? [...sessions.selected] : [props.item.sessionId]
   event.dataTransfer.setData(SESSIONS_DRAG_TYPE, JSON.stringify(ids))
   event.dataTransfer.effectAllowed = 'move'
-  const inFolder = ids.some((id) => sessions.items.find((i) => i.sessionId === id)?.folderId)
-  sessionsDrag.value = { inFolder }
+  const items = ids.map((id) => sessions.items.find((i) => i.sessionId === id))
+  sessionsDrag.value = {
+    inFolder: items.some((i) => i?.folderId),
+    favorite: items.some((i) => i?.favorite)
+  }
 }
 
 function onDragEnd(): void {

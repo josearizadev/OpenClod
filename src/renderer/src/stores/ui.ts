@@ -45,7 +45,7 @@ function writeSidebarCollapsed(collapsed: boolean): void {
 const SECTIONS_KEY = 'openclod.lista.secciones'
 
 /** Secciones de la lista de sesiones que se pueden plegar. */
-export type ListSectionId = 'folders' | 'sessions'
+export type ListSectionId = 'favorites' | 'folders' | 'sessions'
 type FoldedSections = Record<string, Partial<Record<ListSectionId, true>>>
 
 function readFoldedSections(): FoldedSections {

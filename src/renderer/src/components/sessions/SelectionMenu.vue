@@ -8,13 +8,13 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator
 } from 'reka-ui'
-import { Archive, ArchiveRestore, Trash2 } from 'lucide-vue-next'
+import { Archive, ArchiveRestore, Star, StarOff, Trash2 } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useSelectionStore } from '../../stores/selection'
 
 /**
- * Menú de una selección que incluye carpetas (solas o con sesiones): Archivar/Desarchivar ·
- * Eliminar…. Con solo sesiones se usa `SessionMenu`, que ya actúa sobre varias.
+ * Menú de una selección que incluye carpetas (solas o con sesiones): Favoritas ·
+ * Archivar/Desarchivar · Eliminar…. Con solo sesiones se usa `SessionMenu`, que ya actúa sobre varias.
  */
 const props = defineProps<{ kind: 'dropdown' | 'context' }>()
 
@@ -38,6 +38,15 @@ const itemClass =
 <template>
   <component :is="Label" class="px-2 py-1 text-xs text-muted">
     {{ t('{n} elementos', { n: selection.count }) }}
+  </component>
+  <component :is="Item" :class="itemClass" @select="selection.setFavorite(!selection.allFavorite)">
+    <component
+      :is="selection.allFavorite ? StarOff : Star"
+      :size="16"
+      :stroke-width="1.75"
+      aria-hidden="true"
+    />
+    {{ selection.allFavorite ? t('Quitar de favoritas') : t('Marcar como favoritas') }}
   </component>
   <component :is="Item" :class="itemClass" @select="selection.archive(!selection.allArchived)">
     <component

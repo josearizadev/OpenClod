@@ -130,6 +130,7 @@ export const useFoldersStore = defineStore('folders', () => {
     context?: string
     collapsed?: boolean
     archived?: boolean
+    favorite?: boolean
     tags?: string[]
   }): Promise<boolean> {
     // Copia: un array reactivo no se puede clonar para el IPC.
@@ -169,6 +170,11 @@ export const useFoldersStore = defineStore('folders', () => {
     ui.toast(archived ? t('Carpeta archivada') : t('Carpeta desarchivada'), {
       action: { label: t('Deshacer'), run: () => void setArchived(id, !archived) }
     })
+  }
+
+  /** Marcar o quitar de favoritas: la lista la sube a «Favoritas» o la devuelve a «Carpetas». */
+  function setFavorite(id: string, favorite: boolean): Promise<boolean> {
+    return update({ id, favorite })
   }
 
   function archive(id: string): Promise<void> {
@@ -304,6 +310,7 @@ export const useFoldersStore = defineStore('folders', () => {
     create,
     update,
     toggle,
+    setFavorite,
     remove,
     archive,
     unarchive,

@@ -1302,5 +1302,8 @@ export const en = {
   'No hay sesiones archivadas sueltas.': 'No loose archived sessions.',
   'No hay sesiones sueltas.': 'No loose sessions.',
   '{n} elementos archivados': '{n} items archived',
-  '{n} elementos desarchivados': '{n} items unarchived'
+  '{n} elementos desarchivados': '{n} items unarchived',
+  'Suelta aquí para marcarlas como favoritas.': 'Drop here to mark them as favorites.',
+  'Suelta aquí para sacarlas de la carpeta o de favoritas.':
+    'Drop here to take them out of their folder or favorites.'
 } satisfies Record<string, string>

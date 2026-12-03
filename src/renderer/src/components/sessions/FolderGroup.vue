@@ -10,11 +10,12 @@ import {
   DropdownMenuRoot,
   DropdownMenuTrigger
 } from 'reka-ui'
-import { Archive, ChevronRight, Ellipsis, Folder, FolderOpen } from 'lucide-vue-next'
+import { Archive, ChevronRight, Ellipsis, Folder, FolderOpen, Star } from 'lucide-vue-next'
 import { computed, inject, nextTick, ref, watch } from 'vue'
 import { folderKey, LIST_ORDER } from '../../lib/list-order'
 import { draggedSessions, isSessionsDrag, sessionsDrag } from '../../lib/session-drag'
 import type { FolderGroup } from '../../lib/sessions-groups'
+import type { SessionListItem as SessionListItemData } from '../../../../shared/projects'
 import { useFoldersStore } from '../../stores/folders'
 import { useSelectionStore } from '../../stores/selection'
 import { useSessionsStore } from '../../stores/sessions'
@@ -94,10 +95,17 @@ function onDrop(event: DragEvent): void {
   event.preventDefault()
   // Dentro de la carpeta no se propaga al bloque de «sacar de la carpeta».
   event.stopPropagation()
-  const outside = ids.filter(
-    (id) => sessions.items.find((i) => i.sessionId === id)?.folderId !== props.group.folder.id
-  )
-  if (outside.length > 0) void sessions.setFolderMany(outside, props.group.folder.id)
+  void moveInto(ids)
+}
+
+/** Las mete en la carpeta; las favoritas dejan de serlo (si no, seguirían en «Favoritas»). */
+async function moveInto(ids: string[]): Promise<void> {
+  const itemOf = (id: string): SessionListItemData | undefined =>
+    sessions.items.find((i) => i.sessionId === id)
+  const favorites = ids.filter((id) => itemOf(id)?.favorite)
+  const outside = ids.filter((id) => itemOf(id)?.folderId !== props.group.folder.id)
+  if (favorites.length > 0) await sessions.setFavoriteMany(favorites, false)
+  if (outside.length > 0) await sessions.setFolderMany(outside, props.group.folder.id)
 }
 
 // Búsqueda: «enseñar» la carpeta la deja a la vista.
@@ -182,6 +190,13 @@ const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-
               :stroke-width="1.75"
               class="shrink-0 text-muted"
               aria-hidden="true"
+            />
+            <Star
+              v-if="group.folder.favorite"
+              :size="12"
+              :stroke-width="1.75"
+              class="shrink-0 fill-current text-accent"
+              :aria-label="t('Favorita')"
             />
             <span class="min-w-0 truncate font-medium">{{ group.folder.name }}</span>
             <FolderTags :tags="group.folder.tags ?? []" />
