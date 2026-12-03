@@ -10,8 +10,8 @@ import {
   DropdownMenuRoot,
   DropdownMenuTrigger
 } from 'reka-ui'
-import { ChevronRight, Ellipsis, Folder, FolderOpen } from 'lucide-vue-next'
-import { nextTick, ref, watch } from 'vue'
+import { ChevronRight, CircleCheck, Ellipsis, Folder, FolderOpen } from 'lucide-vue-next'
+import { computed, nextTick, ref, watch } from 'vue'
 import { draggedSessions, isSessionsDrag } from '../../lib/session-drag'
 import type { FolderGroup } from '../../lib/sessions-groups'
 import { useFoldersStore } from '../../stores/folders'
@@ -26,7 +26,10 @@ import SessionLook from './SessionLook.vue'
  * sesiones. Soltar sesiones encima las mete en ella, salvo si está archivada (`archived`).
  */
 const props = defineProps<{ group: FolderGroup; now: Date; archived?: boolean }>()
-const emit = defineEmits<{ select: [sessionId: string, range: boolean] }>()
+const emit = defineEmits<{
+  select: [sessionId: string, range: boolean]
+  selectFolder: [folderId: string, range: boolean]
+}>()
 
 const folders = useFoldersStore()
 const sessions = useSessionsStore()
@@ -82,6 +85,20 @@ watch(
   { immediate: true }
 )
 
+/** `Ctrl`/`Mayús`+clic, o un clic con carpetas seleccionadas, marca la carpeta en vez de plegarla. */
+const selected = computed(() => folders.isSelected(props.group.folder.id))
+function onHeaderClick(event: MouseEvent): void {
+  if (event.ctrlKey || event.metaKey || event.shiftKey || folders.selecting) {
+    emit('selectFolder', props.group.folder.id, event.shiftKey)
+  } else {
+    folders.toggle(props.group.folder.id)
+  }
+}
+/** Sin esto, `Mayús+clic` seleccionaría el texto de la lista. */
+function onHeaderMouseDown(event: MouseEvent): void {
+  if (event.shiftKey) event.preventDefault()
+}
+
 const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-float'
 </script>
 
@@ -101,11 +118,22 @@ const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-
           <button
             type="button"
             class="no-drag @container flex h-8 w-full items-center gap-1.5 rounded-item pr-8 pl-1 text-left transition-colors duration-150 hover:bg-surface-hover"
+            :class="selected ? 'bg-surface-hover' : ''"
             :aria-expanded="!group.folder.collapsed"
+            :aria-pressed="folders.selecting ? selected : undefined"
             :title="group.folder.name"
-            @click="folders.toggle(group.folder.id)"
+            @mousedown="onHeaderMouseDown"
+            @click="onHeaderClick"
           >
+            <CircleCheck
+              v-if="selected"
+              :size="14"
+              :stroke-width="2"
+              class="shrink-0 text-accent"
+              :aria-label="t('Seleccionada')"
+            />
             <ChevronRight
+              v-else
               :size="14"
               :stroke-width="1.75"
               class="shrink-0 text-muted transition-transform duration-150"

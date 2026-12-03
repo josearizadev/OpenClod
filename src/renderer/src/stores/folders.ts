@@ -22,6 +22,42 @@ export const useFoldersStore = defineStore('folders', () => {
   const error = ref<string | null>(null)
   let ticket = 0
 
+  // --- Selección múltiple --------------------------------------------
+  // Excluye la de sesiones: quien empieza una selección vacía la otra.
+  const selected = ref<string[]>([])
+  /** Última carpeta marcada: un extremo del rango de `Mayús+clic`. */
+  let anchor: string | null = null
+  const selecting = computed(() => selected.value.length > 0)
+
+  function isSelected(id: string): boolean {
+    return selected.value.includes(id)
+  }
+
+  function toggleSelect(id: string): void {
+    selected.value = isSelected(id)
+      ? selected.value.filter((x) => x !== id)
+      : [...selected.value, id]
+    anchor = id
+  }
+
+  /** `order`: ids de las carpetas en el orden en que se ven en la lista. */
+  function selectRange(id: string, order: readonly string[]): void {
+    const from = anchor ? order.indexOf(anchor) : -1
+    const to = order.indexOf(id)
+    if (from === -1 || to === -1) return toggleSelect(id)
+    const range = order.slice(Math.min(from, to), Math.max(from, to) + 1)
+    selected.value = [...new Set([...selected.value, ...range])]
+  }
+
+  function selectAll(order: readonly string[]): void {
+    selected.value = [...order]
+  }
+
+  function clearSelection(): void {
+    selected.value = []
+    anchor = null
+  }
+
   async function load(): Promise<void> {
     const projectId = projects.activeId
     const mine = ++ticket
@@ -34,6 +70,10 @@ export const useFoldersStore = defineStore('folders', () => {
     if (result.ok) {
       items.value = result.data
       error.value = null
+      // La selección no conserva carpetas que ya no están.
+      const present = new Set(result.data.map((f) => f.id))
+      if (selected.value.some((id) => !present.has(id)))
+        selected.value = selected.value.filter((id) => present.has(id))
     } else {
       error.value = result.error.message
     }
@@ -43,6 +83,7 @@ export const useFoldersStore = defineStore('folders', () => {
     () => projects.activeId,
     () => {
       items.value = []
+      clearSelection()
       void load()
     },
     { immediate: true }
@@ -171,6 +212,50 @@ export const useFoldersStore = defineStore('folders', () => {
     await load()
   }
 
+  /** Archivar o desarchivar varias de una vez, con un solo aviso y «Deshacer». */
+  async function setArchivedMany(ids: readonly string[], archived: boolean): Promise<void> {
+    const changed: string[] = []
+    for (const id of ids) {
+      if (Boolean(byId(id)?.archived) === archived) continue
+      const result = await window.api.folders.update({ id, archived })
+      if (!result.ok) {
+        fail(result.error.message)
+        continue
+      }
+      changed.push(id)
+      if (archived && nextFolderId.value === id) nextFolderId.value = null
+    }
+    await load()
+    await sessions.load()
+    if (changed.length === 0) return
+    const n = changed.length
+    const label = archived
+      ? n === 1
+        ? t('Carpeta archivada')
+        : t('{n} carpetas archivadas', { n })
+      : n === 1
+        ? t('Carpeta desarchivada')
+        : t('{n} carpetas desarchivadas', { n })
+    ui.toast(label, {
+      action: { label: t('Deshacer'), run: () => void setArchivedMany(changed, !archived) }
+    })
+  }
+
+  /** Eliminar varias (ya confirmado). Sus sesiones vuelven a la lista del proyecto. */
+  async function removeMany(ids: readonly string[]): Promise<void> {
+    for (const id of ids) {
+      const result = await window.api.folders.remove(id)
+      if (!result.ok) {
+        fail(result.error.message)
+        continue
+      }
+      if (nextFolderId.value === id) nextFolderId.value = null
+    }
+    // `load()` quita de la selección las que ya no están.
+    await sessions.load()
+    await load()
+  }
+
   // --- Diálogos ------------------------------------------------------
   /** Carpeta que se edita, `'new'` para crear una, o `null`. */
   const editing = ref<SessionFolder | 'new' | null>(null)
@@ -178,6 +263,13 @@ export const useFoldersStore = defineStore('folders', () => {
   const createWith = ref<string[]>([])
   /** Carpeta que espera la confirmación de «Eliminar…». */
   const removing = ref<SessionFolder | null>(null)
+  /** Carpetas seleccionadas que esperan la confirmación de «Eliminar…». */
+  const removingMany = ref<string[] | null>(null)
+
+  function askRemoveMany(ids: readonly string[]): void {
+    if (ids.length === 1) removing.value = byId(ids[0])
+    else if (ids.length > 1) removingMany.value = [...ids]
+  }
 
   function startCreate(sessionIds: readonly string[] = []): void {
     createWith.value = [...sessionIds]
@@ -235,6 +327,17 @@ export const useFoldersStore = defineStore('folders', () => {
     editing,
     createWith,
     removing,
+    removingMany,
+    askRemoveMany,
+    setArchivedMany,
+    removeMany,
+    selected,
+    selecting,
+    isSelected,
+    toggleSelect,
+    selectRange,
+    selectAll,
+    clearSelection,
     startCreate,
     startEdit,
     nextFolderId,

@@ -13,6 +13,7 @@ import {
 import { useFoldersStore } from '../../stores/folders'
 import { useSessionsStore } from '../../stores/sessions'
 import FolderGroup from './FolderGroup.vue'
+import FolderSelectionBar from './FolderSelectionBar.vue'
 import SessionListItem from './SessionListItem.vue'
 import SessionSelectionBar from './SessionSelectionBar.vue'
 
@@ -73,24 +74,40 @@ function onRestDrop(event: DragEvent): void {
   if (inFolder.length > 0) void sessions.setFolderMany(inFolder, null)
 }
 
+/** Carpetas en el orden en que se ven: rango de `Mayús+clic` y «Seleccionar todo». */
+const folderOrder = computed(() => [
+  ...folderGroups.value.map((g) => g.folder.id),
+  ...(archivedGroup.value?.folders.map((g) => g.folder.id) ?? [])
+])
+
+// Sesiones y carpetas no se seleccionan a la vez: empezar una selección vacía la otra.
 function onSelect(sessionId: string, range: boolean): void {
+  folders.clearSelection()
   if (range) sessions.selectRange(sessionId, order.value)
   else sessions.toggleSelect(sessionId)
+}
+
+function onSelectFolder(folderId: string, range: boolean): void {
+  sessions.clearSelection()
+  if (range) folders.selectRange(folderId, folderOrder.value)
+  else folders.toggleSelect(folderId)
 }
 
 // `Esc` vacía la selección y `Supr` pide eliminar, con el foco en la lista o en ninguna
 // parte: en el compositor o en un diálogo esas teclas son suyas.
 const root = ref<HTMLElement | null>(null)
 function onKeydown(event: KeyboardEvent): void {
-  if (!sessions.selecting || event.defaultPrevented) return
+  if ((!sessions.selecting && !folders.selecting) || event.defaultPrevented) return
   const focus = document.activeElement
   if (focus && focus !== document.body && !root.value?.contains(focus)) return
   if (event.key === 'Escape') {
     event.preventDefault()
     sessions.clearSelection()
+    folders.clearSelection()
   } else if (event.key === 'Delete') {
     event.preventDefault()
-    sessions.askTrash(sessions.selected)
+    if (sessions.selecting) sessions.askTrash(sessions.selected)
+    else folders.askRemoveMany(folders.selected)
   }
 }
 window.addEventListener('keydown', onKeydown)
@@ -176,6 +193,7 @@ watch(
     </p>
 
     <SessionSelectionBar v-if="sessions.selecting" :order="order" />
+    <FolderSelectionBar v-else-if="folders.selecting" :order="folderOrder" />
 
     <section v-if="folderGroups.length > 0" class="mt-2" :aria-label="t('Carpetas')">
       <FolderGroup
@@ -184,6 +202,7 @@ watch(
         :group="group"
         :now="now"
         @select="onSelect"
+        @select-folder="onSelectFolder"
       />
     </section>
 
@@ -225,6 +244,7 @@ watch(
         :now="now"
         archived
         @select="onSelect"
+        @select-folder="onSelectFolder"
       />
       <ul v-if="archivedGroup.items.length > 0" class="mt-1 flex flex-col gap-0.5">
         <li v-for="item in archivedGroup.items" :key="item.sessionId">

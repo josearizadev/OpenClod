@@ -1218,6 +1218,14 @@ export const en = {
   'Sus sesiones no se eliminan: vuelven a la lista del proyecto. Se pierde el contexto de la carpeta.':
     'Its sessions aren’t deleted: they go back to the project list. The folder’s context is lost.',
   '¿Eliminar la carpeta «{name}»?': 'Delete the folder “{name}”?',
+  '¿Eliminar {n} carpetas?': 'Delete {n} folders?',
+  'Sus sesiones no se eliminan: vuelven a la lista del proyecto. Se pierde el contexto de las carpetas.':
+    'Their sessions aren’t deleted: they go back to the project list. The folders’ context is lost.',
+  'Carpetas seleccionadas': 'Selected folders',
+  '1 carpeta seleccionada': '1 folder selected',
+  '{n} carpetas seleccionadas': '{n} folders selected',
+  '{n} carpetas archivadas': '{n} folders archived',
+  '{n} carpetas desarchivadas': '{n} folders unarchived',
   'Nombre de archivo no válido.': 'Invalid file name.',
   'El archivo es demasiado grande (> 200 KB).': 'The file is too large (> 200 KB).',
   'Ya hay un archivo con ese nombre.': 'There’s already a file with that name.',
