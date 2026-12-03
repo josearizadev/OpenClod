@@ -32,7 +32,7 @@ const terminals = useTerminalStore()
       <button
         v-if="error.code === 'auth'"
         type="button"
-        class="inline-flex shrink-0 items-center gap-1 rounded-item px-1 text-xs font-medium text-accent hover:text-accent-hover"
+        class="inline-flex shrink-0 items-center gap-1 rounded-item px-1 text-xs font-medium text-accent-text hover:text-accent-hover"
         @click="terminals.login()"
       >
         <LogIn :size="13" :stroke-width="1.75" aria-hidden="true" />

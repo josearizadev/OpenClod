@@ -44,7 +44,7 @@ async function ping(): Promise<void> {
       </p>
       <dl
         v-else
-        class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-dialog bg-surface p-4 shadow-float"
+        class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 spot spot-dots rounded-dialog bg-surface p-4 shadow-float"
       >
         <dt class="text-muted">OpenClod</dt>
         <dd class="font-mono">{{ info?.app ?? '…' }}</dd>
@@ -75,7 +75,7 @@ async function ping(): Promise<void> {
     <section aria-labelledby="diag-chat">
       <h2 id="diag-chat" class="mb-3 font-serif text-xl">{{ t('Chat') }}</h2>
       <dl
-        class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-dialog bg-surface p-4 shadow-float"
+        class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 spot spot-dots rounded-dialog bg-surface p-4 shadow-float"
       >
         <dt class="text-muted">{{ t('Sesiones de chat activas') }}</dt>
         <dd class="tabular-nums">{{ chat.activeCount }}</dd>
@@ -96,7 +96,7 @@ async function ping(): Promise<void> {
         <button
           type="button"
           :disabled="pinging"
-          class="rounded-item bg-accent px-4 py-2 text-on-accent transition-colors duration-150 hover:bg-accent-hover disabled:opacity-40"
+          class="btn-primary rounded-item bg-accent px-4 py-2 text-on-accent transition-colors duration-150 hover:bg-accent-hover disabled:opacity-40"
           @click="ping"
         >
           {{ t('Hacer ping') }}

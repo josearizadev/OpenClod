@@ -54,7 +54,7 @@ const text = computed(() => {
           aria-hidden="true"
         >
           <span
-            class="absolute inset-y-0 left-0 rounded-full"
+            class="meter-fill absolute inset-y-0 left-0 rounded-full"
             :class="[fillClass, view.estimate ? 'opacity-60' : '']"
             :style="{ width: `${Math.round(view.fill * 100)}%` }"
           />

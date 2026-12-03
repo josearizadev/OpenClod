@@ -116,7 +116,7 @@ const label = computed(() => {
                   task.status === 'failed'
                     ? 'text-danger'
                     : task.status === 'running'
-                      ? 'text-accent'
+                      ? 'text-accent-text'
                       : ''
                 "
                 >{{ STATUS[task.status] }}</span

@@ -20,7 +20,9 @@ defineProps<{
       <div class="flex min-w-0 flex-1 flex-col">
         <h2 class="truncate font-serif text-lg leading-snug">{{ t('Incógnito') }}</h2>
         <p class="truncate text-xs text-muted">
-          <span v-if="activity" class="font-medium text-accent" role="status">{{ activity }}</span>
+          <span v-if="activity" class="font-medium text-accent-text" role="status">{{
+            activity
+          }}</span>
           <span v-if="activity" aria-hidden="true"> · </span>
           {{ t('Esta conversación no se guarda: se borra al cerrar la pestaña.') }}
         </p>

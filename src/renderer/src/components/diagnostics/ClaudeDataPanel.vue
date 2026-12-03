@@ -70,7 +70,7 @@ onMounted(scan)
 
     <dl
       v-else
-      class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-dialog bg-surface p-4 shadow-float"
+      class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 spot spot-dots rounded-dialog bg-surface p-4 shadow-float"
       :aria-busy="scanning"
     >
       <dt class="text-muted">{{ t('Carpeta') }}</dt>

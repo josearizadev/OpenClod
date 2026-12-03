@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { is } from '@electron-toolkit/utils'
 import { buildCsp } from '../shared/csp'
+import type { Skin } from '../shared/types'
 import { logger } from './services/logger'
 import icon from '../../resources/icon.png?asset'
 
@@ -14,22 +15,28 @@ import icon from '../../resources/icon.png?asset'
 const WINDOW_COLORS = {
   light: { bg: '#FAF9F5', text: '#141413' },
   dark: { bg: '#262624', text: '#FAF9F5' },
+  /** Tema Neón: siempre oscuro. */
+  neon: { bg: '#1D1D1D', text: '#F2F2F2' },
   /** Marco de incógnito (`--incognito-frame`): la cabecera es oscura en los dos temas. */
-  incognito: { light: '#141413', dark: '#0E0E0D', text: '#FAF9F5' }
+  incognito: { light: '#141413', dark: '#0E0E0D', neon: '#0B0B0B', text: '#FAF9F5' }
 } as const
 
 /** La vista activa es de incógnito: los botones nativos van sobre el marco oscuro. */
 let incognitoFrame = false
+/** Tema de la app («Tema» en Ajustes). */
+let skin: Skin = 'classic'
 
 /** Debe coincidir con la altura de `MainHeader` (h-12). */
 const TITLE_BAR_HEIGHT = 48
 
 function currentColors(): { bg: string; text: string } {
   const dark = nativeTheme.shouldUseDarkColors
+  const neon = skin === 'neon'
   if (incognitoFrame) {
     const frame = WINDOW_COLORS.incognito
-    return { bg: dark ? frame.dark : frame.light, text: frame.text }
+    return { bg: neon ? frame.neon : dark ? frame.dark : frame.light, text: frame.text }
   }
+  if (neon) return WINDOW_COLORS.neon
   return dark ? WINDOW_COLORS.dark : WINDOW_COLORS.light
 }
 
@@ -37,6 +44,17 @@ function currentColors(): { bg: string; text: string } {
 export function setIncognitoFrame(on: boolean): void {
   if (incognitoFrame === on) return
   incognitoFrame = on
+  recolorWindows()
+}
+
+/** Cambia el color nativo de las ventanas al cambiar de tema. */
+export function setWindowSkin(next: Skin): void {
+  if (skin === next) return
+  skin = next
+  recolorWindows()
+}
+
+function recolorWindows(): void {
   const c = currentColors()
   for (const win of BrowserWindow.getAllWindows()) {
     if (win.isDestroyed()) continue

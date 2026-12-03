@@ -48,7 +48,7 @@ function act(): void {
         <button
           v-if="shown.action"
           type="button"
-          class="shrink-0 rounded-item px-2 py-1 font-medium text-accent hover:text-accent-hover"
+          class="shrink-0 rounded-item px-2 py-1 font-medium text-accent-text hover:text-accent-hover"
           @click="act"
         >
           {{ shown.action.label }}

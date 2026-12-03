@@ -151,7 +151,7 @@ watch(leaveOpen, (open) => {
           </button>
           <button
             type="button"
-            class="inline-flex h-8 items-center gap-1.5 rounded-item bg-accent px-3 text-sm text-on-accent hover:bg-accent-hover disabled:opacity-50"
+            class="btn-primary inline-flex h-8 items-center gap-1.5 rounded-item bg-accent px-3 text-sm text-on-accent hover:bg-accent-hover disabled:opacity-50"
             :disabled="!dirty || saving"
             @click="confirmOpen = true"
           >
@@ -192,7 +192,7 @@ watch(leaveOpen, (open) => {
       </button>
       <button
         type="button"
-        class="inline-flex items-center gap-1 rounded-item px-2 py-1 font-medium text-accent hover:bg-surface-hover"
+        class="inline-flex items-center gap-1 rounded-item px-2 py-1 font-medium text-accent-text hover:bg-surface-hover"
         @click="reloadFromDisk"
       >
         <RotateCcw :size="14" :stroke-width="1.75" aria-hidden="true" /> {{ t('Recargar') }}
@@ -213,7 +213,7 @@ watch(leaveOpen, (open) => {
       </p>
       <button
         type="button"
-        class="inline-flex h-8 items-center gap-1.5 rounded-item bg-accent px-3 text-sm text-on-accent hover:bg-accent-hover"
+        class="btn-primary inline-flex h-8 items-center gap-1.5 rounded-item bg-accent px-3 text-sm text-on-accent hover:bg-accent-hover"
         @click="edit"
       >
         <FilePlus :size="16" :stroke-width="1.75" aria-hidden="true" />

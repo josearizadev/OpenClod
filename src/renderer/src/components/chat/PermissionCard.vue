@@ -94,13 +94,13 @@ const itemClass =
 
 <template>
   <section
-    class="flex flex-col gap-3 rounded-menu border border-border bg-surface p-4 shadow-float"
+    class="spot spot-dots relative isolate flex flex-col gap-3 rounded-menu border border-border bg-surface p-4 shadow-float"
     :aria-label="t('Petición de permiso')"
     @keydown.enter.self.prevent="emit('allow')"
   >
     <header class="flex items-start gap-2">
       <ShieldQuestion
-        class="mt-0.5 shrink-0 text-accent"
+        class="mt-0.5 shrink-0 text-accent-text"
         :size="18"
         :stroke-width="1.75"
         aria-hidden="true"
@@ -160,7 +160,7 @@ const itemClass =
       <button
         ref="allowButton"
         type="button"
-        class="h-8 rounded-item bg-accent px-3 text-sm text-on-accent transition-colors duration-150 hover:bg-accent-hover"
+        class="btn-primary h-8 rounded-item bg-accent px-3 text-sm text-on-accent transition-colors duration-150 hover:bg-accent-hover"
         @click="emit('allow')"
       >
         {{ t('Permitir una vez') }}

@@ -19,7 +19,10 @@ const fillClass = computed(() =>
 </script>
 
 <template>
-  <section class="rounded-menu border border-border bg-surface p-4" :aria-label="title">
+  <section
+    class="spot spot-dots relative isolate rounded-menu border border-border bg-surface p-4"
+    :aria-label="title"
+  >
     <div class="flex items-baseline justify-between gap-2">
       <h3 class="text-sm font-medium">{{ title }}</h3>
       <span
@@ -39,7 +42,7 @@ const fillClass = computed(() =>
       :aria-valuemax="view.pct !== null ? 100 : undefined"
     >
       <div
-        class="h-full rounded-full transition-[width] duration-200"
+        class="meter-fill h-full rounded-full transition-[width] duration-200"
         :class="[fillClass, view.estimate ? 'opacity-60' : '']"
         :style="{ width: `${Math.round(view.fill * 100)}%` }"
       />

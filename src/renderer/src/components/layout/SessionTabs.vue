@@ -176,13 +176,13 @@ function onWheel(event: WheelEvent): void {
               v-if="tabs.statusOf(tab) === 'working'"
               :size="14"
               :stroke-width="2"
-              class="text-accent motion-safe:animate-spin"
+              class="text-accent-text motion-safe:animate-spin"
             />
             <span
               v-else-if="tabs.statusOf(tab) === 'waiting'"
               class="size-2 rounded-full bg-warning"
             />
-            <CircleCheck v-else :size="14" :stroke-width="2" class="text-accent" />
+            <CircleCheck v-else :size="14" :stroke-width="2" class="text-accent-text" />
           </span>
           <button
             type="button"

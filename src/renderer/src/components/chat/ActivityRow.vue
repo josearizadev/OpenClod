@@ -27,7 +27,7 @@ const elapsed = computed(() =>
 <template>
   <p class="flex min-w-0 items-center gap-2 py-1 text-sm text-muted" role="status">
     <Compass
-      class="shrink-0 text-accent motion-safe:animate-pulse"
+      class="shrink-0 text-accent-text motion-safe:animate-pulse"
       :size="18"
       :stroke-width="1.75"
       aria-hidden="true"

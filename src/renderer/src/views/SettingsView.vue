@@ -7,6 +7,7 @@ import type { Language } from '../../../shared/i18n'
 import type { NotificationSettings, ShellMenuStatus, SystemInfo } from '../../../shared/types'
 import SettingRow from '../components/settings/SettingRow.vue'
 import SettingSwitch from '../components/settings/SettingSwitch.vue'
+import SkinPicker from '../components/ui/SkinPicker.vue'
 import ThemeToggle from '../components/ui/ThemeToggle.vue'
 import { useAuthStore } from '../stores/auth'
 import { useTerminalStore } from '../stores/terminal'
@@ -141,7 +142,8 @@ const versions = computed(() => {
 })
 
 const sectionTitle = 'mb-1 font-serif text-lg'
-const section = 'divide-y divide-border rounded-item border border-border bg-surface px-4'
+const section =
+  'spot spot-dots relative isolate divide-y divide-border rounded-item border border-border bg-surface px-4'
 </script>
 
 <template>
@@ -184,7 +186,7 @@ const section = 'divide-y divide-border rounded-item border border-border bg-sur
           <button
             v-if="auth.status && auth.status.state !== 'in'"
             type="button"
-            class="inline-flex h-8 items-center gap-1.5 rounded-item bg-accent px-3 text-sm text-on-accent hover:bg-accent-hover"
+            class="btn-primary inline-flex h-8 items-center gap-1.5 rounded-item bg-accent px-3 text-sm text-on-accent hover:bg-accent-hover"
             @click="terminals.login()"
           >
             <LogIn :size="16" :stroke-width="1.75" aria-hidden="true" />
@@ -197,7 +199,20 @@ const section = 'divide-y divide-border rounded-item border border-border bg-sur
     <section aria-labelledby="ajustes-apariencia">
       <h2 id="ajustes-apariencia" :class="sectionTitle">{{ t('Apariencia') }}</h2>
       <div :class="section">
-        <SettingRow :label="t('Tema')" :description="t('Claro, oscuro o el del sistema.')">
+        <SettingRow
+          :label="t('Tema')"
+          :description="t('Aspecto de la app. Las funciones no cambian.')"
+        >
+          <SkinPicker />
+        </SettingRow>
+        <SettingRow
+          :label="t('Modo')"
+          :description="
+            ui.skin === 'neon'
+              ? t('El tema Neón es siempre oscuro.')
+              : t('Claro, oscuro o el del sistema.')
+          "
+        >
           <ThemeToggle />
         </SettingRow>
       </div>
@@ -425,7 +440,7 @@ const section = 'divide-y divide-border rounded-item border border-border bg-sur
         {{ t('Proyecto personal, no afiliado a Anthropic.') }}
         <button
           type="button"
-          class="rounded-item px-1 text-text underline underline-offset-2 hover:text-accent"
+          class="rounded-item px-1 text-text underline underline-offset-2 hover:text-accent-text"
           @click="ui.aboutOpen = true"
         >
           {{ t('Acerca de {app}', { app: 'OpenClod' }) }}

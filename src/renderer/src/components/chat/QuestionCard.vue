@@ -75,11 +75,16 @@ const previewText = computed(() => {
 
 <template>
   <section
-    class="flex flex-col gap-4 rounded-menu border border-border bg-surface p-4 shadow-float"
+    class="spot spot-dots relative isolate flex flex-col gap-4 rounded-menu border border-border bg-surface p-4 shadow-float"
     :aria-label="t('Pregunta de Claude')"
   >
     <header class="flex items-center gap-2 text-sm">
-      <CircleHelp class="shrink-0 text-accent" :size="18" :stroke-width="1.75" aria-hidden="true" />
+      <CircleHelp
+        class="shrink-0 text-accent-text"
+        :size="18"
+        :stroke-width="1.75"
+        aria-hidden="true"
+      />
       {{ t('Claude te pregunta') }}
     </header>
 
@@ -138,7 +143,7 @@ const previewText = computed(() => {
       <button
         type="button"
         :disabled="!complete"
-        class="h-8 rounded-item bg-accent px-3 text-sm text-on-accent transition-colors duration-150 hover:bg-accent-hover disabled:opacity-40 disabled:hover:bg-accent"
+        class="btn-primary h-8 rounded-item bg-accent px-3 text-sm text-on-accent transition-colors duration-150 hover:bg-accent-hover disabled:opacity-40 disabled:hover:bg-accent"
         @click="submit"
       >
         {{ t('Responder') }}

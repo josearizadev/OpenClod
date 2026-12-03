@@ -102,7 +102,7 @@ function copyInfo(): void {
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-overlay" />
       <DialogContent
-        class="fixed top-1/2 left-1/2 z-50 flex w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 rounded-dialog bg-surface p-6 text-text shadow-float"
+        class="fixed top-1/2 left-1/2 z-50 flex w-[min(26rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-5 spot spot-dots rounded-dialog bg-surface p-6 text-text shadow-float"
         @open-auto-focus.prevent
       >
         <header class="flex items-center gap-4">
@@ -127,7 +127,7 @@ function copyInfo(): void {
             aria-hidden="true"
             :class="[
               'shrink-0',
-              update.status.state === 'error' ? 'text-danger' : 'text-accent',
+              update.status.state === 'error' ? 'text-danger' : 'text-accent-text',
               update.status.state === 'checking' ? 'motion-safe:animate-spin' : ''
             ]"
           />
@@ -137,7 +137,7 @@ function copyInfo(): void {
           <button
             v-if="update.status.state === 'ready'"
             type="button"
-            class="h-7 shrink-0 rounded-item bg-accent px-2.5 text-xs text-on-accent transition-colors duration-150 hover:bg-accent-hover"
+            class="btn-primary h-7 shrink-0 rounded-item bg-accent px-2.5 text-xs text-on-accent transition-colors duration-150 hover:bg-accent-hover"
             @click="update.install()"
           >
             {{ t('Reiniciar') }}
@@ -209,7 +209,7 @@ function copyInfo(): void {
             {{ copied ? t('Copiado') : t('Copiar') }}
           </button>
           <DialogClose
-            class="h-8 rounded-item bg-accent px-4 text-sm text-on-accent transition-colors duration-150 hover:bg-accent-hover"
+            class="btn-primary h-8 rounded-item bg-accent px-4 text-sm text-on-accent transition-colors duration-150 hover:bg-accent-hover"
           >
             {{ t('Cerrar') }}
           </DialogClose>

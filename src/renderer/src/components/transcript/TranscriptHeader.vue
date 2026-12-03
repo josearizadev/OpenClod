@@ -60,7 +60,7 @@ const props = defineProps<{
 
 const CHAT_STATUS: Partial<Record<ChatStatus, { label: string; tone: string }>> = {
   starting: { label: t('Iniciando…'), tone: 'text-muted' },
-  working: { label: t('Trabajando…'), tone: 'text-accent' },
+  working: { label: t('Trabajando…'), tone: 'text-accent-text' },
   waiting: { label: t('Esperando permiso'), tone: 'text-warning' }
 }
 const chatBadge = computed(() => {
@@ -171,7 +171,9 @@ const menuItem =
       <IconButton
         :icon="Star"
         :label="detail.favorite ? t('Quitar de favoritas') : t('Marcar como favorita')"
-        :class="detail.favorite ? '[&_svg]:fill-current text-accent hover:text-accent' : ''"
+        :class="
+          detail.favorite ? '[&_svg]:fill-current text-accent-text hover:text-accent-text' : ''
+        "
         :aria-pressed="detail.favorite"
         @click="emit('favorite', !detail.favorite)"
       />

@@ -1,3 +1,4 @@
+import '@fontsource-variable/figtree'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/source-serif-4'
 import '@fontsource/jetbrains-mono/400.css'

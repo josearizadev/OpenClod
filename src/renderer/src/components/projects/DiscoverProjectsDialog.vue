@@ -61,7 +61,7 @@ async function importSelected(): Promise<void> {
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-overlay" />
       <DialogContent
-        class="fixed top-1/2 left-1/2 z-50 flex max-h-[min(36rem,calc(100vh-4rem))] w-[min(35rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-dialog bg-surface text-text shadow-float"
+        class="fixed top-1/2 left-1/2 z-50 flex max-h-[min(36rem,calc(100vh-4rem))] w-[min(35rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col spot spot-dots rounded-dialog bg-surface text-text shadow-float"
       >
         <header class="flex items-start gap-3 px-5 pt-5 pb-3">
           <div class="min-w-0 flex-1">
@@ -124,7 +124,7 @@ async function importSelected(): Promise<void> {
           <button
             type="button"
             :disabled="count === 0 || importing"
-            class="h-8 rounded-item bg-accent px-3 text-on-accent transition-colors duration-150 hover:bg-accent-hover disabled:opacity-40"
+            class="btn-primary h-8 rounded-item bg-accent px-3 text-on-accent transition-colors duration-150 hover:bg-accent-hover disabled:opacity-40"
             @click="importSelected"
           >
             {{ t('Importar ({n})', { n: count }) }}

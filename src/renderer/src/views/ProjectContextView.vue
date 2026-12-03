@@ -285,7 +285,7 @@ const button =
       </button>
       <button
         type="button"
-        :class="[button, 'bg-accent text-on-accent hover:bg-accent-hover']"
+        :class="[button, 'btn-primary bg-accent text-on-accent hover:bg-accent-hover']"
         @click="startNaming('new')"
       >
         <FilePlus :size="16" :stroke-width="1.75" aria-hidden="true" /> {{ t('Nuevo archivo') }}
@@ -339,7 +339,7 @@ const button =
             <button
               type="submit"
               :disabled="!nameValid"
-              :class="[button, 'bg-accent text-on-accent hover:bg-accent-hover']"
+              :class="[button, 'btn-primary bg-accent text-on-accent hover:bg-accent-hover']"
             >
               {{ t('Crear') }}
             </button>
@@ -456,7 +456,7 @@ const button =
           </div>
           <button
             type="button"
-            :class="[button, 'bg-accent text-on-accent hover:bg-accent-hover']"
+            :class="[button, 'btn-primary bg-accent text-on-accent hover:bg-accent-hover']"
             :disabled="!dirty || saving || draft.length > CONTEXT_FILE_MAX"
             @click="save"
           >
@@ -477,7 +477,7 @@ const button =
           </button>
           <button
             type="button"
-            :class="[button, 'font-medium text-accent']"
+            :class="[button, 'font-medium text-accent-text']"
             @click="reloadFromDisk"
           >
             <RotateCcw :size="14" :stroke-width="1.75" aria-hidden="true" /> {{ t('Recargar') }}

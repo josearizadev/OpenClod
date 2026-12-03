@@ -132,7 +132,7 @@ watch(
   }
 )
 watch(
-  () => ui.isDark,
+  () => [ui.isDark, ui.skin] as const,
   () => requestAnimationFrame(() => term && (term.options.theme = themeFromTokens()))
 )
 watch(

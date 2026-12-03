@@ -61,7 +61,8 @@ import { initLogger, logger } from './services/logger'
 import { createTranscriptService } from './services/transcript'
 import { createTranscriptFollower } from './services/transcript-follower'
 import type { IndexStatus } from '../shared/projects'
-import { createMainWindow, hardenSession } from './window'
+import { effectiveThemeSource } from './theme-source'
+import { createMainWindow, hardenSession, setWindowSkin } from './window'
 import { autoUpdater } from 'electron-updater'
 import { registerUpdateIpc } from './ipc/update'
 import { createAppUpdater } from './services/updater'
@@ -121,7 +122,8 @@ app.whenReady().then(() => {
   // El tema se aplica antes de crear la ventana: así su color de fondo y el de la barra de
   // título ya son los correctos y no hay destello al arrancar.
   const store = createAppStore(join(app.getPath('userData'), 'state.json'))
-  nativeTheme.themeSource = store.get().theme
+  nativeTheme.themeSource = effectiveThemeSource(store.get())
+  setWindowSkin(store.get().skin)
   const applyLocale = (): void =>
     void setMainLocale(store.get().language, app.getPreferredSystemLanguages())
   applyLocale()

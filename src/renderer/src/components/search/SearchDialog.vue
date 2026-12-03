@@ -156,7 +156,7 @@ const segmented =
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-overlay" />
       <DialogContent
-        class="fixed top-[12vh] left-1/2 z-50 flex max-h-[76vh] w-[min(40rem,calc(100vw-2rem))] -translate-x-1/2 flex-col rounded-dialog bg-surface text-text shadow-float"
+        class="fixed top-[12vh] left-1/2 z-50 flex max-h-[76vh] w-[min(40rem,calc(100vw-2rem))] -translate-x-1/2 flex-col spot spot-dots rounded-dialog bg-surface text-text shadow-float"
         @open-auto-focus.prevent="input?.select()"
       >
         <VisuallyHidden>
@@ -264,7 +264,7 @@ const segmented =
               <span aria-hidden="true">·</span>
               <button
                 type="button"
-                class="font-medium text-accent hover:text-accent-hover"
+                class="font-medium text-accent-text hover:text-accent-hover"
                 @click="search.setScope('all')"
               >
                 {{ t('Buscar en todos') }}

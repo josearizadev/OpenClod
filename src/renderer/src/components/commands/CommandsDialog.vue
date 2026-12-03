@@ -48,7 +48,7 @@ function pick(name: string): void {
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-overlay" />
       <DialogContent
-        class="fixed top-1/2 left-1/2 z-50 flex max-h-[min(36rem,calc(100vh-4rem))] w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 rounded-dialog bg-surface p-5 text-text shadow-float"
+        class="fixed top-1/2 left-1/2 z-50 flex max-h-[min(36rem,calc(100vh-4rem))] w-[min(36rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-3 spot spot-dots rounded-dialog bg-surface p-5 text-text shadow-float"
       >
         <div>
           <DialogTitle class="font-serif text-lg">{{ t('Comandos') }}</DialogTitle>

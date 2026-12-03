@@ -11,6 +11,7 @@ import {
   type NotificationSettings,
   type TerminalSettings,
   type WindowSettings,
+  type Skin,
   type Theme,
   type Viewer
 } from '../../../shared/types'
@@ -39,6 +40,28 @@ function writeSidebarCollapsed(collapsed: boolean): void {
     localStorage.setItem(SIDEBAR_KEY, String(collapsed))
   } catch {
     // Sin persistencia: la barra vuelve a su estado por defecto al reiniciar.
+  }
+}
+
+const SKIN_KEY = 'openclod.skin'
+
+/**
+ * Copia del tema en `localStorage`: se lee de forma síncrona al crear el store, así el primer
+ * pintado ya sale con el tema bueno. La fuente de verdad sigue siendo `state.json`.
+ */
+function readSkinMirror(): Skin {
+  try {
+    return localStorage.getItem(SKIN_KEY) === 'neon' ? 'neon' : 'classic'
+  } catch {
+    return 'classic'
+  }
+}
+
+function writeSkinMirror(skin: Skin): void {
+  try {
+    localStorage.setItem(SKIN_KEY, skin)
+  } catch {
+    // Sin copia: al arrancar se pinta un instante con Clásico hasta leer los ajustes.
   }
 }
 
@@ -76,6 +99,17 @@ export const useUiStore = defineStore('ui', () => {
     immediate: true
   })
 
+  /** Tema de la app («Tema» en Ajustes): se refleja en `<html data-skin>`. */
+  const skin = ref<Skin>(readSkinMirror())
+  watch(
+    skin,
+    (next) => {
+      document.documentElement.dataset['skin'] = next
+      writeSkinMirror(next)
+    },
+    { immediate: true }
+  )
+
   /** Idioma elegido (`system` = el del sistema) y bienvenida ya vista. */
   const language = ref<Language>('system')
   const welcomed = ref(true)
@@ -89,6 +123,7 @@ export const useUiStore = defineStore('ui', () => {
       language.value = result.data.language
       welcomed.value = result.data.welcomed
       theme.value = result.data.theme
+      skin.value = result.data.skin
       viewer.value = result.data.viewer
       chat.value = result.data.chat
       searchScope.value = result.data.search.scope
@@ -138,6 +173,17 @@ export const useUiStore = defineStore('ui', () => {
     if (result.ok) theme.value = result.data.theme
     else {
       theme.value = previous
+      console.error('No se pudo guardar el tema:', result.error.message)
+    }
+  }
+
+  async function setSkin(next: Skin): Promise<void> {
+    const previous = skin.value
+    skin.value = next
+    const result = await window.api.settings.set({ skin: next })
+    if (result.ok) skin.value = result.data.skin
+    else {
+      skin.value = previous
       console.error('No se pudo guardar el tema:', result.error.message)
     }
   }
@@ -261,6 +307,8 @@ export const useUiStore = defineStore('ui', () => {
     finishWelcome,
     loadSettings,
     setTheme,
+    skin,
+    setSkin,
     viewer,
     setViewer,
     chat,

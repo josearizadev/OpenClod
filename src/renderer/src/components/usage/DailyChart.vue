@@ -101,7 +101,7 @@ function onKey(event: KeyboardEvent): void {
         @blur="focused = null"
         @mouseleave="hovered = null"
       >
-        <line x1="0" :x2="W" :y1="BASE" :y2="BASE" stroke="var(--border)" />
+        <line class="chart-guide" x1="0" :x2="W" :y1="BASE" :y2="BASE" stroke="var(--border)" />
         <g v-for="bar in bars" :key="bar.day.day" @mouseenter="hovered = bar.i">
           <rect :x="bar.i * slot" y="0" :width="slot" :height="H" fill="transparent" />
           <rect

@@ -82,6 +82,22 @@ describe('AppStore', () => {
     expect(warn).toHaveBeenCalledOnce()
   })
 
+  it('un tema desconocido vuelve a «classic» sin perder el resto de ajustes', () => {
+    const file = join(tempDir(), 'state.json')
+    writeFileSync(file, JSON.stringify({ theme: 'light', skin: 'rosa' }), 'utf8')
+    const warn = vi.fn()
+    const state = createAppStore(file, { warn }).get()
+    expect(state.skin).toBe('classic')
+    expect(state.theme).toBe('light')
+    expect(warn).not.toHaveBeenCalled()
+  })
+
+  it('guarda el tema Neón', () => {
+    const file = join(tempDir(), 'state.json')
+    createAppStore(file, { warn: vi.fn() }).set({ skin: 'neon' })
+    expect(createAppStore(file, { warn: vi.fn() }).get().skin).toBe('neon')
+  })
+
   it('completa claves que falten e ignora claves desconocidas', () => {
     const file = join(tempDir(), 'state.json')
     writeFileSync(file, '{"otra": 1}', 'utf8')
@@ -105,6 +121,7 @@ describe('AppStore', () => {
     const warn = vi.fn()
     expect(createAppStore(file, { warn }).get()).toEqual({
       theme: 'dark',
+      skin: 'classic',
       claudeDir: 'D:\\claude',
       viewer: { tools: true, thinking: true, internal: false },
       projects: [],
@@ -144,6 +161,7 @@ describe('AppStore', () => {
     const warn = vi.fn()
     expect(createAppStore(file, { warn }).get()).toEqual({
       theme: 'light',
+      skin: 'classic',
       claudeDir: null,
       viewer: { tools: true, thinking: true, internal: false },
       projects: [project],
@@ -182,6 +200,7 @@ describe('AppStore', () => {
     const warn = vi.fn()
     expect(createAppStore(file, { warn }).get()).toEqual({
       ...phase3,
+      skin: 'classic',
       chat: { model: null, permissionMode: 'default', filesPanel: false },
       chatCache: { models: [], commands: [], updatedAt: null },
       search: { scope: 'project' },

@@ -27,12 +27,12 @@ async function startComment(): Promise<void> {
 
 <template>
   <section
-    class="flex flex-col gap-3 rounded-menu border border-border bg-surface p-4 shadow-float"
+    class="spot spot-dots relative isolate flex flex-col gap-3 rounded-menu border border-border bg-surface p-4 shadow-float"
     :aria-label="t('Plan propuesto')"
   >
     <header class="flex items-center gap-2 text-sm">
       <ClipboardList
-        class="shrink-0 text-accent"
+        class="shrink-0 text-accent-text"
         :size="18"
         :stroke-width="1.75"
         aria-hidden="true"
@@ -59,7 +59,7 @@ async function startComment(): Promise<void> {
       <div class="flex gap-2">
         <button
           type="submit"
-          class="h-8 rounded-item bg-accent px-3 text-sm text-on-accent hover:bg-accent-hover"
+          class="btn-primary h-8 rounded-item bg-accent px-3 text-sm text-on-accent hover:bg-accent-hover"
         >
           {{ t('Enviar comentario') }}
         </button>
@@ -75,7 +75,7 @@ async function startComment(): Promise<void> {
     <div v-else class="flex gap-2">
       <button
         type="button"
-        class="h-8 rounded-item bg-accent px-3 text-sm text-on-accent transition-colors duration-150 hover:bg-accent-hover"
+        class="btn-primary h-8 rounded-item bg-accent px-3 text-sm text-on-accent transition-colors duration-150 hover:bg-accent-hover"
         @click="emit('approve')"
       >
         {{ t('Aprobar') }}

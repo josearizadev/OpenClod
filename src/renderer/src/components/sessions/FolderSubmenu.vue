@@ -94,7 +94,7 @@ const itemClass =
             v-if="folder.id === current"
             :size="14"
             :stroke-width="2"
-            class="ml-auto text-accent"
+            class="ml-auto text-accent-text"
             :aria-label="t('Actual')"
           />
         </component>

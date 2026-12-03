@@ -171,7 +171,7 @@ async function importWorktree(path: string): Promise<void> {
                 }}
               </span>
             </span>
-            <span v-if="tree.current" class="shrink-0 text-xs font-medium text-accent">{{
+            <span v-if="tree.current" class="shrink-0 text-xs font-medium text-accent-text">{{
               t('Actual')
             }}</span>
             <button

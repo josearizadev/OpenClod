@@ -116,7 +116,7 @@ const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-
       <div class="group relative" :class="item.hidden ? 'opacity-60' : ''">
         <RouterLink
           :to="{ name: 'session', params: { id: item.sessionId } }"
-          class="no-drag flex flex-col gap-0.5 rounded-item py-1.5 pr-8 pl-2 transition-colors duration-150 focus-visible:outline-offset-[-2px]"
+          class="nav-item no-drag flex flex-col gap-0.5 rounded-item py-1.5 pr-8 pl-2 transition-colors duration-150 focus-visible:outline-offset-[-2px]"
           :class="
             selected ? 'bg-selected' : 'hover:bg-surface-hover aria-[current=page]:bg-surface-hover'
           "
@@ -134,7 +134,7 @@ const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-
               v-if="item.favorite"
               :size="12"
               :stroke-width="1.75"
-              class="shrink-0 fill-current text-accent"
+              class="shrink-0 fill-current text-accent-text"
               :aria-label="t('Favorita')"
             />
             <SessionLook :icon="item.icon" :color="item.color" />

@@ -68,7 +68,7 @@ async function confirmRemove(): Promise<void> {
   <!-- 288 px desplegada, riel de 56 px plegada. -->
   <aside
     :class="[
-      'flex h-full shrink-0 flex-col overflow-hidden bg-bg-sidebar transition-[width] duration-200',
+      'app-sidebar flex h-full shrink-0 flex-col overflow-hidden bg-bg-sidebar transition-[width] duration-200',
       ui.sidebarCollapsed ? 'w-14' : 'w-72'
     ]"
     :aria-label="t('Barra lateral')"
@@ -210,7 +210,7 @@ async function confirmRemove(): Promise<void> {
         type="button"
         :title="t('Reiniciar para actualizar a la {version}', { version: readyVersion })"
         :aria-label="t('Reiniciar para actualizar a la {version}', { version: readyVersion })"
-        class="inline-flex size-8 shrink-0 items-center justify-center rounded-item bg-accent text-on-accent transition-colors duration-150 hover:bg-accent-hover"
+        class="btn-primary inline-flex size-8 shrink-0 items-center justify-center rounded-item bg-accent text-on-accent transition-colors duration-150 hover:bg-accent-hover"
         @click="update.install()"
       >
         <Download :size="18" :stroke-width="1.75" />

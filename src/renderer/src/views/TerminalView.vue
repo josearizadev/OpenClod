@@ -150,7 +150,7 @@ const menuItem =
             }}</span>
             <button
               type="button"
-              class="inline-flex items-center gap-1 rounded-item px-2 py-0.5 font-medium text-accent hover:bg-surface-hover"
+              class="inline-flex items-center gap-1 rounded-item px-2 py-0.5 font-medium text-accent-text hover:bg-surface-hover"
               @click="store.restart(term.id)"
             >
               <RotateCw :size="14" :stroke-width="1.75" aria-hidden="true" />

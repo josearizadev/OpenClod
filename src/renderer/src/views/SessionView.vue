@@ -661,7 +661,7 @@ async function setFavorite(value: boolean): Promise<void> {
             <span class="text-muted" aria-hidden="true">·</span>
             <button
               type="button"
-              class="rounded-item px-1.5 font-medium text-accent hover:text-accent-hover"
+              class="rounded-item px-1.5 font-medium text-accent-text hover:text-accent-hover"
               @click="openContinuation"
             >
               {{ t('Abrir') }}

@@ -203,7 +203,7 @@ defineExpose({ show })
                   v-if="project.id === projects.activeId"
                   :size="16"
                   :stroke-width="1.75"
-                  class="shrink-0 text-accent"
+                  class="shrink-0 text-accent-text"
                   :aria-label="t('Activo')"
                 />
                 <button

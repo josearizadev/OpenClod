@@ -257,7 +257,8 @@ const chrome = computed({
 })
 
 const sectionTitle = 'mb-1 font-serif text-lg'
-const section = 'divide-y divide-border rounded-item border border-border bg-surface px-4'
+const section =
+  'spot spot-dots relative isolate divide-y divide-border rounded-item border border-border bg-surface px-4'
 const select = 'h-8 rounded-item border border-border bg-surface px-2 text-sm disabled:opacity-50'
 </script>
 
@@ -306,7 +307,7 @@ const select = 'h-8 rounded-item border border-border bg-surface px-2 text-sm di
           <button
             type="submit"
             :disabled="!folderInput.trim() || checkingFolder"
-            class="h-8 rounded-item bg-accent px-3 text-sm text-on-accent transition-colors duration-150 hover:bg-accent-hover disabled:opacity-60"
+            class="btn-primary h-8 rounded-item bg-accent px-3 text-sm text-on-accent transition-colors duration-150 hover:bg-accent-hover disabled:opacity-60"
           >
             {{ t('Cambiar') }}
           </button>
@@ -441,7 +442,7 @@ const select = 'h-8 rounded-item border border-border bg-surface px-2 text-sm di
               />
               <button
                 type="submit"
-                class="inline-flex h-8 items-center gap-1 rounded-item bg-accent px-3 text-sm text-on-accent hover:bg-accent-hover disabled:opacity-50"
+                class="btn-primary inline-flex h-8 items-center gap-1 rounded-item bg-accent px-3 text-sm text-on-accent hover:bg-accent-hover disabled:opacity-50"
                 :disabled="readOnly || saving || !newRule.trim() || !!ruleError"
               >
                 <Plus :size="14" :stroke-width="2" aria-hidden="true" /> {{ t('Añadir') }}

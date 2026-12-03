@@ -40,7 +40,7 @@ defineProps<{
     <MarkdownContent :source="block.text" streaming />
     <!-- Indicador de escritura: el icono de la app pulsando. -->
     <Compass
-      class="mt-1 text-accent motion-safe:animate-pulse"
+      class="mt-1 text-accent-text motion-safe:animate-pulse"
       :size="18"
       :stroke-width="1.75"
       role="img"

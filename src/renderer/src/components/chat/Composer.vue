@@ -290,7 +290,7 @@ defineExpose({ focus, textarea })
     <slot name="above" />
     <!-- Clic en cualquier zona vacía de la tarjeta lleva el foco al texto. -->
     <div
-      class="flex w-full cursor-text flex-col gap-2 rounded-composer border border-dashed bg-surface p-3 shadow-float"
+      class="spot flex w-full cursor-text flex-col gap-2 rounded-composer border border-dashed bg-surface p-3 shadow-float"
       :class="dragging ? 'border-accent' : incognito ? 'border-muted/60' : 'border-transparent'"
       @click.self="focus"
       @dragover="onDragOver"
@@ -369,7 +369,7 @@ defineExpose({ focus, textarea })
               working ? t('Poner en cola (Enter) · Enviar ya (Ctrl+Enter)') : t('Enviar (Enter)')
             "
             :disabled="!canSend"
-            class="inline-flex size-8 items-center justify-center bg-accent text-on-accent transition-colors duration-150 hover:bg-accent-hover disabled:opacity-40 disabled:hover:bg-accent"
+            class="btn-primary inline-flex size-8 items-center justify-center bg-accent text-on-accent transition-colors duration-150 hover:bg-accent-hover disabled:opacity-40 disabled:hover:bg-accent"
             :class="working ? 'rounded-l-item' : 'rounded-item'"
             @click="send(false)"
           >
@@ -380,7 +380,7 @@ defineExpose({ focus, textarea })
             <DropdownMenuTrigger
               :disabled="!canSend"
               :aria-label="t('Más opciones de envío')"
-              class="inline-flex h-8 w-5 items-center justify-center rounded-r-item border-l border-on-accent/30 bg-accent text-on-accent transition-colors duration-150 hover:bg-accent-hover disabled:opacity-40 disabled:hover:bg-accent"
+              class="btn-primary inline-flex h-8 w-5 items-center justify-center rounded-r-item border-l border-on-accent/30 bg-accent text-on-accent transition-colors duration-150 hover:bg-accent-hover disabled:opacity-40 disabled:hover:bg-accent"
             >
               <ChevronDown :size="14" :stroke-width="2" aria-hidden="true" />
             </DropdownMenuTrigger>

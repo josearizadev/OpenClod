@@ -49,7 +49,7 @@ const status = computed(() =>
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-overlay" />
       <DialogContent
-        class="fixed top-1/2 left-1/2 z-50 flex w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-2 rounded-dialog bg-surface p-5 text-text shadow-float"
+        class="fixed top-1/2 left-1/2 z-50 flex w-[min(28rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col gap-2 spot spot-dots rounded-dialog bg-surface p-5 text-text shadow-float"
       >
         <DialogTitle class="font-serif text-lg">{{ t('Claude en Chrome') }}</DialogTitle>
         <DialogDescription class="text-sm text-muted">
@@ -82,7 +82,7 @@ const status = computed(() =>
         </div>
         <div class="mt-2 flex justify-end">
           <DialogClose
-            class="h-8 rounded-item bg-accent px-3 text-sm text-on-accent hover:bg-accent-hover"
+            class="btn-primary h-8 rounded-item bg-accent px-3 text-sm text-on-accent hover:bg-accent-hover"
           >
             {{ t('Hecho') }}
           </DialogClose>

@@ -10,7 +10,7 @@ defineEmits<{ go: [] }>()
 <template>
   <button
     type="button"
-    class="absolute bottom-4 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-surface px-4 py-1.5 text-sm font-medium whitespace-nowrap text-accent shadow-float hover:text-accent-hover"
+    class="absolute bottom-4 left-1/2 z-10 inline-flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-surface px-4 py-1.5 text-sm font-medium whitespace-nowrap text-accent-text shadow-float hover:text-accent-hover"
     aria-live="polite"
     @click="$emit('go')"
   >

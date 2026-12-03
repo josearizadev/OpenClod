@@ -39,7 +39,7 @@ const rows = computed(() =>
   <section aria-labelledby="diag-usage">
     <h2 id="diag-usage" class="mb-3 font-serif text-xl">{{ t('Uso y límites') }}</h2>
     <dl
-      class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 rounded-dialog bg-surface p-4 text-sm shadow-float"
+      class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 spot spot-dots rounded-dialog bg-surface p-4 text-sm shadow-float"
     >
       <template v-for="row in rows" :key="row.label">
         <dt class="text-muted">{{ row.label }}</dt>

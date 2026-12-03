@@ -197,7 +197,7 @@ const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-
               v-if="group.folder.favorite"
               :size="12"
               :stroke-width="1.75"
-              class="shrink-0 fill-current text-accent"
+              class="shrink-0 fill-current text-accent-text"
               :aria-label="t('Favorita')"
             />
             <span class="min-w-0 truncate font-medium">{{ group.folder.name }}</span>

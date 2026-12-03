@@ -13,7 +13,7 @@ const props = defineProps<{
 }>()
 
 const itemClass = computed(() => [
-  'no-drag flex h-8 w-full items-center gap-2.5 rounded-item px-2 text-left text-text transition-colors duration-150',
+  'nav-item no-drag flex h-8 w-full items-center gap-2.5 rounded-item px-2 text-left text-text transition-colors duration-150',
   'hover:bg-surface-hover aria-[current=page]:bg-surface-hover focus-visible:outline-offset-[-2px]',
   'disabled:pointer-events-none disabled:text-muted',
   props.collapsed ? 'justify-center' : ''

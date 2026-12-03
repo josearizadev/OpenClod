@@ -70,7 +70,7 @@ const summary = computed(() => {
       <DialogPortal>
         <DialogOverlay class="fixed inset-0 z-40 bg-overlay" />
         <DialogContent
-          class="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-4rem)] w-[min(44rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-dialog bg-surface p-5 text-text shadow-float"
+          class="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-4rem)] w-[min(44rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col spot spot-dots rounded-dialog bg-surface p-5 text-text shadow-float"
         >
           <div class="flex items-start gap-2">
             <div class="min-w-0 flex-1">

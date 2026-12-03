@@ -168,7 +168,7 @@ const button =
             <CircleCheck
               :size="18"
               :stroke-width="1.75"
-              class="mt-0.5 shrink-0 text-accent"
+              class="mt-0.5 shrink-0 text-accent-text"
               aria-hidden="true"
             />
             <div class="min-w-0">
@@ -236,7 +236,7 @@ const button =
               <button
                 v-if="!loginInfo"
                 type="button"
-                :class="[button, 'bg-accent text-on-accent hover:bg-accent-hover']"
+                :class="[button, 'btn-primary bg-accent text-on-accent hover:bg-accent-hover']"
                 @click="startLogin"
               >
                 <LogIn :size="16" :stroke-width="1.75" aria-hidden="true" />
@@ -282,7 +282,7 @@ const button =
         <button
           v-else
           type="button"
-          :class="[button, 'bg-accent text-on-accent hover:bg-accent-hover']"
+          :class="[button, 'btn-primary bg-accent text-on-accent hover:bg-accent-hover']"
           @click="finish"
         >
           {{ t('Empezar') }}

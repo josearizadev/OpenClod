@@ -95,7 +95,7 @@ async function rebuild(): Promise<void> {
     <p v-if="!status" class="text-muted" role="status">…</p>
     <dl
       v-else
-      class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 rounded-dialog bg-surface p-4 shadow-float"
+      class="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 spot spot-dots rounded-dialog bg-surface p-4 shadow-float"
       :aria-busy="running"
     >
       <dt class="text-muted">{{ t('Estado') }}</dt>

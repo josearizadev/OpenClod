@@ -93,7 +93,7 @@ async function confirm(): Promise<void> {
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-40 bg-overlay" />
       <DialogContent
-        class="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-2rem)] w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col rounded-dialog bg-surface p-5 text-text shadow-float"
+        class="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-2rem)] w-[min(30rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col spot spot-dots rounded-dialog bg-surface p-5 text-text shadow-float"
       >
         <DialogTitle class="font-serif text-lg">{{
           t('Cambiar carpeta del proyecto')
@@ -138,7 +138,7 @@ async function confirm(): Promise<void> {
           <button
             type="button"
             :disabled="running"
-            class="h-8 rounded-item bg-accent px-3 text-on-accent transition-colors duration-150 hover:bg-accent-hover disabled:opacity-60"
+            class="btn-primary h-8 rounded-item bg-accent px-3 text-on-accent transition-colors duration-150 hover:bg-accent-hover disabled:opacity-60"
             @click="confirm"
           >
             {{ t('Cambiar') }}

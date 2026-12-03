@@ -1305,5 +1305,10 @@ export const en = {
   '{n} elementos desarchivados': '{n} items unarchived',
   'Suelta aquí para marcarlas como favoritas.': 'Drop here to mark them as favorites.',
   'Suelta aquí para sacarlas de la carpeta o de favoritas.':
-    'Drop here to take them out of their folder or favorites.'
+    'Drop here to take them out of their folder or favorites.',
+  Modo: 'Mode',
+  Clásico: 'Classic',
+  Neón: 'Neon',
+  'Aspecto de la app. Las funciones no cambian.': "The app's look. Features stay the same.",
+  'El tema Neón es siempre oscuro.': 'The Neon theme is always dark.'
 } satisfies Record<string, string>

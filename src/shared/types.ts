@@ -9,6 +9,10 @@ import { FOLDER_TAG_COUNT, FOLDER_TAG_MAX } from './folder-tags'
 export const ThemeSchema = z.enum(['system', 'light', 'dark'])
 export type Theme = z.infer<typeof ThemeSchema>
 
+/** Aspecto de la app («Tema» en la interfaz). `neon` es siempre oscuro, sea cual sea `theme`. */
+export const SkinSchema = z.enum(['classic', 'neon'])
+export type Skin = z.infer<typeof SkinSchema>
+
 /** Filtros del visor de historial: preferencia de la app, no por sesión. */
 export const ViewerSchema = z.object({
   tools: z.boolean(),
@@ -93,6 +97,8 @@ export type AppCommand = z.infer<typeof AppCommandSchema>
 /** Ajustes persistidos en `userData/state.json` por `AppStore`. */
 export const SettingsSchema = z.object({
   theme: ThemeSchema,
+  /** Un valor desconocido (de una versión futura) no invalida el resto de ajustes. */
+  skin: SkinSchema.catch('classic'),
   /** Idioma de la interfaz; `system` sigue el del sistema operativo. */
   language: LanguageSchema,
   /** Ya se vio la pantalla de bienvenida (idioma y sesión de Claude Code). */
@@ -122,6 +128,7 @@ export type Settings = z.infer<typeof SettingsSchema>
 
 const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
+  skin: 'classic',
   language: 'system',
   welcomed: false,
   claudeDir: null,
