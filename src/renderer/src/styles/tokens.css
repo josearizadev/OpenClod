@@ -286,7 +286,9 @@
   --edge-light: rgb(255 255 255 / 0.9);
   --float-bg: rgb(255 255 255 / 0.85);
   --plate-shadow: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 6px 18px rgb(0 0 0 / 0.06);
-  --spot-strength: 0.22;
+  /* En claro la luz es mucho más tenue: sobre blanco el rojo tapa el texto enseguida. */
+  --spot-strength: 0.08;
+  --spot-dots: 0.18;
   --btn-primary-bg: rgb(var(--neon-red));
   --btn-primary-bg-hover: #e0393d;
   --btn-primary-text: #ffffff;
@@ -382,6 +384,7 @@
   --float-bg: rgb(11 11 11 / 0.85);
   --plate-shadow: inset 0 1px 0 rgb(255 255 255 / 0.06), 0 8px 24px rgb(0 0 0 / 0.35);
   --spot-strength: 0.4;
+  --spot-dots: 0.55;
   --btn-primary-bg: rgb(var(--neon-red) / 0.32);
   --btn-primary-bg-hover: rgb(var(--neon-red) / 0.5);
   --btn-primary-text: var(--text);

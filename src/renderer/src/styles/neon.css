@@ -58,7 +58,7 @@
   transition: opacity var(--slow) var(--ease);
 }
 :root[data-skin='neon'] .spot-dots:hover::after {
-  opacity: 0.55;
+  opacity: var(--spot-dots);
 }
 
 /* Pantallas táctiles: sin seguimiento, solo un resplandor fijo que nace desde abajo. */
