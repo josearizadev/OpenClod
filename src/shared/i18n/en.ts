@@ -1308,6 +1308,6 @@ export const en = {
     'Drop here to take them out of their folder or favorites.',
   Modo: 'Mode',
   Clásico: 'Classic',
-  Neón: 'Neon',
+  'Liquid Glass': 'Liquid Glass',
   'Aspecto de la app. Las funciones no cambian.': "The app's look. Features stay the same."
 } satisfies Record<string, string>

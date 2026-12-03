@@ -21,6 +21,7 @@ import type { AppCommand } from '../../shared/types'
 import ConfirmDialog from './components/ui/ConfirmDialog.vue'
 import WelcomeScreen from './components/welcome/WelcomeScreen.vue'
 import { useShortcut } from './composables/useShortcut'
+import { useLiquidGlass } from './composables/useLiquidGlass'
 import { useSpotlight } from './composables/useSpotlight'
 import { useChatStore } from './stores/chat'
 import { useGitStore } from './stores/git'
@@ -36,6 +37,7 @@ import { useUsageStore } from './stores/usage'
 const route = useRoute()
 const ui = useUiStore()
 useSpotlight()
+useLiquidGlass()
 const title = computed(() => ui.pageTitle ?? route.meta.title ?? 'OpenClod')
 
 const projects = useProjectsStore()

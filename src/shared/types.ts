@@ -10,7 +10,7 @@ export const ThemeSchema = z.enum(['system', 'light', 'dark'])
 export type Theme = z.infer<typeof ThemeSchema>
 
 /** Aspecto de la app («Tema» en la interfaz). Los dos siguen el modo claro/oscuro (`theme`). */
-export const SkinSchema = z.enum(['classic', 'neon'])
+export const SkinSchema = z.enum(['classic', 'glass'])
 export type Skin = z.infer<typeof SkinSchema>
 
 /** Filtros del visor de historial: preferencia de la app, no por sesión. */
@@ -97,6 +97,7 @@ export type AppCommand = z.infer<typeof AppCommandSchema>
 /** Ajustes persistidos en `userData/state.json` por `AppStore`. */
 export const SettingsSchema = z.object({
   theme: ThemeSchema,
+  /** Un valor desconocido (de una versión futura) no invalida el resto de ajustes. */
   /** Un valor desconocido (de una versión futura) no invalida el resto de ajustes. */
   skin: SkinSchema.catch('classic'),
   /** Idioma de la interfaz; `system` sigue el del sistema operativo. */

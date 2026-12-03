@@ -42,7 +42,9 @@ function load(file: string, log: Pick<Logger, 'warn'>): State {
   // Las claves que falten (p. ej. `projects` en un state.json de una versión antigua) toman su
   // valor
   // por defecto.
-  const parsed = StateSchema.safeParse({ ...DEFAULT_STATE, ...raw })
+  // `neon`: nombre que tuvo el tema Liquid Glass en su primera versión.
+  const legacy = 'skin' in raw && raw.skin === 'neon' ? { skin: 'glass' } : {}
+  const parsed = StateSchema.safeParse({ ...DEFAULT_STATE, ...raw, ...legacy })
   if (!parsed.success) {
     log.warn('app-store', 'state.json con valores no válidos; se usan los valores por defecto')
     return defaults()

@@ -92,10 +92,16 @@ describe('AppStore', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 
-  it('guarda el tema Neón', () => {
+  it('un state.json con el tema antiguo «neon» pasa a Liquid Glass', () => {
     const file = join(tempDir(), 'state.json')
-    createAppStore(file, { warn: vi.fn() }).set({ skin: 'neon' })
-    expect(createAppStore(file, { warn: vi.fn() }).get().skin).toBe('neon')
+    writeFileSync(file, JSON.stringify({ skin: 'neon' }), 'utf8')
+    expect(createAppStore(file, { warn: vi.fn() }).get().skin).toBe('glass')
+  })
+
+  it('guarda el tema Liquid Glass', () => {
+    const file = join(tempDir(), 'state.json')
+    createAppStore(file, { warn: vi.fn() }).set({ skin: 'glass' })
+    expect(createAppStore(file, { warn: vi.fn() }).get().skin).toBe('glass')
   })
 
   it('completa claves que falten e ignora claves desconocidas', () => {

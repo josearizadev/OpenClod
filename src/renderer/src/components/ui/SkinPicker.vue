@@ -8,7 +8,7 @@ const ui = useUiStore()
 
 const options = [
   { value: 'classic', label: t('Clásico') },
-  { value: 'neon', label: t('Neón') }
+  { value: 'glass', label: t('Liquid Glass') }
 ] as const satisfies readonly { value: Skin; label: string }[]
 
 function onChange(value: AcceptableValue): void {
@@ -62,24 +62,23 @@ function onChange(value: AcceptableValue): void {
 .skin-swatch--classic .skin-swatch__accent {
   background-color: var(--swatch-classic-accent);
 }
-.skin-swatch--neon {
-  background-color: var(--swatch-neon-bg);
-}
-.skin-swatch--neon .skin-swatch__side {
-  background-color: var(--swatch-neon-side);
-  box-shadow: inset -1px 0 0 var(--swatch-neon-accent);
-}
-.skin-swatch--neon .skin-swatch__card {
+.skin-swatch--glass {
   background:
-    radial-gradient(
-      circle at 70% 120%,
-      color-mix(in srgb, var(--swatch-neon-accent) 45%, transparent),
-      transparent 70%
-    ),
-    var(--swatch-neon-card);
+    radial-gradient(circle at 25% 30%, var(--swatch-glass-blob-1), transparent 55%),
+    radial-gradient(circle at 85% 85%, var(--swatch-glass-blob-2), transparent 55%),
+    var(--swatch-glass-bg);
 }
-.skin-swatch--neon .skin-swatch__accent {
-  background-color: var(--swatch-neon-accent);
-  box-shadow: 0 0 6px var(--swatch-neon-accent);
+.skin-swatch--glass .skin-swatch__side {
+  background-color: var(--swatch-glass-pane);
+  box-shadow: inset -1px 0 0 var(--swatch-glass-edge);
+}
+.skin-swatch--glass .skin-swatch__card {
+  background-color: var(--swatch-glass-pane);
+  box-shadow: inset 0 1px 0 var(--swatch-glass-edge);
+  backdrop-filter: blur(3px);
+}
+.skin-swatch--glass .skin-swatch__accent {
+  background-color: var(--swatch-glass-accent);
+  box-shadow: inset 0 1px 0 var(--swatch-glass-edge);
 }
 </style>

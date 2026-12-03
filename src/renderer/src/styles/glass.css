@@ -1,0 +1,187 @@
+/*
+ * Tema Liquid Glass (claro y oscuro): material de cristal. Los colores están en tokens.css; la
+ * refracción del borde la añade lib/liquid-glass.ts (useLiquidGlass) con `backdrop-filter`
+ * en línea, que gana a los desenfoques de aquí.
+ * Todo va bajo `:root[data-skin='glass']`: en el tema Clásico estas reglas no hacen nada y las
+ * clases-gancho (`spot`, `btn-primary`, `nav-item`, `switch`, `app-sidebar`, `meter-fill`,
+ * `chart-guide`) no tienen estilo.
+ * Las reglas van sin capa a propósito: así ganan a las utilidades de Tailwind que pisan.
+ */
+
+/* Intensidad del brillo del ratón (0 → 1): registrada para poder animarla dentro de un degradado. */
+@property --spot-on {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 0;
+}
+
+/* ── Fondo: manchas difusas de color, fijas, que el cristal deja ver y refracta ─────────── */
+:root[data-skin='glass'] body {
+  background: var(--wallpaper);
+  background-attachment: fixed;
+}
+
+/* ── Cristal esmerilado para toda superficie translúcida ──────────────────────────────── */
+:root[data-skin='glass'] .bg-surface,
+:root[data-skin='glass'] .bg-bubble-user,
+:root[data-skin='glass'] .sticky {
+  backdrop-filter: blur(18px) saturate(1.6);
+}
+
+/* Lo pegajoso de la barra lateral ya está sobre su cristal: sin segundo tinte, solo desenfoque. */
+:root[data-skin='glass'] .sticky.bg-bg-sidebar {
+  background-color: transparent;
+}
+
+/* Barra lateral: un panel de cristal alto (sin refracción: es demasiado grande). */
+:root[data-skin='glass'] .app-sidebar {
+  backdrop-filter: blur(28px) saturate(1.8);
+  box-shadow:
+    inset -1px 0 0 var(--border),
+    inset 1px 1px 0 var(--edge-light);
+}
+:root[data-skin='glass'] .incognito .app-sidebar,
+:root[data-skin='glass'] .app-sidebar.incognito {
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+/* ── Tarjetas (`.spot`): tinte, canto especular, borde de 1 px claro y sombra ─────────────
+   El brillo que sigue al ratón es una capa de fondo blanca centrada en --x/--y (useSpotlight). */
+:root[data-skin='glass'] .spot {
+  --spot: 255 255 255;
+  background-color: transparent;
+  background-image:
+    radial-gradient(
+      240px circle at var(--x, 50%) var(--y, 50%),
+      rgb(var(--spot) / calc(var(--spot-strength) * var(--spot-on))),
+      transparent 100%
+    ),
+    var(--glass-tint);
+  box-shadow: var(--plate-shadow);
+  transition:
+    --spot-on var(--slow) var(--ease),
+    border-color var(--slow) var(--ease);
+}
+:root[data-skin='glass'] .spot:hover {
+  --spot-on: 1;
+  border-color: var(--edge-light);
+}
+/* Los diálogos flotan sobre el contenido: más opacos para que se lean. */
+:root[data-skin='glass'] [role='dialog'].spot,
+:root[data-skin='glass'] [role='alertdialog'].spot {
+  background-image:
+    radial-gradient(
+      240px circle at var(--x, 50%) var(--y, 50%),
+      rgb(var(--spot) / calc(var(--spot-strength) * var(--spot-on))),
+      transparent 100%
+    ),
+    var(--glass-float-tint);
+}
+/* Sin trama de puntos en el cristal. */
+:root[data-skin='glass'] .spot-dots::after {
+  content: none;
+}
+
+/* Pantallas táctiles: sin seguimiento, solo un brillo fijo arriba. */
+@media (hover: none) {
+  :root[data-skin='glass'] .spot {
+    background-image:
+      radial-gradient(120% 60% at 50% -10%, rgb(255 255 255 / 0.14), transparent 70%),
+      var(--glass-tint);
+  }
+}
+
+/* ── Menús, popovers y tooltips: cristal flotante ─────────────────────────────────────── */
+:root[data-skin='glass'] [data-reka-popper-content-wrapper] > * {
+  background-color: transparent;
+  background-image: var(--glass-float-tint);
+  backdrop-filter: blur(18px) saturate(1.8);
+  box-shadow: var(--plate-shadow);
+}
+
+/* ── Botón principal: gota de cristal roja ────────────────────────────────────────────── */
+:root[data-skin='glass'] .btn-primary {
+  background-color: var(--btn-primary-bg);
+  background-image: linear-gradient(to bottom, rgb(255 255 255 / 0.35), transparent 55%);
+  color: var(--btn-primary-text);
+  backdrop-filter: blur(8px) saturate(1.8);
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.55),
+    inset 0 -1px 2px rgb(0 0 0 / 0.15),
+    var(--btn-shadow);
+  transition:
+    background-color var(--fast) var(--ease),
+    box-shadow var(--fast) var(--ease);
+}
+:root[data-skin='glass'] .btn-primary:hover:not(:disabled) {
+  background-color: var(--btn-primary-bg-hover);
+  box-shadow:
+    inset 0 1px 1px rgb(255 255 255 / 0.6),
+    inset 0 -1px 2px rgb(0 0 0 / 0.15),
+    0 0 18px rgb(var(--neon-red) / 0.5);
+}
+
+/* ── Interruptor: píldora de cristal con pulsador blanco ──────────────────────────────── */
+:root[data-skin='glass'] .switch {
+  background-color: var(--bg-raised);
+  box-shadow: var(--well-shadow);
+  transition: background-color 200ms var(--ease);
+}
+:root[data-skin='glass'] .switch > span {
+  background-color: #ffffff;
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 0.3),
+    inset 0 -1px 1px rgb(0 0 0 / 0.08);
+}
+:root[data-skin='glass'] .switch[data-state='checked'] {
+  background-color: rgb(var(--neon-red) / 0.85);
+  box-shadow:
+    var(--well-shadow),
+    0 0 10px rgb(var(--neon-red) / 0.4);
+}
+
+/* ── Elemento activo de la barra lateral: pastilla de cristal ─────────────────────────── */
+:root[data-skin='glass'] .nav-item[aria-current='page'] {
+  background-color: var(--bg-active);
+  box-shadow:
+    inset 0 1px 1px var(--edge-light),
+    inset 0 0 0 1px var(--border),
+    0 2px 8px rgb(0 0 0 / 0.12);
+}
+
+/* ── Medidores de uso: carril hundido, relleno naranja → rojo con brillo ─────────────── */
+:root[data-skin='glass'] .bg-meter-track {
+  box-shadow: var(--well-shadow);
+}
+:root[data-skin='glass'] .meter-fill {
+  transform-origin: left center;
+  animation: glass-meter-fill 700ms var(--ease) both;
+}
+:root[data-skin='glass'] .meter-fill.bg-accent {
+  background-image: linear-gradient(90deg, rgb(var(--neon-orange)), rgb(var(--neon-red)));
+  box-shadow: 0 0 8px rgb(var(--neon-red) / 0.55);
+}
+:root[data-skin='glass'] .meter-fill.bg-warning {
+  box-shadow: 0 0 8px rgb(var(--neon-gold) / 0.5);
+}
+@keyframes glass-meter-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin='glass'] .meter-fill {
+    animation: none;
+  }
+}
+
+/* Gráfica: guías discontinuas. */
+:root[data-skin='glass'] .chart-guide {
+  stroke-dasharray: 4 4;
+}
+
+/* Foco con teclado: borde claro de 2 px. */
+:root[data-skin='glass'] :focus-visible {
+  outline-color: var(--text);
+}

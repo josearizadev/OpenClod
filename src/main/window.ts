@@ -15,11 +15,11 @@ import icon from '../../resources/icon.png?asset'
 const WINDOW_COLORS = {
   light: { bg: '#FAF9F5', text: '#141413' },
   dark: { bg: '#262624', text: '#FAF9F5' },
-  /** Tema Neón, en sus variantes clara y oscura. */
-  neonLight: { bg: '#EEEEEC', text: '#161616' },
-  neonDark: { bg: '#1D1D1D', text: '#F2F2F2' },
+  /** Tema Liquid Glass: color de la franja superior del fondo, en claro y oscuro. */
+  glassLight: { bg: '#E9ECF2', text: '#1D1D1F' },
+  glassDark: { bg: '#0C0C10', text: '#F5F5F7' },
   /** Marco de incógnito (`--incognito-frame`): la cabecera es oscura en los dos temas. */
-  incognito: { light: '#141413', dark: '#0E0E0D', neon: '#0B0B0B', text: '#FAF9F5' }
+  incognito: { light: '#141413', dark: '#0E0E0D', glass: '#0B0B0B', text: '#FAF9F5' }
 } as const
 
 /** La vista activa es de incógnito: los botones nativos van sobre el marco oscuro. */
@@ -32,12 +32,12 @@ const TITLE_BAR_HEIGHT = 48
 
 function currentColors(): { bg: string; text: string } {
   const dark = nativeTheme.shouldUseDarkColors
-  const neon = skin === 'neon'
+  const glass = skin === 'glass'
   if (incognitoFrame) {
     const frame = WINDOW_COLORS.incognito
-    return { bg: neon ? frame.neon : dark ? frame.dark : frame.light, text: frame.text }
+    return { bg: glass ? frame.glass : dark ? frame.dark : frame.light, text: frame.text }
   }
-  if (neon) return dark ? WINDOW_COLORS.neonDark : WINDOW_COLORS.neonLight
+  if (glass) return dark ? WINDOW_COLORS.glassDark : WINDOW_COLORS.glassLight
   return dark ? WINDOW_COLORS.dark : WINDOW_COLORS.light
 }
 

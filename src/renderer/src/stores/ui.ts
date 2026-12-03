@@ -51,7 +51,9 @@ const SKIN_KEY = 'openclod.skin'
  */
 function readSkinMirror(): Skin {
   try {
-    return localStorage.getItem(SKIN_KEY) === 'neon' ? 'neon' : 'classic'
+    const saved = localStorage.getItem(SKIN_KEY)
+    // `neon`: nombre de Liquid Glass en su primera versión.
+    return saved === 'glass' || saved === 'neon' ? 'glass' : 'classic'
   } catch {
     return 'classic'
   }
