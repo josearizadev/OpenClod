@@ -2,12 +2,7 @@
 import { t } from '../../i18n'
 import { X } from 'lucide-vue-next'
 import { computed, ref, useId, watch } from 'vue'
-import {
-  FOLDER_TAG_COUNT,
-  FOLDER_TAG_MAX,
-  normalizeTags,
-  tagKey
-} from '../../../../shared/folder-tags'
+import { TAG_COUNT, TAG_MAX, normalizeTags, tagKey } from '../../../../shared/tags'
 
 /**
  * Lista de etiquetas como chips con un campo para añadir más. Enter, coma o Tab añaden lo escrito;
@@ -23,7 +18,7 @@ const props = withDefaults(
     /** Id del texto que nombra el campo. */
     labelledby?: string
   }>(),
-  { suggestions: () => [], max: FOLDER_TAG_COUNT, maxLength: FOLDER_TAG_MAX, labelledby: undefined }
+  { suggestions: () => [], max: TAG_COUNT, maxLength: TAG_MAX, labelledby: undefined }
 )
 
 const tags = defineModel<string[]>({ required: true })

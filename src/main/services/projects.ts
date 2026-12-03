@@ -28,7 +28,7 @@ import {
   type IndexedListItem
 } from './index-queries'
 import { isInside, normalizePath, pathKey } from './paths'
-import { normalizeTags } from '../../shared/folder-tags'
+import { normalizeTags } from '../../shared/tags'
 import { t } from '../i18n'
 
 /**
@@ -140,13 +140,15 @@ export interface SessionPatch {
   icon?: ProjectIcon | null | undefined
   color?: ProjectColor | null | undefined
   folderId?: string | null | undefined
+  /** Sustituye la lista (normalizada); vacía la borra. */
+  tags?: string[] | undefined
 }
 
 type MetaPatch = Omit<SessionPatch, 'sessionId'>
 
 type Looks = { favorite: boolean; hidden: boolean } & Pick<
   SessionListItem,
-  'icon' | 'color' | 'folderId'
+  'icon' | 'color' | 'folderId' | 'tags'
 >
 
 /**
@@ -164,7 +166,8 @@ function withMeta<T extends IndexedListItem | IndexedDetail>(
     hidden: meta?.hidden === true,
     ...(meta?.icon ? { icon: meta.icon } : {}),
     ...(meta?.color ? { color: meta.color } : {}),
-    ...(meta?.folderId && folderOk(meta.folderId) ? { folderId: meta.folderId } : {})
+    ...(meta?.folderId && folderOk(meta.folderId) ? { folderId: meta.folderId } : {}),
+    ...(meta?.tags && meta.tags.length > 0 ? { tags: [...meta.tags] } : {})
   }
   delete out.conversationId
   if (meta?.title) {
@@ -220,6 +223,8 @@ function metaWith(
   if (color) next.color = color
   const folderId = patch.folderId === undefined ? current?.folderId : patch.folderId
   if (folderId) next.folderId = folderId
+  const tags = patch.tags === undefined ? (current?.tags ?? []) : normalizeTags(patch.tags)
+  if (tags.length > 0) next.tags = tags
   const rest = Object.fromEntries(Object.entries(all).filter(([key]) => key !== conversationId))
   return Object.keys(next).length > 0
     ? { ...rest, [conversationId]: { ...next, updatedAt: at } }
@@ -488,7 +493,8 @@ export function createProjectsService(options: ProjectsServiceOptions): Projects
         hidden,
         icon,
         color,
-        folderId
+        folderId,
+        tags
       } = withMeta(detail, sessionMeta[conversationId], folderExists)
       return {
         sessionId: id,
@@ -502,7 +508,8 @@ export function createProjectsService(options: ProjectsServiceOptions): Projects
         hidden,
         ...(icon ? { icon } : {}),
         ...(color ? { color } : {}),
-        ...(folderId ? { folderId } : {})
+        ...(folderId ? { folderId } : {}),
+        ...(tags ? { tags } : {})
       }
     },
 

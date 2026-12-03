@@ -2,11 +2,15 @@
 import { computed } from 'vue'
 
 /**
- * Etiquetas de una carpeta en la lista: chips y «+N», con todas en el `title`. Cuántos chips caben
+ * Etiquetas de una carpeta o sesión: chips y «+N», con todas en el `title`. Cuántos chips caben
  * lo decide el ancho de la fila (contenedor `@container` del padre): 1 si es estrecha, 2 si no.
- * Se encogen antes que el nombre, sin bajar de un mínimo para que siempre se vea alguna.
+ * Se encogen antes que el nombre o la fecha, sin bajar de un mínimo para que siempre se vea alguna.
  */
-const props = defineProps<{ tags: readonly string[] }>()
+const props = defineProps<{
+  tags: readonly string[]
+  /** Chips de 16 px: caben en una línea `text-xs` sin cambiar su alto. */
+  compact?: boolean
+}>()
 
 const first = computed(() => props.tags[0])
 const second = computed(() => props.tags[1])
@@ -15,7 +19,10 @@ const restNarrow = computed(() => props.tags.length - 1)
 const restWide = computed(() => props.tags.length - 2)
 const all = computed(() => props.tags.join(', '))
 
-const chip = 'rounded-full bg-surface-hover px-1.5 text-[11px] leading-[18px] text-muted'
+const chip = computed(
+  () =>
+    `rounded-full bg-surface-hover px-1.5 text-[11px] text-muted ${props.compact ? 'leading-4' : 'leading-[18px]'}`
+)
 </script>
 
 <template>

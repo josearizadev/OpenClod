@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import { tagKey } from '../../../shared/folder-tags'
+import { tagUsage } from '../lib/sessions-groups'
 import type { ProjectColor, ProjectIcon, SessionFolder } from '../../../shared/types'
 import { t } from '../i18n'
 import { router } from '../router'
@@ -76,20 +76,16 @@ export const useFoldersStore = defineStore('folders', () => {
   /** Carpetas no archivadas: las únicas que admiten sesiones. */
   const active = computed(() => items.value.filter((f) => !f.archived))
 
-  /** Etiquetas usadas en las carpetas del proyecto, sin duplicados; las más usadas primero. */
-  const projectTags = computed(() => {
-    const seen = new Map<string, { tag: string; count: number }>()
-    for (const folder of items.value) {
-      for (const tag of folder.tags ?? []) {
-        const key = tagKey(tag)
-        const entry = seen.get(key)
-        if (entry) entry.count += 1
-        else seen.set(key, { tag, count: 1 })
-      }
-    }
-    return [...seen.values()]
-      .sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
-      .map((e) => e.tag)
+  /**
+   * Etiquetas usadas en el proyecto (carpetas y sesiones), sin duplicados; las más usadas primero.
+   * Sugerencias de los diálogos y opciones del filtro de la lista.
+   */
+  const tagUses = computed(() => tagUsage(sessions.items, items.value))
+  const projectTags = computed(() => tagUses.value.map((e) => e.tag))
+  /** Filtro de la lista (`sessions.filterKeys`) sin las etiquetas que ya no se usan. */
+  const filterKeys = computed(() => {
+    const used = new Set(tagUses.value.map((e) => e.key))
+    return sessions.filterKeys.filter((key) => used.has(key))
   })
 
   function fail(message: string): void {
@@ -307,6 +303,8 @@ export const useFoldersStore = defineStore('folders', () => {
     byId,
     active,
     projectTags,
+    tagUses,
+    filterKeys,
     create,
     update,
     toggle,

@@ -116,6 +116,39 @@ describe('datos propios de las sesiones', () => {
     expect(store.get().sessionMeta).toEqual({})
   })
 
+  it('etiquetas: normalizadas, en lista y ficha; `[]` las borra y sin cambio se conservan', async () => {
+    const { store, service, nube } = await setup()
+    const item = service.update({
+      sessionId: NUBE_RECENT,
+      tags: ['  Backend ', 'backend', 'Autenticación']
+    })
+    expect(item?.tags).toEqual(['Backend', 'Autenticación'])
+    expect(store.get().sessionMeta[NUBE_RECENT]).toEqual({
+      tags: ['Backend', 'Autenticación'],
+      updatedAt: '2026-10-14T12:00:00.000Z'
+    })
+    expect(service.sessions(nube).find((s) => s.sessionId === NUBE_RECENT)?.tags).toEqual([
+      'Backend',
+      'Autenticación'
+    ])
+    expect(service.session(NUBE_RECENT)?.tags).toEqual(['Backend', 'Autenticación'])
+    // Otro cambio no las toca.
+    service.update({ sessionId: NUBE_RECENT, favorite: true })
+    expect(store.get().sessionMeta[NUBE_RECENT]?.tags).toEqual(['Backend', 'Autenticación'])
+    service.update({ sessionId: NUBE_RECENT, favorite: false })
+    service.update({ sessionId: NUBE_RECENT, tags: [] })
+    expect(store.get().sessionMeta).toEqual({})
+    expect(service.sessions(nube).find((s) => s.sessionId === NUBE_RECENT)?.tags).toBeUndefined()
+  })
+
+  it('`sessions:update` valida las etiquetas', () => {
+    const input = invokeContract['sessions:update'].input
+    expect(input.safeParse({ sessionId: 'x', tags: ['a'] }).success).toBe(true)
+    expect(input.safeParse({ sessionId: 'x', tags: ['a'.repeat(31)] }).success).toBe(false)
+    expect(input.safeParse({ sessionId: 'x', tags: Array(11).fill('a') }).success).toBe(false)
+    expect(input.safeParse({ sessionId: 'x', tags: [' '] }).success).toBe(false)
+  })
+
   it('sesión desconocida → null sin tocar `state.json`', async () => {
     const { root, service } = await setup()
     const before = readFileSync(join(root, 'state.json'), 'utf8')
@@ -158,7 +191,7 @@ describe('sessions:update (zod)', () => {
 
   it.each([
     ['solo el id', { sessionId: 'x' }],
-    ['un campo desconocido', { sessionId: 'x', tags: ['a'] }],
+    ['un campo desconocido', { sessionId: 'x', notes: 'a' }],
     ['un título de más de 200', { sessionId: 'x', title: 'a'.repeat(201) }],
     ['una favorita no booleana', { sessionId: 'x', favorite: 'sí' }]
   ])('rechaza %s', (_, patch) => {

@@ -12,6 +12,7 @@ import RenameSessionDialog from './components/sessions/RenameSessionDialog.vue'
 import TrashSessionsDialog from './components/sessions/TrashSessionsDialog.vue'
 import MoveSessionsDialog from './components/sessions/MoveSessionsDialog.vue'
 import SessionLookDialog from './components/sessions/SessionLookDialog.vue'
+import SessionTagsDialog from './components/sessions/SessionTagsDialog.vue'
 import FolderDialog from './components/sessions/FolderDialog.vue'
 import FolderRemoveDialog from './components/sessions/FolderRemoveDialog.vue'
 import RemoveSelectionDialog from './components/sessions/RemoveSelectionDialog.vue'
@@ -253,6 +254,7 @@ onBeforeUnmount(() => {
     <TrashSessionsDialog />
     <MoveSessionsDialog />
     <SessionLookDialog />
+    <SessionTagsDialog />
     <FolderDialog />
     <FolderRemoveDialog />
     <RemoveSelectionDialog />

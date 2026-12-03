@@ -38,6 +38,7 @@ import { relativeTime } from '../../lib/dates'
 import { isLive } from '../../lib/live'
 import { formatTokens, totalTokens } from '../../lib/tokens'
 import { useFoldersStore } from '../../stores/folders'
+import TagChips from '../sessions/TagChips.vue'
 import TokenBreakdown from '../sessions/TokenBreakdown.vue'
 import IconButton from '../ui/IconButton.vue'
 import SessionDetails from './SessionDetails.vue'
@@ -107,7 +108,7 @@ const menuItem =
     :class="scrolled ? 'border-border' : 'border-transparent'"
   >
     <div class="mx-auto flex max-w-chat min-w-0 items-center gap-2">
-      <div class="flex min-w-0 flex-1 flex-col">
+      <div class="@container flex min-w-0 flex-1 flex-col">
         <h2 class="truncate font-serif text-lg leading-snug" :title="detail.title">
           {{ detail.title }}
         </h2>
@@ -141,6 +142,10 @@ const menuItem =
             <span class="min-w-0 truncate">{{
               t('Carpeta archivada «{name}»', { name: archivedFolder.name })
             }}</span>
+          </template>
+          <template v-if="detail.tags">
+            <span aria-hidden="true">·</span>
+            <TagChips :tags="detail.tags" compact />
           </template>
           <span aria-hidden="true">·</span>
           <TooltipRoot :delay-duration="300">

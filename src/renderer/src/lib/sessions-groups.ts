@@ -1,4 +1,5 @@
 import type { SessionListItem } from '../../../shared/projects'
+import { tagKey } from '../../../shared/tags'
 import type { SessionFolder } from '../../../shared/types'
 
 export interface FolderGroup {
@@ -121,4 +122,59 @@ export function archivedCount(
   folders: readonly Pick<SessionFolder, 'archived'>[] = []
 ): number {
   return folders.filter((f) => f.archived).length + items.filter((item) => item.hidden).length
+}
+
+export interface TagUse {
+  /** Clave de comparación (`tagKey`). */
+  key: string
+  /** Cómo se escribe (la primera vez que aparece). */
+  tag: string
+  count: number
+}
+
+/**
+ * Etiquetas usadas en las sesiones y carpetas dadas (archivadas incluidas), sin duplicados
+ * aunque cambien las mayúsculas; las más usadas primero.
+ */
+export function tagUsage(
+  items: readonly Pick<SessionListItem, 'tags'>[],
+  folders: readonly Pick<SessionFolder, 'tags'>[]
+): TagUse[] {
+  const seen = new Map<string, TagUse>()
+  for (const tags of [...folders.map((f) => f.tags), ...items.map((i) => i.tags)]) {
+    for (const tag of tags ?? []) {
+      const key = tagKey(tag)
+      const entry = seen.get(key)
+      if (entry) entry.count += 1
+      else seen.set(key, { key, tag, count: 1 })
+    }
+  }
+  return [...seen.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
+}
+
+/**
+ * La lista con solo lo que tiene alguna de las etiquetas `keys` (claves `tagKey`): sesiones con
+ * alguna; carpetas con alguna, con todas sus sesiones; y carpetas sin ellas que contienen sesiones
+ * con alguna, solo con esas. Sin claves, `content` tal cual.
+ */
+export function filterByTags(content: ListContent, keys: ReadonlySet<string>): ListContent {
+  if (keys.size === 0) return content
+  const hit = (tags: readonly string[] | undefined): boolean =>
+    (tags ?? []).some((tag) => keys.has(tagKey(tag)))
+  const sessions = (items: SessionListItem[]): SessionListItem[] =>
+    items.filter((item) => hit(item.tags))
+  const folders = (groups: FolderGroup[]): FolderGroup[] =>
+    groups.flatMap((group) => {
+      if (hit(group.folder.tags)) return [group]
+      const items = sessions(group.items)
+      return items.length > 0 ? [{ ...group, items }] : []
+    })
+  return {
+    favorites: {
+      folders: folders(content.favorites.folders),
+      sessions: sessions(content.favorites.sessions)
+    },
+    folders: folders(content.folders),
+    sessions: sessions(content.sessions)
+  }
 }

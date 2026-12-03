@@ -336,3 +336,33 @@ describe('etiquetas y carpetas archivadas en la búsqueda', () => {
     expect(find('backend').folders[0]?.archived).toBeUndefined()
   })
 })
+
+describe('etiquetas de sesiones en la búsqueda', () => {
+  const tagged: Record<string, SessionMeta> = {
+    ...meta,
+    [C]: { title: 'Vigilancia con chokidar', tags: ['Ficheros', 'Rendimiento'], updatedAt: '' }
+  }
+  const find = (text: string): ReturnType<typeof search> =>
+    search(
+      db,
+      { projects, sessionMeta: tagged },
+      { text, scope: 'all', author: 'all', sort: 'relevance', includeHidden: false }
+    )
+
+  it('encuentra por etiqueta sola y resalta solo la que coincide', () => {
+    const group = find('ficheros').groups.find((g) => g.entryId === C)
+    expect(group).toBeDefined()
+    expect(group?.titleMatch).toBeNull()
+    expect(group?.tags).toEqual(['Ficheros', 'Rendimiento'])
+    expect(group?.tagMatches).toEqual([[{ text: 'Ficheros', match: true }]])
+  })
+
+  it('cada término vale en el título o en una etiqueta', () => {
+    const group = find('vigilancia rendimiento').groups.find((g) => g.entryId === C)
+    expect(group?.titleMatch?.some((p) => p.match)).toBe(true)
+    expect(group?.tagMatches).toHaveLength(1)
+    expect(find('vigilancia frontend').groups.map((g) => g.entryId)).not.toContain(C)
+    // Solo por el título: sin `tagMatches`.
+    expect(find('vigilancia').groups[0]?.tagMatches).toBeUndefined()
+  })
+})

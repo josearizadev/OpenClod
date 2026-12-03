@@ -3,6 +3,8 @@ import {
   activeContent,
   archivedContent,
   archivedCount,
+  filterByTags,
+  tagUsage,
   type ListContent
 } from '../../src/renderer/src/lib/sessions-groups'
 import type { SessionListItem } from '../../src/shared/projects'
@@ -134,5 +136,88 @@ describe('carpetas', () => {
     expect(archivedCount(withFolders, [a, b, c])).toBe(1)
     expect(archivedCount(withFolders, [archivedA, b, c])).toBe(2)
     expect(archivedCount([], [{ ...c, archived: true }])).toBe(1)
+  })
+})
+
+describe('etiquetas en la lista', () => {
+  const tagFolder = (
+    id: string,
+    tags?: string[],
+    extra: Partial<SessionFolder> = {}
+  ): SessionFolder => ({
+    id,
+    projectId: 'p',
+    name: id,
+    context: '',
+    createdAt: now.toISOString(),
+    ...(tags ? { tags } : {}),
+    ...extra
+  })
+  const folders = [
+    tagFolder('etiquetada', ['Backend']),
+    tagFolder('mixta', ['otra']),
+    tagFolder('vacia'),
+    tagFolder('archivada', ['backend'], { archived: true })
+  ]
+  const items = [
+    item('suelta-si', 0, { tags: ['backend', 'x'] }),
+    item('suelta-no', 0, { tags: ['frontend'] }),
+    item('sin', 0),
+    item('fav-si', 0, { favorite: true, tags: ['Backend'] }),
+    item('en-etiquetada', 1, { folderId: 'etiquetada' }),
+    item('en-mixta-si', 1, { folderId: 'mixta', tags: ['backend'] }),
+    item('en-mixta-no', 1, { folderId: 'mixta' }),
+    item('en-vacia', 1, { folderId: 'vacia', tags: ['frontend'] }),
+    item('en-archivada', 1, { folderId: 'archivada' }),
+    item('oculta-si', 2, { hidden: true, tags: ['backend'] })
+  ]
+  const ids = (c: ListContent): unknown => ({
+    favorites: [
+      ...c.favorites.folders.map((g) => [g.folder.id, g.items.map((i) => i.sessionId)]),
+      ...c.favorites.sessions.map((i) => i.sessionId)
+    ],
+    folders: c.folders.map((g) => [g.folder.id, g.items.map((i) => i.sessionId)]),
+    sessions: c.sessions.map((i) => i.sessionId)
+  })
+
+  it('sin claves devuelve el mismo contenido', () => {
+    const content = activeContent(items, folders)
+    expect(filterByTags(content, new Set())).toBe(content)
+  })
+
+  it('sesiones con alguna; carpeta etiquetada entera; carpeta por sesiones solo con esas', () => {
+    const filtered = filterByTags(activeContent(items, folders), new Set(['backend']))
+    expect(ids(filtered)).toEqual({
+      favorites: ['fav-si'],
+      folders: [
+        ['etiquetada', ['en-etiquetada']],
+        ['mixta', ['en-mixta-si']]
+      ],
+      sessions: ['suelta-si']
+    })
+  })
+
+  it('«alguna» de varias, y también en la vista de archivadas', () => {
+    const active = filterByTags(activeContent(items, folders), new Set(['frontend', 'otra']))
+    expect(ids(active)).toMatchObject({
+      folders: expect.arrayContaining([
+        ['mixta', ['en-mixta-si', 'en-mixta-no']],
+        ['vacia', ['en-vacia']]
+      ]),
+      sessions: ['suelta-no']
+    })
+    const archived = filterByTags(archivedContent(items, folders), new Set(['backend']))
+    expect(ids(archived)).toEqual({
+      favorites: [],
+      folders: [['archivada', ['en-archivada']]],
+      sessions: ['oculta-si']
+    })
+  })
+
+  it('tagUsage junta mayúsculas, cuenta sesiones y carpetas y ordena por uso', () => {
+    expect(tagUsage(items, folders).slice(0, 2)).toEqual([
+      { key: 'backend', tag: 'Backend', count: 6 },
+      { key: 'frontend', tag: 'frontend', count: 2 }
+    ])
   })
 })

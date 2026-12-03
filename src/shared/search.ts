@@ -49,6 +49,9 @@ export interface SearchGroup {
   titleMatch: SnippetPart[] | null
   /** Carpeta de sesiones en la que está la conversación. */
   folderName?: string
+  tags?: string[]
+  /** Solo las etiquetas que contienen algún término, resaltadas. */
+  tagMatches?: SnippetPart[][]
   hitCount: number
   /** Los 3 mejores. */
   hits: SearchHit[]

@@ -22,6 +22,7 @@ import {
   SquareTerminal,
   Star,
   StarOff,
+  Tag,
   Trash2
 } from 'lucide-vue-next'
 import { computed } from 'vue'
@@ -47,6 +48,8 @@ const props = defineProps<{
   hidden: boolean
   /** Carpeta en la que está (solo en la lista del proyecto). */
   folderId?: string | undefined
+  /** Etiquetas actuales (por si la sesión no está en la lista del proyecto activo). */
+  tags?: string[] | undefined
 }>()
 
 const emit = defineEmits<{ changed: [] }>()
@@ -82,6 +85,12 @@ const anyInFolder = computed(() =>
 
 function leaveFolder(): void {
   void sessions.setFolderMany(targets.value, null)
+}
+
+function askTags(): void {
+  const ids = targets.value
+  const current = many.value ? undefined : props.tags
+  setTimeout(() => sessions.askTags(ids, current), 0)
 }
 
 /** Igual que renombrar: el diálogo se abre con el menú ya cerrado. */
@@ -194,6 +203,10 @@ const itemClass =
       <Palette :size="16" :stroke-width="1.75" aria-hidden="true" />
       {{ t('Personalizar…') }}
     </component>
+    <component :is="Item" :class="itemClass" @select="askTags">
+      <Tag :size="16" :stroke-width="1.75" aria-hidden="true" />
+      {{ t('Etiquetas…') }}
+    </component>
     <FolderSubmenu v-if="inList" :kind="kind" :targets="targets" :current="commonFolder" />
     <component :is="Item" v-if="inList && anyInFolder" :class="itemClass" @select="leaveFolder">
       <FolderOutput :size="16" :stroke-width="1.75" aria-hidden="true" />
@@ -237,6 +250,10 @@ const itemClass =
     <component :is="Item" :class="itemClass" @select="askLook">
       <Palette :size="16" :stroke-width="1.75" aria-hidden="true" />
       {{ t('Personalizar…') }}
+    </component>
+    <component :is="Item" :class="itemClass" @select="askTags">
+      <Tag :size="16" :stroke-width="1.75" aria-hidden="true" />
+      {{ t('Etiquetas…') }}
     </component>
     <FolderSubmenu v-if="inList" :kind="kind" :targets="targets" :current="folderId ?? null" />
     <component :is="Item" v-if="inList && folderId" :class="itemClass" @select="leaveFolder">

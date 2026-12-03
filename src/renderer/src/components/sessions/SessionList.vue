@@ -1,11 +1,16 @@
 <script setup lang="ts">
 import { t } from '../../i18n'
-import { Archive, FolderPlus } from 'lucide-vue-next'
+import { Archive, FolderPlus, Tag } from 'lucide-vue-next'
 import { useSessionDrop } from '../../composables/useSessionDrop'
 import { computed, nextTick, onBeforeUnmount, onMounted, provide, ref, watch } from 'vue'
 import { LIST_ORDER, visibleOrder } from '../../lib/list-order'
 import { sessionsDrag } from '../../lib/session-drag'
-import { activeContent, archivedContent, archivedCount } from '../../lib/sessions-groups'
+import {
+  activeContent,
+  archivedContent,
+  archivedCount,
+  filterByTags
+} from '../../lib/sessions-groups'
 import { useFoldersStore } from '../../stores/folders'
 import { useProjectsStore } from '../../stores/projects'
 import { useSelectionStore } from '../../stores/selection'
@@ -18,6 +23,7 @@ import FolderGroup from './FolderGroup.vue'
 import ListSection from './ListSection.vue'
 import SessionListItem from './SessionListItem.vue'
 import SessionListToolbar from './SessionListToolbar.vue'
+import TagFilterBar from './TagFilterBar.vue'
 
 /**
  * Sesiones del proyecto activo, en dos vistas («Activas» y «Archivadas») con tres secciones
@@ -38,10 +44,24 @@ onBeforeUnmount(() => window.clearInterval(timer))
 
 const archived = computed(() => archivedCount(sessions.items, folders.items))
 const inArchived = computed(() => sessions.view === 'archived')
+// Filtro por etiqueta: solo cuentan las marcadas que siguen en uso en el proyecto.
+const filterKeys = computed(() => new Set(folders.filterKeys))
+const filtering = computed(() => filterKeys.value.size > 0)
 const content = computed(() =>
-  inArchived.value
-    ? archivedContent(sessions.items, folders.items)
-    : activeContent(sessions.items, folders.items)
+  filterByTags(
+    inArchived.value
+      ? archivedContent(sessions.items, folders.items)
+      : activeContent(sessions.items, folders.items),
+    filterKeys.value
+  )
+)
+const nothingFiltered = computed(
+  () =>
+    filtering.value &&
+    content.value.folders.length === 0 &&
+    content.value.sessions.length === 0 &&
+    content.value.favorites.folders.length === 0 &&
+    content.value.favorites.sessions.length === 0
 )
 const favoriteCount = computed(
   () => content.value.favorites.folders.length + content.value.favorites.sessions.length
@@ -195,6 +215,28 @@ const iconButton =
     <Transition v-else name="oc-fade" mode="out-in">
       <div :key="sessions.view">
         <Expand>
+          <TagFilterBar v-if="filtering" />
+        </Expand>
+        <Expand>
+          <div
+            v-if="nothingFiltered"
+            class="mt-2 flex flex-col items-start gap-1 px-2 text-sm text-muted"
+            role="status"
+          >
+            <span class="inline-flex items-center gap-1.5">
+              <Tag :size="14" :stroke-width="1.75" aria-hidden="true" />
+              {{ t('Nada con estas etiquetas') }}
+            </span>
+            <button
+              type="button"
+              class="no-drag text-text underline-offset-2 hover:underline"
+              @click="sessions.clearTagFilter()"
+            >
+              {{ t('Quitar filtro') }}
+            </button>
+          </div>
+        </Expand>
+        <Expand>
           <p
             v-if="inArchived"
             class="mt-1 flex items-center gap-1.5 px-2 text-xs whitespace-nowrap text-muted"
@@ -252,7 +294,7 @@ const iconButton =
         </Expand>
 
         <ListSection
-          v-if="!inArchived || content.folders.length > 0"
+          v-if="(!inArchived && !filtering) || content.folders.length > 0"
           :title="t('Carpetas')"
           :count="content.folders.length || undefined"
           :folded="folded.folders"
@@ -281,6 +323,7 @@ const iconButton =
         </ListSection>
 
         <ListSection
+          v-if="!filtering || content.sessions.length > 0"
           :title="t('Sesiones')"
           :count="content.sessions.length"
           :folded="folded.sessions"

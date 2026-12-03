@@ -1308,5 +1308,20 @@ export const en = {
   Modo: 'Mode',
   Clásico: 'Classic',
   'Liquid Glass': 'Liquid Glass',
-  'Aspecto de la app. Las funciones no cambian.': "The app's look. Features stay the same."
+  'Aspecto de la app. Las funciones no cambian.': "The app's look. Features stay the same.",
+  'Etiquetas…': 'Tags…',
+  'Etiquetas de la sesión': 'Session tags',
+  'Etiquetas de {n} sesiones': 'Tags of {n} sessions',
+  'Lo que añadas o quites se aplica a todas; las demás etiquetas de cada una no cambian.':
+    "What you add or remove applies to all of them; each one's other tags stay as they are.",
+  '{n} sesiones tenían más de 10 etiquetas: se guardaron las 10 primeras':
+    '{n} sessions had more than 10 tags: the first 10 were kept',
+  'Filtrar por etiqueta': 'Filter by tag',
+  'Aún no hay etiquetas en este proyecto': 'No tags in this project yet',
+  'Mostrar lo que tenga alguna de:': 'Show items with any of:',
+  'Quitar filtro': 'Clear filter',
+  'Filtro por etiqueta': 'Tag filter',
+  'Filtrando por:': 'Filtering by:',
+  'Quitar «{tag}» del filtro': 'Remove “{tag}” from the filter',
+  'Nada con estas etiquetas': 'Nothing with these tags'
 } satisfies Record<string, string>

@@ -9,6 +9,8 @@ import type {
 } from '../../../shared/projects'
 import type { ProjectColor, ProjectIcon } from '../../../shared/types'
 import { useLiveClock } from '../composables/useLiveClock'
+import { t } from '../i18n'
+import { applyTagEdit } from '../lib/session-tags'
 import { router } from '../router'
 import { useProjectsStore } from './projects'
 import { useUiStore } from './ui'
@@ -119,9 +121,12 @@ export const useSessionsStore = defineStore('sessions', () => {
       icon?: ProjectIcon | null
       color?: ProjectColor | null
       folderId?: string | null
+      tags?: string[]
     }
   ): Promise<SessionListItem | null> {
-    const result = await window.api.sessions.update({ sessionId, ...patch })
+    // Copia: un array reactivo no se clona por IPC.
+    const plain = patch.tags ? { ...patch, tags: [...patch.tags] } : patch
+    const result = await window.api.sessions.update({ sessionId, ...plain })
     await load()
     if (!result.ok) {
       error.value = result.error.message
@@ -198,6 +203,66 @@ export const useSessionsStore = defineStore('sessions', () => {
     await load()
   }
 
+  /**
+   * Edición de etiquetas de varias a la vez: `initial` son las comunes que vio el diálogo y
+   * `edited` cómo quedaron; cada sesión conserva las suyas propias. Avisa si alguna se recortó.
+   */
+  async function setTagsMany(
+    sessionIds: readonly string[],
+    initial: readonly string[],
+    edited: readonly string[]
+  ): Promise<void> {
+    let failure: string | null = null
+    let trimmed = 0
+    for (const sessionId of sessionIds) {
+      const current = items.value.find((i) => i.sessionId === sessionId)?.tags
+      const next = applyTagEdit(current, initial, edited)
+      if (next.trimmed) trimmed++
+      const result = await window.api.sessions.update({ sessionId, tags: next.tags })
+      if (!result.ok) failure = result.error.message
+    }
+    if (failure) ui.toast(failure, { tone: 'danger' })
+    else if (trimmed > 0)
+      ui.toast(
+        t('{n} sesiones tenían más de 10 etiquetas: se guardaron las 10 primeras', { n: trimmed })
+      )
+    await load()
+  }
+
+  /** Entradas que esperan «Etiquetas…» (un solo diálogo, en `App.vue`). */
+  const tagsRequest = ref<string[] | null>(null)
+  /** Etiquetas de partida de una sola sesión que quizá no está en `items` (cabecera). */
+  const tagsSeed = ref<string[] | undefined>(undefined)
+
+  function askTags(sessionIds: readonly string[], current?: readonly string[]): void {
+    if (sessionIds.length === 0) return
+    tagsSeed.value = current ? [...current] : undefined
+    tagsRequest.value = [...sessionIds]
+  }
+
+  // --- Filtro por etiqueta ---------------------------------------
+  /** Etiquetas marcadas (claves `tagKey`) por proyecto; solo en memoria. */
+  const tagFilters = ref<Record<string, string[]>>({})
+  const filterKeys = computed(() => tagFilters.value[projects.activeId ?? ''] ?? [])
+
+  function setFilterKeys(keys: readonly string[]): void {
+    const id = projects.activeId
+    if (!id) return
+    const next = { ...tagFilters.value }
+    if (keys.length > 0) next[id] = [...keys]
+    else delete next[id]
+    tagFilters.value = next
+  }
+
+  function toggleFilterTag(key: string): void {
+    const keys = filterKeys.value
+    setFilterKeys(keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key])
+  }
+
+  function clearTagFilter(): void {
+    setFilterKeys([])
+  }
+
   /** Entradas que esperan «Personalizar…» (un solo diálogo, en `App.vue`). */
   const lookRequest = ref<string[] | null>(null)
 
@@ -262,6 +327,14 @@ export const useSessionsStore = defineStore('sessions', () => {
     setFavoriteMany,
     setLookMany,
     setFolderMany,
+    setTagsMany,
+    tagsRequest,
+    tagsSeed,
+    askTags,
+    filterKeys,
+    setFilterKeys,
+    toggleFilterTag,
+    clearTagFilter,
     lookRequest,
     askLook,
     trashRequest,

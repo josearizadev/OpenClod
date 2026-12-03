@@ -47,7 +47,9 @@ export const SessionListItemSchema = z.object({
   icon: ProjectIconSchema.optional(),
   color: ProjectColorSchema.optional(),
   /** Carpeta del mismo proyecto (si existe). */
-  folderId: z.string().optional()
+  folderId: z.string().optional(),
+  /** Etiquetas del usuario (solo si tiene). */
+  tags: z.array(z.string()).optional()
 })
 export type SessionListItem = z.infer<typeof SessionListItemSchema>
 

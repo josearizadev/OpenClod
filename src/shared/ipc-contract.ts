@@ -52,7 +52,7 @@ import {
 import {
   AppCommandSchema,
   FOLDER_CONTEXT_MAX,
-  FolderTagSchema,
+  TagSchema,
   ProjectColorSchema,
   ProjectIconSchema,
   SessionFolderSchema,
@@ -74,7 +74,7 @@ import {
   type MentionEntry
 } from './files'
 import type { GitInfo } from './git'
-import { FOLDER_TAG_COUNT } from './folder-tags'
+import { TAG_COUNT } from './tags'
 import {
   ProjectChromeInputSchema,
   ProjectSettingsReadInputSchema,
@@ -212,7 +212,9 @@ export const invokeContract = {
         hidden: z.boolean().optional(),
         icon: ProjectIconSchema.nullable().optional(),
         color: ProjectColorSchema.nullable().optional(),
-        folderId: z.string().uuid().nullable().optional()
+        folderId: z.string().uuid().nullable().optional(),
+        /** Sustituye la lista; vacía la borra. */
+        tags: z.array(TagSchema).max(TAG_COUNT).optional()
       })
       .strict()
       .refine((p) => Object.keys(p).some((k) => k !== 'sessionId'), {
@@ -246,7 +248,7 @@ export const invokeContract = {
         icon: ProjectIconSchema.optional(),
         color: ProjectColorSchema.optional(),
         context: z.string().max(FOLDER_CONTEXT_MAX).optional(),
-        tags: z.array(FolderTagSchema).max(FOLDER_TAG_COUNT).optional()
+        tags: z.array(TagSchema).max(TAG_COUNT).optional()
       })
       .strict(),
     output: SessionFolderSchema
@@ -261,7 +263,7 @@ export const invokeContract = {
         color: ProjectColorSchema.nullable().optional(),
         context: z.string().max(FOLDER_CONTEXT_MAX).optional(),
         collapsed: z.boolean().optional(),
-        tags: z.array(FolderTagSchema).max(FOLDER_TAG_COUNT).optional(),
+        tags: z.array(TagSchema).max(TAG_COUNT).optional(),
         archived: z.boolean().optional(),
         favorite: z.boolean().optional()
       })

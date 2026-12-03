@@ -20,7 +20,7 @@ import { useFoldersStore } from '../../stores/folders'
 import { useSelectionStore } from '../../stores/selection'
 import { useSessionsStore } from '../../stores/sessions'
 import FolderMenu from './FolderMenu.vue'
-import FolderTags from './FolderTags.vue'
+import TagChips from './TagChips.vue'
 import SelectionMenu from './SelectionMenu.vue'
 import SessionListItem from './SessionListItem.vue'
 import SessionLook from './SessionLook.vue'
@@ -201,7 +201,7 @@ const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-
               :aria-label="t('Favorita')"
             />
             <span class="min-w-0 truncate font-medium">{{ group.folder.name }}</span>
-            <FolderTags :tags="group.folder.tags ?? []" />
+            <TagChips :tags="group.folder.tags ?? []" />
             <Archive
               v-if="group.folder.archived"
               :size="12"

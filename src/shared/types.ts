@@ -3,7 +3,7 @@ import { UsagePeriodSchema, UsageScopeSchema, type LimitsSnapshot } from './usag
 import { SearchScopeSchema } from './search'
 import { ChatCommandSchema, ChatModelSchema, SavedChatModeSchema } from './chat'
 import { LanguageSchema } from './i18n'
-import { FOLDER_TAG_COUNT, FOLDER_TAG_MAX } from './folder-tags'
+import { TAG_COUNT, TAG_MAX } from './tags'
 
 /** Preferencia de tema. `system` sigue el tema del sistema operativo. */
 export const ThemeSchema = z.enum(['system', 'light', 'dark'])
@@ -211,10 +211,13 @@ export const ProjectSchema = z.object({
 })
 export type Project = z.infer<typeof ProjectSchema>
 
+/** Etiqueta de una carpeta o sesión (texto libre). */
+export const TagSchema = z.string().trim().min(1).max(TAG_MAX)
+
 /**
  * Datos propios de una conversación: nunca se escriben en la carpeta de
- * Claude Code. Una entrada sin ningún dato (título, favorita, archivada, aspecto ni carpeta) no
- * se guarda.
+ * Claude Code. Una entrada sin ningún dato (título, favorita, archivada, aspecto, carpeta ni
+ * etiquetas) no se guarda.
  */
 export const SessionMetaSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
@@ -225,6 +228,8 @@ export const SessionMetaSchema = z.object({
   color: ProjectColorSchema.optional(),
   /** Carpeta de sesiones del proyecto (`sessionFolders`). */
   folderId: z.string().uuid().optional(),
+  /** Etiquetas del usuario, normalizadas (`normalizeTags`); sin etiquetas no hay campo. */
+  tags: z.array(TagSchema).max(TAG_COUNT).optional(),
   /** ISO de la última modificación. */
   updatedAt: z.string()
 })
@@ -232,9 +237,6 @@ export type SessionMeta = z.infer<typeof SessionMetaSchema>
 
 /** Máximo del contexto de una carpeta. */
 export const FOLDER_CONTEXT_MAX = 20_000
-
-/** Etiqueta de una carpeta de sesiones (texto libre). */
-export const FolderTagSchema = z.string().trim().min(1).max(FOLDER_TAG_MAX)
 
 /** Carpeta de sesiones de un proyecto: agrupa sesiones de una misma tarea y lleva un contexto. */
 export const SessionFolderSchema = z.object({
@@ -253,7 +255,7 @@ export const SessionFolderSchema = z.object({
   /** Favorita: la lista la pone en «Favoritas», arriba de todo. */
   favorite: z.literal(true).optional(),
   /** Etiquetas del usuario; no se mandan a Claude Code. */
-  tags: z.array(FolderTagSchema).max(FOLDER_TAG_COUNT).optional()
+  tags: z.array(TagSchema).max(TAG_COUNT).optional()
 })
 export type SessionFolder = z.infer<typeof SessionFolderSchema>
 

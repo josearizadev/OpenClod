@@ -4,10 +4,12 @@ import { RefreshCw } from 'lucide-vue-next'
 import { computed } from 'vue'
 import { useSessionsStore } from '../../stores/sessions'
 import ListViewSwitch from './ListViewSwitch.vue'
+import TagFilter from './TagFilter.vue'
 
 /**
  * Barra de la lista, pegada arriba al desplazarse: «Activas · Archivadas (N)» (si hay algo
- * archivado) y «Actualizar». `stuck`: la lista ha hecho scroll y la barra lleva borde inferior.
+ * archivado), «Filtrar por etiqueta» y «Actualizar». `stuck`: la lista ha hecho scroll y la
+ * barra lleva borde inferior.
  */
 defineProps<{ archived: number; stuck: boolean }>()
 
@@ -21,12 +23,14 @@ const running = computed(() => sessions.status?.running ?? false)
     :class="stuck ? 'border-border' : 'border-transparent'"
   >
     <ListViewSwitch v-if="archived > 0" :archived="archived" />
+    <span v-if="archived === 0" class="flex-1" aria-hidden="true" />
+    <TagFilter />
     <button
       type="button"
       :disabled="sessions.refreshing"
       :aria-label="running ? t('Actualizando sesiones') : t('Actualizar sesiones')"
       :title="running ? t('Actualizando…') : t('Actualizar')"
-      class="no-drag ml-auto inline-flex size-7 items-center justify-center rounded-item text-muted transition-colors duration-150 hover:bg-surface-hover hover:text-text disabled:pointer-events-none"
+      class="no-drag inline-flex size-7 items-center justify-center rounded-item text-muted transition-colors duration-150 hover:bg-surface-hover hover:text-text disabled:pointer-events-none"
       @click="sessions.refresh()"
     >
       <RefreshCw

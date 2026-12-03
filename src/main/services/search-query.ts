@@ -189,7 +189,17 @@ export function search(db: Database.Database, ctx: SearchContext, raw: SearchQue
     if (!entry || (!query.includeHidden && meta?.hidden === true)) return null
     const title = meta?.title ?? entry.title
     const normTitle = normalizeForSearch(title)
-    const titleHit = (compiled as CompiledQuery).terms.every((t) => normTitle.includes(t))
+    const terms = (compiled as CompiledQuery).terms
+    const tags = meta?.tags ?? []
+    const normTags = tags.map(normalizeForSearch)
+    // Cada término en el título o en alguna etiqueta.
+    const titleHit = terms.every(
+      (t) => normTitle.includes(t) || normTags.some((tag) => tag.includes(t))
+    )
+    const inTitle = terms.some((t) => normTitle.includes(t))
+    const tagMatches = tags
+      .filter((_, i) => terms.some((term) => (normTags[i] as string).includes(term)))
+      .map((tag) => splitMatches(tag, terms))
     const projectName = entry.project_key ? projectNames.get(entry.project_key) : undefined
     const folder = folderOf(meta, entry.project_key)
     const acc: Acc = {
@@ -198,8 +208,10 @@ export function search(db: Database.Database, ctx: SearchContext, raw: SearchQue
         title,
         ...(query.scope === 'all' && projectName ? { projectName } : {}),
         ...(entry.updated_at ? { updatedAt: entry.updated_at } : {}),
-        titleMatch: titleHit ? splitMatches(title, (compiled as CompiledQuery).terms) : null,
+        titleMatch: titleHit && inTitle ? splitMatches(title, terms) : null,
         ...(folder ? { folderName: folder.name } : {}),
+        ...(tags.length > 0 ? { tags: [...tags] } : {}),
+        ...(tagMatches.length > 0 ? { tagMatches } : {}),
         hitCount: 0,
         hits: []
       },

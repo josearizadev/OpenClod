@@ -640,6 +640,7 @@ async function setFavorite(value: boolean): Promise<void> {
                 :title="detail.title"
                 :favorite="detail.favorite"
                 :hidden="detail.hidden"
+                :tags="detail.tags"
                 @changed="loadDetail"
               />
             </DropdownMenuContent>

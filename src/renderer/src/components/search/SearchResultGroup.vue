@@ -49,6 +49,18 @@ const count = (): string =>
         <template v-else>{{ group.title }}</template>
       </span>
       <span
+        v-if="group.tagMatches"
+        class="flex max-w-[40%] min-w-0 shrink-[100] items-center gap-1 self-center overflow-hidden"
+        :title="group.tags?.join(', ')"
+      >
+        <span
+          v-for="(parts, i) in group.tagMatches"
+          :key="i"
+          class="max-w-32 min-w-0 truncate rounded-full bg-surface-hover px-1.5 text-[11px] leading-[18px] text-muted"
+          ><SnippetText :parts="parts"
+        /></span>
+      </span>
+      <span
         v-if="group.folderName"
         class="inline-flex max-w-40 shrink-0 items-center gap-1 self-center text-xs text-muted"
         :title="t('En la carpeta «{name}»', { name: group.folderName })"
