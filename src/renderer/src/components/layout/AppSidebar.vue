@@ -142,7 +142,10 @@ async function confirmRemove(): Promise<void> {
       <ProjectMenu v-if="!ui.sidebarCollapsed && projects.active" />
     </div>
 
-    <div v-if="!ui.sidebarCollapsed" class="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+    <div
+      v-if="!ui.sidebarCollapsed"
+      class="min-h-0 flex-1 overflow-y-auto px-3 pb-3 [scrollbar-gutter:stable]"
+    >
       <!-- Sin proyecto activo. -->
       <section
         v-if="projects.loaded && !projects.active"
