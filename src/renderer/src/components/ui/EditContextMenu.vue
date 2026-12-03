@@ -66,6 +66,22 @@ function quoteOf(selection: Selection): Target['quote'] {
   return { sessionId, author }
 }
 
+/** ¿Cae el clic sobre el texto seleccionado? Con el teclado (sin puntero) vale siempre. */
+function hits(selection: Selection, event: MouseEvent): boolean {
+  if (event.clientX === 0 && event.clientY === 0) return true
+  const slack = 4
+  for (let i = 0; i < selection.rangeCount; i++)
+    for (const box of selection.getRangeAt(i).getClientRects())
+      if (
+        event.clientX >= box.left - slack &&
+        event.clientX <= box.right + slack &&
+        event.clientY >= box.top - slack &&
+        event.clientY <= box.bottom + slack
+      )
+        return true
+  return false
+}
+
 function read(event: MouseEvent): Target | null {
   const element = event.target instanceof Element ? event.target : null
   if (!element || element.closest('.xterm')) return null
@@ -84,7 +100,7 @@ function read(event: MouseEvent): Target | null {
   }
   const selection = window.getSelection()
   const text = selection && !selection.isCollapsed ? selection.toString() : ''
-  if (!selection || text.trim() === '') return null
+  if (!selection || text.trim() === '' || !hits(selection, event)) return null
   return {
     field: null,
     text,
