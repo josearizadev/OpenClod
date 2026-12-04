@@ -212,7 +212,7 @@ const itemClass =
         side="bottom"
         :side-offset="2"
         :collision-padding="8"
-        class="z-50 min-w-52 rounded-menu bg-surface p-1 text-text shadow-float"
+        class="glass-clear z-50 min-w-52 rounded-menu bg-surface p-1 text-text shadow-float"
         @close-auto-focus="onCloseAutoFocus"
       >
         <template v-if="field">

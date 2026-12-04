@@ -28,9 +28,13 @@
   backdrop-filter: blur(6px) saturate(1.5);
 }
 
-/* Lo pegajoso de la barra lateral ya está sobre su cristal: sin segundo tinte, solo desenfoque. */
+/* Lo pegajoso de la barra lateral ya está sobre su cristal: sin segundo tinte, y sin desenfoque
+   (que se vería como una franja) hasta que la lista pasa por debajo. */
 :root[data-skin='glass'] .sticky.bg-bg-sidebar {
   background-color: transparent;
+}
+:root[data-skin='glass'] .sticky.bg-bg-sidebar:not([data-stuck]) {
+  backdrop-filter: none;
 }
 
 /* Barra lateral: un panel de cristal alto (sin refracción: es demasiado grande). */
@@ -107,8 +111,13 @@
 :root[data-skin='glass'] [data-reka-popper-content-wrapper] > * {
   background-color: transparent;
   background-image: var(--glass-float-tint);
-  backdrop-filter: blur(6px) saturate(1.8);
+  backdrop-filter: blur(18px) saturate(1.8);
   box-shadow: var(--plate-shadow);
+}
+/* El menú de clic derecho es cristal claro: deja ver (y refracta) lo que tiene detrás. */
+:root[data-skin='glass'] [data-reka-popper-content-wrapper] > .glass-clear {
+  background-image: var(--glass-clear-tint);
+  backdrop-filter: blur(6px) saturate(1.8);
 }
 
 /* ── Botón principal: gota de cristal roja ────────────────────────────────────────────── */

@@ -11,9 +11,19 @@ const SELECTOR = `${CARD}, ${FLOATING}`
 const MAX_WIDTH = 1200
 const MAX_HEIGHT = 900
 
-/** Tarjetas y flotantes: la refracción del original; los flotantes, con algo más de desenfoque. */
+/**
+ * Tarjetas: la refracción del original. Flotantes (modales, menús): más desenfoque, porque van sobre
+ * texto. El menú de clic derecho (`.glass-clear`): cristal claro, casi como una tarjeta.
+ */
 const CARD_OPTIONS: Partial<LiquidGlassOptions> = { scale: -112, chroma: 6, blur: 3, saturate: 1.5 }
 const FLOATING_OPTIONS: Partial<LiquidGlassOptions> = {
+  scale: -90,
+  chroma: 5,
+  blur: 14,
+  saturate: 1.8,
+  mapBlur: 10
+}
+const CLEAR_OPTIONS: Partial<LiquidGlassOptions> = {
   scale: -112,
   chroma: 6,
   blur: 4,
@@ -34,7 +44,12 @@ export function useLiquidGlass(): void {
   function apply(el: HTMLElement): void {
     if (active.has(el)) return
     if (el.offsetWidth > MAX_WIDTH || el.offsetHeight > MAX_HEIGHT) return
-    active.set(el, liquidGlass(el, el.matches(CARD) ? CARD_OPTIONS : FLOATING_OPTIONS))
+    const options = el.matches(CARD)
+      ? CARD_OPTIONS
+      : el.classList.contains('glass-clear')
+        ? CLEAR_OPTIONS
+        : FLOATING_OPTIONS
+    active.set(el, liquidGlass(el, options))
   }
 
   function scan(root: ParentNode): void {
