@@ -118,6 +118,31 @@ export const en = {
   '{path} pasa de 1 MB: no se permite.': '{path} is larger than 1 MB: not allowed.',
   '{path} es un archivo binario: no se permite.': '{path} is a binary file: not allowed.',
   'No se pudo comprobar la ruta {path}.': 'Could not check the path {path}.',
+  'Ningún archivo coincide.': 'No files match.',
+  '… y {n} más: afina el patrón.': '… and {n} more: narrow the pattern.',
+  'Sin coincidencias.': 'No matches.',
+  '(se para en {n} coincidencias)': '(stopped at {n} matches)',
+  '(archivo vacío)': '(empty file)',
+  '{path} tiene {n} líneas.': '{path} has {n} lines.',
+  '[Líneas {from}–{to} de {n}. Usa offset={next} para seguir.]':
+    '[Lines {from}–{to} of {n}. Use offset={next} to continue.]',
+  'Este encargo ya ha tocado el máximo de {n} archivos; no puede tocar más.':
+    'This job has already touched the maximum of {n} files; it cannot touch more.',
+  '{path} reemplazado ({n} líneas).': '{path} replaced ({n} lines).',
+  '{path} creado ({n} líneas).': '{path} created ({n} lines).',
+  'No existe el archivo {path}: créalo con write_file.':
+    'The file {path} does not exist: create it with write_file.',
+  'old_string y new_string son iguales: no hay nada que cambiar.':
+    'old_string and new_string are the same: nothing to change.',
+  'No se encuentra old_string en {path}. Vuelve a leer el archivo y copia el texto exacto.':
+    'old_string was not found in {path}. Read the file again and copy the exact text.',
+  'old_string aparece {n} veces en {path}: añade más contexto para que sea único o usa replace_all.':
+    'old_string appears {n} times in {path}: add more context to make it unique or use replace_all.',
+  '{path} editado ({n} cambios).': '{path} edited ({n} changes).',
+  'La herramienta {name} no existe. Usa una de estas: {tools}.':
+    'The tool {name} does not exist. Use one of these: {tools}.',
+  'Argumentos no válidos para {name}: {detail}': 'Invalid arguments for {name}: {detail}',
+  'La herramienta {name} ha fallado: {detail}': 'The tool {name} failed: {detail}',
 
   // --- Main: errores ---
   'El archivo está fuera de la carpeta': 'The file is outside the folder',

@@ -64,6 +64,20 @@ async function walkFiles(root: string, claudeDir: string): Promise<string[]> {
   return files
 }
 
+/**
+ * Archivos del proyecto (relativos a `root`, con `/`): los de Git si es un repositorio y, si no, un
+ * recorrido sin las carpetas pesadas. Nunca los de la carpeta de Claude Code.
+ */
+export async function listProjectFiles(
+  root: string,
+  claudeDir: string,
+  run: GitRun = runGit
+): Promise<string[]> {
+  const files = (await gitFiles(root, run)) ?? (await walkFiles(root, claudeDir))
+  // Git puede listar la carpeta de Claude Code si está dentro del repositorio.
+  return files.filter((f) => !isInside(join(root, f), claudeDir))
+}
+
 /** Los archivos más las carpetas que los contienen (estas acaban en `/` al insertarlas). */
 export function withDirs(files: readonly string[]): MentionEntry[] {
   const dirs = new Set<string>()
@@ -145,10 +159,7 @@ export function createFileMentions(options: FileMentionsOptions): FileMentions {
   const cache = new Map<string, { entries: Promise<MentionEntry[]>; at: number }>()
 
   async function load(root: string): Promise<MentionEntry[]> {
-    const claudeDir = options.claudeDir()
-    const files = (await gitFiles(root, run)) ?? (await walkFiles(root, claudeDir))
-    // Git puede listar la carpeta de Claude Code si está dentro del repositorio.
-    return withDirs(files.filter((f) => !isInside(join(root, f), claudeDir)))
+    return withDirs(await listProjectFiles(root, options.claudeDir(), run))
   }
 
   function entries(root: string): Promise<MentionEntry[]> {
