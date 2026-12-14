@@ -241,6 +241,8 @@ export interface JobFile {
   snapshot: 'absent' | string
   /** sha256 del contenido que dejó el Delineante. */
   afterHash: string
+  /** Carpeta más alta que no existía al crear el archivo; se borra al restaurar si queda vacía. */
+  createdDir?: string
   decision?: 'accepted' | 'rejected'
 }
 
