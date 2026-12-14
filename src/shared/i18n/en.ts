@@ -1332,5 +1332,35 @@ export const en = {
   'Yo escribí:': 'I wrote:',
   'Claude escribió:': 'Claude wrote:',
   'Ya hay 10 citas en el mensaje.': 'The message already has 10 quotes.',
-  'La cita era muy larga: se ha recortado.': 'The quote was too long and has been trimmed.'
+  'La cita era muy larga: se ha recortado.': 'The quote was too long and has been trimmed.',
+
+  // --- Modo SDD: pautas para Claude ---
+  '## Modo SDD: planificación': '## SDD mode: planning',
+  'El usuario quiere planificar este trabajo con Spec-Driven Development (SDD). Sigue estas pautas, además de las del proyecto.':
+    "The user wants to plan this work with Spec-Driven Development (SDD). Follow these guidelines in addition to the project's own.",
+  '1. Crea la spec en una carpeta nueva `{root}/{next}-<nombre>/`: {next} es el siguiente número libre y el nombre, corto, va en minúsculas y con guiones.':
+    '1. Create the spec in a new folder `{root}/{next}-<name>/`: {next} is the next free number and the name is short, lowercase and hyphenated.',
+  '2. Redacta tres documentos, de uno en uno y en este orden: `requirements.md` (qué y por qué), `design.md` (cómo) y `tasks.md` (las tareas).':
+    '2. Write three documents, one at a time and in this order: `requirements.md` (what and why), `design.md` (how) and `tasks.md` (the tasks).',
+  '3. Al terminar cada documento, para y pide al usuario que lo apruebe. No empieces el siguiente ni programes nada sin su visto bueno.':
+    "3. When you finish each document, stop and ask the user to approve it. Don't start the next one or write any code without their approval.",
+  '4. Empieza cada documento con un título `# ` y, debajo, la línea `> **Estado:** 🟡 Borrador — pendiente de aprobación`. Cuando el usuario lo apruebe, cámbiala por `> **Estado:** ✅ Aprobado (AAAA-MM-DD)`.':
+    '4. Start each document with a `# ` title and, below it, the line `> **Status:** 🟡 Draft — pending approval`. When the user approves it, change it to `> **Status:** ✅ Approved (YYYY-MM-DD)`.',
+  '5. En `requirements.md`, escribe historias de usuario con requisitos en formato EARS (CUANDO…, MIENTRAS…, SI… ENTONCES…, El sistema DEBERÁ…), cada uno con su ID (`R{id}.1`, `R{id}.2`…), y una sección «Fuera de alcance».':
+    '5. In `requirements.md`, write user stories with requirements in EARS format (WHEN…, WHILE…, IF… THEN…, The system SHALL…), each with its own ID (`R{id}.1`, `R{id}.2`…), and an “Out of scope” section.',
+  '6. En `tasks.md`, escribe tareas pequeñas, numeradas y con casilla, cada una en una línea sin sangría: `- [ ] **1. Título de la tarea**`. Debajo, con sangría, qué se hace, qué requisitos cubre (`_Req: R{id}.1, R{id}.2_`) y cómo se comprueba. Puedes agruparlas en bloques con títulos `## `.':
+    '6. In `tasks.md`, write small, numbered tasks with a checkbox, each on an unindented line: `- [ ] **1. Task title**`. Below it, indented, what is done, which requirements it covers (`_Req: R{id}.1, R{id}.2_`) and how it is checked. You can group them into blocks with `## ` headings.',
+  '7. Cada tarea se hará después en una conversación nueva: escríbela para que se entienda sin leer esta conversación.':
+    '7. Each task will later be done in a new conversation: write it so it can be understood without reading this one.',
+  '## Modo SDD: tarea {n}': '## SDD mode: task {n}',
+  'Esta conversación es para la tarea {n} («{title}») de la spec `{dir}/`.':
+    'This conversation is for task {n} (“{title}”) of the spec `{dir}/`.',
+  '1. Antes de empezar, lee `{dir}/requirements.md`, `{dir}/design.md` y `{dir}/tasks.md`.':
+    '1. Before you start, read `{dir}/requirements.md`, `{dir}/design.md` and `{dir}/tasks.md`.',
+  '2. Haz solo esta tarea. Si falta otra o algo ha cambiado, díselo al usuario en vez de hacerla.':
+    '2. Do only this task. If another one is missing or something has changed, tell the user instead of doing it.',
+  '3. Si algo contradice la spec, actualiza primero la spec y avisa al usuario antes de seguir con el código.':
+    '3. If something contradicts the spec, update the spec first and let the user know before going on with the code.',
+  '4. Al terminar y comprobar la tarea, marca su casilla en `{dir}/tasks.md` (`- [x]`) sin cambiar su número ni su título.':
+    '4. When the task is done and checked, tick its box in `{dir}/tasks.md` (`- [x]`) without changing its number or title.'
 } satisfies Record<string, string>
