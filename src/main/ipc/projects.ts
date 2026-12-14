@@ -36,12 +36,24 @@ export function registerProjectsIpc(
   relocate?: {
     check(id: string, path: string): Promise<ProjectRelocateCheck>
     run(id: string, path: string): Promise<ProjectRelocateResult>
-  }
+  },
+  /** Cambió el proyecto activo, su carpeta o sus carpetas de sesiones (vigilancia de specs). */
+  onChanged?: () => void
 ): void {
+  /** Tras un cambio que lo necesita, avisa; un fallo del aviso no afecta a la respuesta. */
+  const changed = async <T>(fn: () => T | Promise<T>): Promise<T> => {
+    const out = await fn()
+    try {
+      onChanged?.()
+    } catch {
+      // El aviso es secundario.
+    }
+    return out
+  }
   handle('projects:list', () => service.list())
   handle('projects:import', ({ path }) => guarded(() => service.import(path)))
   handle('projects:importMany', ({ paths }) => guarded(() => service.importMany(paths)))
-  handle('projects:remove', ({ id }) => guarded(() => service.remove(id)))
+  handle('projects:remove', ({ id }) => changed(() => guarded(() => service.remove(id))))
   handle('projects:customize', (input) => guarded(() => service.customize(input)))
   handle('projects:relocateCheck', ({ id, path }) => {
     if (!relocate) throw new IpcError('INTERNAL', t('El índice no está disponible.'))
@@ -49,9 +61,9 @@ export function registerProjectsIpc(
   })
   handle('projects:relocate', ({ id, path }) => {
     if (!relocate) throw new IpcError('INTERNAL', t('El índice no está disponible.'))
-    return guarded(() => relocate.run(id, path))
+    return changed(() => guarded(() => relocate.run(id, path)))
   })
-  handle('projects:select', ({ id }) => guarded(() => service.select(id)))
+  handle('projects:select', ({ id }) => changed(() => guarded(() => service.select(id))))
   handle('projects:active', () => service.active())
   handle('projects:discover', () => service.discover())
   handle('sessions:list', ({ projectId }) => service.sessions(projectId))
@@ -60,7 +72,7 @@ export function registerProjectsIpc(
   handle('folders:list', ({ projectId }) => service.folders(projectId))
   handle('folders:create', (input) => guarded(() => service.createFolder(input)))
   handle('folders:update', (input) => guarded(() => service.updateFolder(input)))
-  handle('folders:remove', ({ id }) => service.removeFolder(id))
+  handle('folders:remove', ({ id }) => changed(() => service.removeFolder(id)))
   handle('sessions:trash', ({ sessionIds }) => {
     if (!trash) throw new IpcError('INTERNAL', t('El índice no está disponible.'))
     return trash(sessionIds)

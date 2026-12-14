@@ -30,6 +30,7 @@ import { registerUsageIpc } from './ipc/usage'
 import { registerFilesIpc } from './ipc/files'
 import { registerProjectSettingsIpc } from './ipc/project-settings'
 import { registerContextIpc } from './ipc/context'
+import { emitSpecEvent, registerSpecIpc } from './ipc/spec'
 import { createProjectContext } from './services/project-context'
 import { createSpecService } from './services/spec-service'
 import { nextNumber, planGuidelines, taskGuidelines } from './services/spec-guidelines'
@@ -209,7 +210,12 @@ app.whenReady().then(() => {
     trash: (path) => shell.trashItem(path)
   })
   // Modo SDD: specs de las carpetas SDD y specs nuevas de las sesiones de planificación.
-  const specService = createSpecService({ store, projects: projectsService })
+  const specService = createSpecService({
+    store,
+    projects: projectsService,
+    emit: emitSpecEvent
+  })
+  const refreshSpecs = (): void => void specService.refresh()
   app.on('will-quit', () => specService.dispose())
   /** Pautas SDD para una sesión nueva; vacías si el papel no cuadra con la carpeta. */
   const sddGuidelines = async (
@@ -710,7 +716,8 @@ app.whenReady().then(() => {
         }
       }
     : undefined
-  registerProjectsIpc(projectsService, transcripts, follower, trash, move, relocate)
+  registerProjectsIpc(projectsService, transcripts, follower, trash, move, relocate, refreshSpecs)
+  registerSpecIpc(specService)
   registerFilesIpc({
     ...rootDeps,
     git,
@@ -718,7 +725,7 @@ app.whenReady().then(() => {
     projects: projectsService,
     transcripts
   })
-  registerProjectSettingsIpc({ ...rootDeps, store })
+  registerProjectSettingsIpc({ ...rootDeps, store, onSpecsDirChanged: refreshSpecs })
   registerContextIpc({
     service: projectContext,
     projectExists: (id) => store.get().projects.some((p) => p.id === id),
@@ -834,6 +841,8 @@ app.whenReady().then(() => {
       .finally(() => watcher.start())
     if (!indexService) watcher.start()
     updater.start()
+    // Specs de las carpetas SDD del proyecto activo.
+    refreshSpecs()
   })
 
   // Sin vigilancia: comprobación cada 30 s, solo con la ventana enfocada.

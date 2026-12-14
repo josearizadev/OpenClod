@@ -39,6 +39,8 @@ describe('ajustes del proyecto: lectura', () => {
     expect(s.local).toMatchObject({ exists: false, hash: null, allow: [], defaultMode: null })
     expect(s.shared.exists).toBe(false)
     expect(s.user.exists).toBe(false)
+    // Sin preferencias de la app: Chrome apagado y la carpeta de specs por defecto.
+    expect(s).toMatchObject({ chrome: false, specsDir: 'docs/specs' })
   })
 
   it('solo lee las claves de la lista blanca, de las tres capas', async () => {
@@ -59,12 +61,13 @@ describe('ajustes del proyecto: lectura', () => {
       join(claude, 'settings.json'),
       JSON.stringify({ includeCoAuthoredBy: true, permissions: { ask: ['Read'] } })
     )
-    const s = await readProjectSettings(root, claude, true)
+    const s = await readProjectSettings(root, claude, { chrome: true, specsDir: 'specs' })
     expect(JSON.stringify(s)).not.toContain('SECRET')
     expect(s.local).toMatchObject({ allow: ['Bash'], defaultMode: 'acceptEdits', coAuthor: false })
     expect(s.shared.deny).toEqual(['WebFetch'])
     expect(s.user).toMatchObject({ ask: ['Read'], coAuthor: true })
     expect(s.chrome).toBe(true)
+    expect(s.specsDir).toBe('specs')
     expect(effective(s, (l) => l.coAuthor)).toBe(false)
     expect(effective(s, (l) => l.defaultMode)).toBe('acceptEdits')
   })

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import type { MessageKey } from './i18n'
 import { SavedChatModeSchema } from './chat'
+import { SpecDirSchema } from './spec'
 
 /**
  * Ajustes del proyecto: permisos, modo por defecto y coautoría de Git de los
@@ -53,7 +54,12 @@ export interface ProjectSettings {
   user: SettingsLayer
   /** Claude en Chrome en las sesiones del proyecto (preferencia de la app). */
   chrome: boolean
+  /** Carpeta de specs del modo SDD, relativa a la del proyecto (preferencia de la app). */
+  specsDir: string
 }
+
+/** Preferencias de la app que acompañan a los ajustes del proyecto. */
+export type AppProjectPrefs = Pick<ProjectSettings, 'chrome' | 'specsDir'>
 
 export type ProjectSettingsWrite =
   | { ok: true; settings: ProjectSettings }
@@ -84,6 +90,11 @@ export type ProjectSettingsPatch = Omit<ProjectSettingsWriteInput, 'projectId' |
 
 export const ProjectChromeInputSchema = z
   .object({ projectId: ProjectIdSchema, enabled: z.boolean() })
+  .strict()
+
+/** `null` vuelve a la carpeta por defecto (`docs/specs`). */
+export const ProjectSpecsDirInputSchema = z
+  .object({ projectId: ProjectIdSchema, specsDir: SpecDirSchema.nullable() })
   .strict()
 
 /** Valor efectivo: el archivo personal manda sobre el compartido y este sobre el del usuario. */

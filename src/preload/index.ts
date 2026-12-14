@@ -69,7 +69,18 @@ const api: Api = {
   projectSettings: {
     read: (projectId) => invoke('projectSettings:read', { projectId }),
     write: (args) => invoke('projectSettings:write', args),
-    setChrome: (projectId, enabled) => invoke('projectSettings:setChrome', { projectId, enabled })
+    setChrome: (projectId, enabled) => invoke('projectSettings:setChrome', { projectId, enabled }),
+    setSpecsDir: (projectId, specsDir) =>
+      invoke('projectSettings:setSpecsDir', { projectId, specsDir })
+  },
+  spec: {
+    read: (folderId) => invoke('spec:read', { folderId }),
+    candidates: (projectId) => invoke('spec:candidates', { projectId }),
+    createFolder: (projectId, dir) => invoke('spec:createFolder', { projectId, dir }),
+    relink: (folderId, dir) => invoke('spec:relink', { folderId, dir }),
+    nextNumber: (projectId) => invoke('spec:nextNumber', { projectId }),
+    onChanged: (callback) => subscribe('spec:changed', callback),
+    onCreated: (callback) => subscribe('spec:created', callback)
   },
   projects: {
     list: () => invoke('projects:list', undefined),

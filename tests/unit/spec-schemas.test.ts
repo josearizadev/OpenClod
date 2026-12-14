@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import type { z } from 'zod'
 import { ChatStartInputSchema } from '../../src/shared/chat'
+import { invokeContract } from '../../src/shared/ipc-contract'
 import { SddRoleSchema, SpecDirSchema, isSafeRelativeDir } from '../../src/shared/spec'
 import { DEFAULT_STATE, StateSchema } from '../../src/shared/types'
-import { withChromePref } from '../../src/main/services/project-settings'
+import { withChromePref, withSpecsDirPref } from '../../src/main/services/project-settings'
 
 const PROJECT = '6f1c2b4e-8d3a-4f5b-9c7e-1a2b3c4d5e6f'
 const FOLDER = '0b8a3c1d-2e4f-4a6b-8c9d-0e1f2a3b4c5d'
@@ -120,5 +122,61 @@ describe('preferencia «Claude en Chrome»', () => {
     const prefs = { [PROJECT]: { chrome: true }, otro: other }
     expect(withChromePref(prefs, PROJECT, false)).toEqual({ otro: other })
     expect(withChromePref({}, PROJECT, false)).toEqual({})
+  })
+})
+
+describe('preferencia «Carpeta de specs»', () => {
+  it('guarda la ruta sin perder `chrome`; la de por defecto o `null` la quitan', () => {
+    const prefs = { [PROJECT]: { chrome: true } }
+    const set = withSpecsDirPref(prefs, PROJECT, 'specs')
+    expect(set).toEqual({ [PROJECT]: { chrome: true, specsDir: 'specs' } })
+    expect(withSpecsDirPref(set, PROJECT, 'docs/specs')).toEqual(prefs)
+    expect(withSpecsDirPref(set, PROJECT, null)).toEqual(prefs)
+    expect(withSpecsDirPref({}, PROJECT, null)).toEqual({})
+  })
+})
+
+describe('canales IPC del modo SDD', () => {
+  const input = (channel: keyof typeof invokeContract): z.ZodType =>
+    invokeContract[channel].input as z.ZodType
+
+  it('spec:read y spec:relink solo con ids uuid; relink admite `null`', () => {
+    expect(input('spec:read').safeParse({ folderId: FOLDER }).success).toBe(true)
+    expect(input('spec:read').safeParse({ folderId: '../x' }).success).toBe(false)
+    expect(input('spec:read').safeParse({ folderId: FOLDER, extra: 1 }).success).toBe(false)
+    expect(input('spec:relink').safeParse({ folderId: FOLDER, dir: null }).success).toBe(true)
+    expect(
+      input('spec:relink').safeParse({ folderId: FOLDER, dir: 'docs/specs/31-x' }).success
+    ).toBe(true)
+  })
+
+  it.each(['../fuera', 'C:/otra', '/abs', 'docs\\specs\\x', 'docs/../..'])(
+    'rechaza la ruta %j en spec:createFolder, spec:relink y setSpecsDir',
+    (dir) => {
+      expect(input('spec:createFolder').safeParse({ projectId: PROJECT, dir }).success).toBe(false)
+      expect(input('spec:relink').safeParse({ folderId: FOLDER, dir }).success).toBe(false)
+      expect(
+        input('projectSettings:setSpecsDir').safeParse({ projectId: PROJECT, specsDir: dir })
+          .success
+      ).toBe(false)
+    }
+  )
+
+  it('spec:candidates y spec:nextNumber piden un projectId; setSpecsDir admite `null`', () => {
+    for (const channel of ['spec:candidates', 'spec:nextNumber'] as const) {
+      expect(input(channel).safeParse({ projectId: PROJECT }).success).toBe(true)
+      expect(input(channel).safeParse({ projectId: 'x' }).success).toBe(false)
+    }
+    expect(
+      input('projectSettings:setSpecsDir').safeParse({ projectId: PROJECT, specsDir: null }).success
+    ).toBe(true)
+  })
+
+  it('context:preview admite el papel SDD y lo valida', () => {
+    const base = { cwd: 'Z:\\web\\Nube' }
+    expect(input('context:preview').safeParse({ ...base, sdd: { role: 'plan' } }).success).toBe(
+      true
+    )
+    expect(input('context:preview').safeParse({ ...base, sdd: { role: 'x' } }).success).toBe(false)
   })
 })

@@ -77,6 +77,7 @@ import type { GitInfo } from './git'
 import { TAG_COUNT } from './tags'
 import {
   ProjectChromeInputSchema,
+  ProjectSpecsDirInputSchema,
   ProjectSettingsReadInputSchema,
   ProjectSettingsWriteInputSchema,
   type ProjectSettings,
@@ -90,6 +91,16 @@ import {
   type TerminalShells
 } from './terminal'
 import { SearchQuerySchema, type SearchResult } from './search'
+import {
+  SpecCreateFolderInputSchema,
+  SpecFolderInputSchema,
+  SpecProjectInputSchema,
+  SpecRelinkInputSchema,
+  type SpecCandidate,
+  type SpecChangedEvent,
+  type SpecCreatedEvent,
+  type SpecView
+} from './spec'
 import {
   UsageProbeInputSchema,
   UsageQuerySchema,
@@ -358,6 +369,18 @@ export const invokeContract = {
     output: z.custom<ProjectSettingsWrite>()
   },
   'projectSettings:setChrome': { input: ProjectChromeInputSchema, output: z.void() },
+  /** Carpeta de specs del modo SDD (preferencia de la app). */
+  'projectSettings:setSpecsDir': { input: ProjectSpecsDirInputSchema, output: z.void() },
+  // Modo SDD: specs de solo lectura y carpetas SDD.
+  'spec:read': { input: SpecFolderInputSchema, output: z.custom<SpecView>() },
+  'spec:candidates': { input: SpecProjectInputSchema, output: z.custom<SpecCandidate[]>() },
+  'spec:createFolder': { input: SpecCreateFolderInputSchema, output: SessionFolderSchema },
+  'spec:relink': { input: SpecRelinkInputSchema, output: SessionFolderSchema },
+  /** Siguiente número de spec y carpeta de specs (vista previa del contexto). */
+  'spec:nextNumber': {
+    input: SpecProjectInputSchema,
+    output: z.custom<{ next: string; specsDir: string }>()
+  },
   'sessions:export': {
     input: SessionExportInputSchema,
     output: z.object({ path: z.string() }).nullable()
@@ -463,6 +486,10 @@ export const eventContract = {
   'app:command': z.object({ command: AppCommandSchema }),
   /** Carpeta abierta desde el Explorador: ya importada y activa. */
   'app:openedProject': z.object({ projectId: z.string() }),
+  /** Cambió algún documento de la spec de una carpeta SDD. */
+  'spec:changed': z.custom<SpecChangedEvent>(),
+  /** Una sesión de planificación creó una spec: ya tiene su carpeta SDD. */
+  'spec:created': z.custom<SpecCreatedEvent>(),
   'terminal:data': z.custom<{ id: string; data: string }>(),
   'terminal:exit': z.custom<{ id: string; exitCode: number }>(),
   'update:status': z.custom<UpdateStatus>()
@@ -534,6 +561,20 @@ export interface Api {
       args: InvokeInput<'projectSettings:write'>
     ): Promise<Result<InvokeOutput<'projectSettings:write'>>>
     setChrome(projectId: string, enabled: boolean): Promise<Result<void>>
+    /** `null` vuelve a `docs/specs`. */
+    setSpecsDir(projectId: string, specsDir: string | null): Promise<Result<void>>
+  }
+  /** Modo SDD. */
+  spec: {
+    read(folderId: string): Promise<Result<InvokeOutput<'spec:read'>>>
+    candidates(projectId: string): Promise<Result<InvokeOutput<'spec:candidates'>>>
+    createFolder(projectId: string, dir: string): Promise<Result<InvokeOutput<'spec:createFolder'>>>
+    /** `dir: null` la convierte en carpeta normal. */
+    relink(folderId: string, dir: string | null): Promise<Result<InvokeOutput<'spec:relink'>>>
+    nextNumber(projectId: string): Promise<Result<InvokeOutput<'spec:nextNumber'>>>
+    /** Devuelven la función para desuscribirse. */
+    onChanged(callback: (event: EventPayload<'spec:changed'>) => void): () => void
+    onCreated(callback: (event: EventPayload<'spec:created'>) => void): () => void
   }
   projects: {
     list(): Promise<Result<InvokeOutput<'projects:list'>>>

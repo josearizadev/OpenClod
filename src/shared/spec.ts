@@ -82,6 +82,27 @@ export interface SpecView {
   missing: boolean
 }
 
+/** Spec de la carpeta de specs del proyecto («Nueva carpeta SDD…»). */
+export interface SpecCandidate {
+  /** Relativa a la carpeta del proyecto, con `/`. */
+  dir: string
+  title: string
+  /** Ya hay una carpeta SDD del proyecto enlazada a ella. */
+  hasFolder: boolean
+}
+
+const IdSchema = z.string().uuid()
+
+export const SpecFolderInputSchema = z.object({ folderId: IdSchema }).strict()
+export const SpecProjectInputSchema = z.object({ projectId: IdSchema }).strict()
+export const SpecCreateFolderInputSchema = z
+  .object({ projectId: IdSchema, dir: SpecDirSchema })
+  .strict()
+/** `dir: null` convierte la carpeta SDD en una carpeta normal. */
+export const SpecRelinkInputSchema = z
+  .object({ folderId: IdSchema, dir: SpecDirSchema.nullable() })
+  .strict()
+
 /** Algún `.md` de la spec de la carpeta SDD cambió, se creó o se borró. */
 export interface SpecChangedEvent {
   folderId: string

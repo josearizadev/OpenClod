@@ -1,7 +1,9 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { ProjectPrefs } from '../../shared/types'
+import { DEFAULT_SPECS_DIR } from '../../shared/spec'
 import type {
+  AppProjectPrefs,
   ProjectSettings,
   ProjectSettingsPatch,
   ProjectSettingsWrite,
@@ -103,7 +105,7 @@ function checkPath(path: string, claudeDir: string): void {
 export async function readProjectSettings(
   root: string,
   claudeDir: string,
-  chrome = false
+  prefs: Partial<AppProjectPrefs> = {}
 ): Promise<ProjectSettings> {
   const localPath = localSettingsPath(root)
   const sharedPath = join(root, '.claude', 'settings.json')
@@ -120,7 +122,8 @@ export async function readProjectSettings(
     },
     shared: layerOf(sharedPath, shared),
     user: layerOf(userPath, user),
-    chrome
+    chrome: prefs.chrome ?? false,
+    specsDir: prefs.specsDir ?? DEFAULT_SPECS_DIR
   }
 }
 
@@ -160,7 +163,7 @@ export async function writeProjectSettings(
   claudeDir: string,
   patch: ProjectSettingsPatch,
   expectedHash: string | null,
-  chrome = false
+  prefs: Partial<AppProjectPrefs> = {}
 ): Promise<ProjectSettingsWrite> {
   const path = localSettingsPath(root)
   checkPath(path, claudeDir)
@@ -170,7 +173,7 @@ export async function writeProjectSettings(
     return {
       ok: false,
       reason: 'conflict',
-      settings: await readProjectSettings(root, claudeDir, chrome)
+      settings: await readProjectSettings(root, claudeDir, prefs)
     }
   }
   if (raw.invalid) {
@@ -190,21 +193,44 @@ export async function writeProjectSettings(
     await rm(tmp, { force: true })
     throw error
   }
-  return { ok: true, settings: await readProjectSettings(root, claudeDir, chrome) }
+  return { ok: true, settings: await readProjectSettings(root, claudeDir, prefs) }
 }
 
 /**
- * Preferencias de la app de todos los proyectos con «Claude en Chrome» cambiado en `projectId`.
- * Conserva el resto de preferencias del proyecto y quita la entrada si se queda vacía.
+ * Preferencias de la app de todos los proyectos con `change` aplicado a las de `projectId`.
+ * Conserva el resto y quita la entrada si se queda vacía.
  */
+function withPrefs(
+  prefs: Record<string, ProjectPrefs>,
+  projectId: string,
+  change: (next: ProjectPrefs) => void
+): Record<string, ProjectPrefs> {
+  const next: ProjectPrefs = { ...prefs[projectId] }
+  change(next)
+  const others = Object.fromEntries(Object.entries(prefs).filter(([id]) => id !== projectId))
+  return Object.keys(next).length > 0 ? { ...others, [projectId]: next } : others
+}
+
+/** «Claude en Chrome» cambiado en `projectId`. */
 export function withChromePref(
   prefs: Record<string, ProjectPrefs>,
   projectId: string,
   enabled: boolean
 ): Record<string, ProjectPrefs> {
-  const next: ProjectPrefs = { ...prefs[projectId] }
-  if (enabled) next.chrome = true
-  else delete next.chrome
-  const others = Object.fromEntries(Object.entries(prefs).filter(([id]) => id !== projectId))
-  return Object.keys(next).length > 0 ? { ...others, [projectId]: next } : others
+  return withPrefs(prefs, projectId, (next) => {
+    if (enabled) next.chrome = true
+    else delete next.chrome
+  })
+}
+
+/** Carpeta de specs de `projectId`; `null` o la de por defecto no se guardan. */
+export function withSpecsDirPref(
+  prefs: Record<string, ProjectPrefs>,
+  projectId: string,
+  specsDir: string | null
+): Record<string, ProjectPrefs> {
+  return withPrefs(prefs, projectId, (next) => {
+    if (specsDir && specsDir !== DEFAULT_SPECS_DIR) next.specsDir = specsDir
+    else delete next.specsDir
+  })
 }

@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path'
 import {
   DEFAULT_SPECS_DIR,
   isSafeRelativeDir,
+  type SpecCandidate,
   type SpecChangedEvent,
   type SpecCreatedEvent,
   type SpecView
@@ -59,14 +60,6 @@ const nodeFs: SpecFs = {
   stat: (path) => stat(path),
   readFile: (path) => readFile(path, 'utf8'),
   readdir: (path) => readdir(path, { withFileTypes: true })
-}
-
-export interface SpecCandidate {
-  /** Relativa a la carpeta del proyecto, con `/`. */
-  dir: string
-  title: string
-  /** Ya hay una carpeta SDD del proyecto enlazada a ella. */
-  hasFolder: boolean
 }
 
 export type SpecEvent =
