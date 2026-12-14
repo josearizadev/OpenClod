@@ -202,7 +202,32 @@ export const ACTIVE_JOB_STATUSES: readonly JobStatus[] = [
   'checking'
 ]
 
-export type JobOutcomeReason = 'steps' | 'timeout' | 'server' | 'stopped' | 'checks'
+/** Cerrados: ya no cambian. `failed`, `stopped` e `interrupted` = sin cambios que revisar. */
+export const CLOSED_JOB_STATUSES: readonly JobStatus[] = [
+  'accepted',
+  'rejected',
+  'partial',
+  'failed',
+  'stopped',
+  'interrupted'
+]
+
+export const JobStatusSchema = z.enum([
+  'queued',
+  'preparing',
+  'working',
+  'checking',
+  'review',
+  'accepted',
+  'rejected',
+  'partial',
+  'failed',
+  'stopped',
+  'interrupted'
+])
+
+/** Por qué acabó un encargo antes de tiempo; con cambios, el encargo queda en revisión. */
+export type JobOutcomeReason = 'steps' | 'timeout' | 'server' | 'stopped' | 'checks' | 'interrupted'
 
 export interface JobStep {
   /** ISO. */
