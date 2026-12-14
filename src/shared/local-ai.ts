@@ -1,0 +1,273 @@
+import { z } from 'zod'
+import { isSafeRelativeDir } from './spec'
+
+/**
+ * Delineante: una IA local (servidor compatible con la API de OpenAI) que hace encargos acotados
+ * sobre los archivos del proyecto. Aquí van los perfiles, las plantillas, las comprobaciones y los
+ * encargos que comparten main y renderer.
+ */
+
+/** Servidor local conocido; `custom` = cualquier otro compatible con OpenAI. */
+export const ServerKindSchema = z.enum(['lmstudio', 'ollama', 'llamacpp', 'vllm', 'custom'])
+export type ServerKind = z.infer<typeof ServerKindSchema>
+
+/** Carpeta relativa al proyecto, con `/` y sin `..`; `.` = todo el proyecto. */
+export const RelDirSchema = z
+  .string()
+  .max(200)
+  .refine((dir) => dir === '.' || isSafeRelativeDir(dir), {
+    message: 'Ruta no válida: relativa, con «/» y sin «..».'
+  })
+
+/** Valores por defecto de un perfil de conexión nuevo. */
+export const DEFAULT_CONNECTION = {
+  contextTokens: 32_768,
+  temperature: 0.2,
+  maxOutputTokens: 8192,
+  responseTimeoutS: 300
+} as const
+
+export const ConnectionProfileSchema = z
+  .object({
+    id: z.string().uuid(),
+    name: z.string().trim().min(1).max(60),
+    kind: ServerKindSchema,
+    /** Sin `/v1` final; se normaliza al guardar. */
+    baseUrl: z.url({ protocol: /^https?$/ }).max(300),
+    model: z.string().min(1).max(200),
+    contextTokens: z.number().int().min(4096).max(1_048_576),
+    temperature: z.number().min(0).max(2),
+    maxOutputTokens: z.number().int().min(256).max(65_536),
+    /** Tiempo máximo sin recibir datos del servidor. */
+    responseTimeoutS: z.number().int().min(10).max(1800),
+    /** La clave se guarda cifrada aparte; aquí solo si la hay. */
+    hasKey: z.boolean(),
+    /** El usuario aceptó que la dirección no es de este equipo. */
+    remoteConfirmed: z.boolean().optional()
+  })
+  .strict()
+export type ConnectionProfile = z.infer<typeof ConnectionProfileSchema>
+
+/** Valores por defecto del Delineante. */
+export const DEFAULT_AGENT = {
+  name: 'Delineante',
+  allowedDirs: ['src', 'tests'],
+  maxSteps: 40,
+  maxFiles: 20,
+  retries: 2
+} as const
+
+export const AgentProfileSchema = z
+  .object({
+    id: z.string().uuid(),
+    name: z.string().trim().min(1).max(40),
+    /** Motor del agente; deja hueco para otros más adelante. */
+    engine: z.literal('openai-compat'),
+    connectionId: z.string().uuid().nullable(),
+    /** Markdown del usuario. */
+    instructions: z.string().max(8000),
+    allowedDirs: z.array(RelDirSchema).max(50),
+    maxSteps: z.number().int().min(5).max(200),
+    maxFiles: z.number().int().min(1).max(200),
+    retries: z.number().int().min(0).max(3)
+  })
+  .strict()
+export type AgentProfile = z.infer<typeof AgentProfileSchema>
+
+export const BuiltinTemplateSchema = z.enum(['tests', 'crud', 'docs'])
+export type BuiltinTemplate = z.infer<typeof BuiltinTemplateSchema>
+
+/** Plantilla de encargo de un proyecto: la palabra tras `@local`. */
+export const JobTemplateSchema = z
+  .object({
+    id: z.string().uuid(),
+    name: z.string().regex(/^[a-z0-9][a-z0-9-]{0,23}$/),
+    description: z.string().max(200),
+    instructions: z.string().max(8000),
+    /** `null` = las carpetas permitidas del Delineante. */
+    allowedDirs: z.array(RelDirSchema).max(50).nullable(),
+    runChecks: z.boolean(),
+    /** Plantilla de serie de la que viene, para «Restaurar». */
+    builtin: BuiltinTemplateSchema.optional()
+  })
+  .strict()
+export type JobTemplate = z.infer<typeof JobTemplateSchema>
+
+/** Tiempo máximo por defecto de un comando de comprobación. */
+export const DEFAULT_CHECK_TIMEOUT_S = 300
+
+/** `types` y `lint` se pasan también antes del encargo para separar los errores que ya había. */
+export const CheckKindSchema = z.enum(['types', 'lint', 'tests', 'other'])
+export type CheckKind = z.infer<typeof CheckKindSchema>
+
+export const CheckCommandSchema = z
+  .object({
+    id: z.string().uuid(),
+    name: z.string().trim().min(1).max(40),
+    command: z.string().trim().min(1).max(500),
+    timeoutS: z.number().int().min(5).max(1800),
+    kind: CheckKindSchema,
+    enabled: z.boolean()
+  })
+  .strict()
+export type CheckCommand = z.infer<typeof CheckCommandSchema>
+
+/** Datos del Delineante en las preferencias de un proyecto. */
+export const ProjectDelineanteSchema = z
+  .object({
+    /** Sin campo = aún no se han sembrado las de serie. */
+    templates: z.array(JobTemplateSchema).max(30).optional(),
+    checks: z.array(CheckCommandSchema).max(10).optional(),
+    /** sha256 de los comandos que confirmó el usuario. */
+    checksConfirmedHash: z.string().max(100).optional()
+  })
+  .strict()
+export type ProjectDelineante = z.infer<typeof ProjectDelineanteSchema>
+
+/** Perfiles de conexión y de agente en `state.json` (sin claves). */
+export const LocalAiStateSchema = z
+  .object({
+    connections: z.array(ConnectionProfileSchema).max(20),
+    /** La interfaz usa el primero. */
+    agents: z.array(AgentProfileSchema).max(10)
+  })
+  .strict()
+export type LocalAiState = z.infer<typeof LocalAiStateSchema>
+
+export const DEFAULT_LOCAL_AI: LocalAiState = { connections: [], agents: [] }
+
+/* ── Encargos (en `userData/delineante/`, no en `state.json`) ── */
+
+export type ToolName = 'list_files' | 'search' | 'read_file' | 'write_file' | 'edit_file'
+
+export type JobStatus =
+  // activos
+  | 'queued'
+  | 'preparing'
+  | 'working'
+  | 'checking'
+  // pendiente de revisión
+  | 'review'
+  // cerrados (`partial` = unos archivos aceptados y otros rechazados)
+  | 'accepted'
+  | 'rejected'
+  | 'partial'
+  // terminan en revisión si hay cambios
+  | 'failed'
+  | 'stopped'
+  | 'interrupted'
+
+export const ACTIVE_JOB_STATUSES: readonly JobStatus[] = [
+  'queued',
+  'preparing',
+  'working',
+  'checking'
+]
+
+export type JobOutcomeReason = 'steps' | 'timeout' | 'server' | 'stopped' | 'checks'
+
+export interface JobStep {
+  /** ISO. */
+  at: string
+  tool: ToolName | 'message' | 'error'
+  /** Ruta o patrón sobre el que actuó. */
+  target?: string
+  ok: boolean
+  note?: string
+}
+
+export interface CheckResult {
+  checkId: string
+  name: string
+  ok: boolean
+  durationMs: number
+  newErrors: number
+  preexisting: number
+  /** Recortada a 8 KB. */
+  output: string
+}
+
+export interface JobRound {
+  kind: 'initial' | 'retry' | 'correction'
+  /** Errores de las comprobaciones o texto de «Corregir». */
+  feedback?: string
+  steps: JobStep[]
+  checks: CheckResult[]
+}
+
+export interface JobFile {
+  /** Relativa al proyecto, con `/`. */
+  path: string
+  change: 'created' | 'modified'
+  /** `absent` si no existía; si no, sha256 de la copia. */
+  snapshot: 'absent' | string
+  /** sha256 del contenido que dejó el Delineante. */
+  afterHash: string
+  decision?: 'accepted' | 'rejected'
+}
+
+export interface Job {
+  id: string
+  projectId: string
+  sessionId: string | null
+  agentId: string
+  connectionId: string
+  model: string
+  /** Nombre de la plantilla. */
+  template: string | null
+  /** Texto sin «@local [plantilla]». */
+  request: string
+  mentions: string[]
+  attachments: { name: string; chars: number }[]
+  /** Primera línea de la petición, ≤ 80 caracteres. */
+  title: string
+  status: JobStatus
+  outcome?: { reason: JobOutcomeReason; detail?: string }
+  /** ISO. */
+  createdAt: string
+  startedAt?: string
+  endedAt?: string
+  /** La inicial, más reintentos y correcciones. */
+  rounds: JobRound[]
+  files: JobFile[]
+  /** Último mensaje del modelo. */
+  summary: string | null
+  usage: { promptTokens: number; completionTokens: number } | null
+}
+
+/** Lo que viaja en listas y eventos: sin pasos ni salidas de las comprobaciones. */
+export type JobSummary = Omit<Job, 'rounds' | 'summary'> & {
+  /** Rondas hechas. */
+  rounds: number
+  /** Comprobaciones de la última ronda, sin salida. */
+  checks: Omit<CheckResult, 'output'>[]
+}
+
+/** Estado del Delineante para la píldora de la cabecera. */
+export interface DelineanteStatus {
+  state: 'unconfigured' | 'offline' | 'idle' | 'working' | 'review'
+  /** Encargos en cola, sin contar el que está en marcha. */
+  queued: number
+  /** Encargos pendientes de revisión. */
+  review: number
+}
+
+/** Pasos de «Probar perfil», en orden. */
+export type ProfileTestStepKey = 'server' | 'model' | 'reply' | 'tools'
+
+export interface ProfileTestStep {
+  key: ProfileTestStepKey
+  /** `warn` = pasa con aviso; `skipped` = sin probar porque falló uno anterior. */
+  status: 'ok' | 'warn' | 'fail' | 'skipped'
+  /** Tiempo de respuesta; `null` si no se probó. */
+  ms: number | null
+  /** Texto traducido para el usuario. */
+  message: string
+}
+
+export interface ProfileTestResult {
+  /** Siempre los cuatro, en orden. */
+  steps: ProfileTestStep[]
+  /** Ningún paso ha fallado. */
+  ok: boolean
+}

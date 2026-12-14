@@ -146,6 +146,7 @@ describe('AppStore', () => {
       windowState: null,
       projectPrefs: {},
       sessionMoves: {},
+      localAi: { connections: [], agents: [] },
       sessionFolders: [],
       projectContext: {}
     })
@@ -186,6 +187,7 @@ describe('AppStore', () => {
       windowState: null,
       projectPrefs: {},
       sessionMoves: {},
+      localAi: { connections: [], agents: [] },
       sessionFolders: [],
       projectContext: {}
     })
@@ -220,6 +222,7 @@ describe('AppStore', () => {
       windowState: null,
       projectPrefs: {},
       sessionMoves: {},
+      localAi: { connections: [], agents: [] },
       sessionFolders: [],
       projectContext: {}
     })

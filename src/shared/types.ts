@@ -5,6 +5,13 @@ import { ChatCommandSchema, ChatModelSchema, SavedChatModeSchema } from './chat'
 import { LanguageSchema } from './i18n'
 import { TAG_COUNT, TAG_MAX } from './tags'
 import { SddRoleSchema, SpecDirSchema } from './spec'
+import {
+  DEFAULT_AGENT,
+  DEFAULT_LOCAL_AI,
+  LocalAiStateSchema,
+  ProjectDelineanteSchema,
+  type AgentProfile
+} from './local-ai'
 
 /** Preferencia de tema. `system` sigue el tema del sistema operativo. */
 export const ThemeSchema = z.enum(['system', 'light', 'dark'])
@@ -269,10 +276,27 @@ const ProjectPrefsSchema = z
     /** Claude en Chrome en las sesiones del proyecto; sin campo, apagado. */
     chrome: z.boolean().optional(),
     /** Carpeta de specs del modo SDD; sin campo, `DEFAULT_SPECS_DIR`. */
-    specsDir: SpecDirSchema.optional()
+    specsDir: SpecDirSchema.optional(),
+    /** Plantillas de encargo y comandos de comprobación del Delineante. */
+    delineante: ProjectDelineanteSchema.optional()
   })
   .strict()
 export type ProjectPrefs = z.infer<typeof ProjectPrefsSchema>
+
+/** Delineante con los valores por defecto; el main lo crea si aún no hay ninguno. */
+export function defaultAgent(id: string): AgentProfile {
+  return {
+    id,
+    name: DEFAULT_AGENT.name,
+    engine: 'openai-compat',
+    connectionId: null,
+    instructions: '',
+    allowedDirs: [...DEFAULT_AGENT.allowedDirs],
+    maxSteps: DEFAULT_AGENT.maxSteps,
+    maxFiles: DEFAULT_AGENT.maxFiles,
+    retries: DEFAULT_AGENT.retries
+  }
+}
 
 /**
  * Contenido completo de `state.json`: los ajustes más los proyectos. `settings:get`/`settings:set`
@@ -294,6 +318,8 @@ export const StateSchema = SettingsSchema.extend({
   projectPrefs: z.record(z.string().uuid(), ProjectPrefsSchema),
   /** Sesiones movidas a otro proyecto desde la app: `sessionId` → carpeta del destino. */
   sessionMoves: z.record(z.string().max(100), z.string().min(1).max(1024)),
+  /** IA local: perfiles de conexión y del Delineante (las claves van cifradas aparte). */
+  localAi: LocalAiStateSchema.default(() => structuredClone(DEFAULT_LOCAL_AI)),
   /** Última lista de modelos y comandos del SDK: sin datos sensibles. */
   chatCache: z.object({
     models: z.array(ChatModelSchema).max(100),
@@ -324,6 +350,7 @@ export const DEFAULT_STATE: State = {
   projectContext: {},
   projectPrefs: {},
   sessionMoves: {},
+  localAi: structuredClone(DEFAULT_LOCAL_AI),
   chatCache: { models: [], commands: [], updatedAt: null },
   limitsCache: null,
   windowState: null
