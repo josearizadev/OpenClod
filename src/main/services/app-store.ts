@@ -20,6 +20,15 @@ function defaults(): State {
   return structuredClone(DEFAULT_STATE)
 }
 
+/** `chat.filesPanel` (hasta la v1.16) pasa a `chat.rightPanel`; zod quita el campo viejo. */
+function legacyChat(raw: object): { chat?: object } {
+  const chat = 'chat' in raw ? raw.chat : undefined
+  if (typeof chat !== 'object' || chat === null || 'rightPanel' in chat) return {}
+  return 'filesPanel' in chat && chat.filesPanel === true
+    ? { chat: { ...chat, rightPanel: 'files' } }
+    : {}
+}
+
 function load(file: string, log: Pick<Logger, 'warn'>): State {
   let text: string
   try {
@@ -43,7 +52,10 @@ function load(file: string, log: Pick<Logger, 'warn'>): State {
   // valor
   // por defecto.
   // `neon`: nombre que tuvo el tema Liquid Glass en su primera versión.
-  const legacy = 'skin' in raw && raw.skin === 'neon' ? { skin: 'glass' } : {}
+  const legacy = {
+    ...('skin' in raw && raw.skin === 'neon' ? { skin: 'glass' } : {}),
+    ...legacyChat(raw)
+  }
   const parsed = StateSchema.safeParse({ ...DEFAULT_STATE, ...raw, ...legacy })
   if (!parsed.success) {
     log.warn('app-store', 'state.json con valores no válidos; se usan los valores por defecto')

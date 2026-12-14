@@ -102,8 +102,8 @@ const activityRow = computed(
 // --- Panel derecho de archivos -------------------------------------------------
 
 const filesOpen = computed({
-  get: () => ui.chat.filesPanel,
-  set: (open: boolean) => void ui.setChat({ filesPanel: open })
+  get: () => ui.rightPanel === 'files',
+  set: (open: boolean) => ui.setRightPanel(open ? 'files' : null)
 })
 const filesStore = useFilesStore()
 watch(id, () => filesStore.reset())

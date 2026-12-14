@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useTruncated } from '../../composables/useTruncated'
+import DelineantePill from '../delineante/DelineantePill.vue'
 import GitChip from '../git/GitChip.vue'
 import UsageMeter from '../usage/UsageMeter.vue'
 
@@ -31,6 +32,7 @@ const truncated = useTruncated(titleEl, () => props.title)
       {{ title }}
     </h1>
     <div class="header-end col-start-3 row-start-1 flex items-center justify-self-end">
+      <DelineantePill />
       <UsageMeter />
       <slot name="actions" />
     </div>

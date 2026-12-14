@@ -2,7 +2,7 @@ import type { SearchScope } from '../../../shared/search'
 import type { Language } from '../../../shared/i18n'
 import type { SddRole } from '../../../shared/spec'
 import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
 import {
   DEFAULT_CHAT_SETTINGS,
   DEFAULT_NOTIFICATIONS,
@@ -10,6 +10,7 @@ import {
   DEFAULT_VIEWER,
   type ChatSettings,
   type NotificationSettings,
+  type RightPanel,
   type TerminalSettings,
   type WindowSettings,
   type Skin,
@@ -161,12 +162,22 @@ export const useUiStore = defineStore('ui', () => {
     const next: ChatSettings = { ...previous, ...patch }
     chat.value = next
     const result = await window.api.settings.set({
-      chat: { model: next.model, permissionMode: next.permissionMode, filesPanel: next.filesPanel }
+      chat: { model: next.model, permissionMode: next.permissionMode, rightPanel: next.rightPanel }
     })
     if (!result.ok) {
       chat.value = previous
       console.error('No se pudieron guardar las preferencias del chat:', result.error.message)
     }
+  }
+
+  /** Panel derecho abierto: Archivos o el Delineante, nunca los dos a la vez. */
+  const rightPanel = computed(() => chat.value.rightPanel)
+  function setRightPanel(panel: RightPanel | null): void {
+    if (chat.value.rightPanel !== panel) void setChat({ rightPanel: panel })
+  }
+  /** Abre `panel`, o lo cierra si ya estaba abierto. */
+  function toggleRightPanel(panel: RightPanel): void {
+    setRightPanel(chat.value.rightPanel === panel ? null : panel)
   }
 
   async function setTheme(next: Theme): Promise<void> {
@@ -321,6 +332,9 @@ export const useUiStore = defineStore('ui', () => {
     setViewer,
     chat,
     setChat,
+    rightPanel,
+    setRightPanel,
+    toggleRightPanel,
     searchScope,
     setSearchScope,
     notifications,

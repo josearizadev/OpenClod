@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { t } from '../i18n'
 import { FolderOpen, LogIn, RefreshCw, RotateCcw } from 'lucide-vue-next'
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import type { TerminalShells } from '../../../shared/terminal'
 import type { Language } from '../../../shared/i18n'
 import type { NotificationSettings, ShellMenuStatus, SystemInfo } from '../../../shared/types'
@@ -23,6 +24,18 @@ const ui = useUiStore()
 const usage = useUsageStore()
 const auth = useAuthStore()
 const terminals = useTerminalStore()
+
+/** `?seccion=ia-local` (p. ej. desde la píldora del Delineante) lleva a esa sección. */
+const route = useRoute()
+watch(
+  () => route.query['seccion'],
+  async (section) => {
+    if (section !== 'ia-local') return
+    await nextTick()
+    document.getElementById('ajustes-ia-local')?.scrollIntoView({ block: 'start' })
+  },
+  { immediate: true }
+)
 
 /** Los nombres de los idiomas van en su propio idioma. */
 const LANGUAGES: { value: Language; label: string }[] = [

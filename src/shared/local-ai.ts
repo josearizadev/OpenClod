@@ -315,6 +315,10 @@ export interface DelineanteStatus {
   queued: number
   /** Encargos pendientes de revisión. */
   review: number
+  /** Id del encargo en marcha (de cualquier proyecto). */
+  running: string | null
+  /** Ids de la cola en el orden en que se harán, de todos los proyectos. */
+  queue: string[]
 }
 
 /** Pasos de «Probar perfil», en orden. */

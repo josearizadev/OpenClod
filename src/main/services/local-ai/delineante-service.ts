@@ -221,7 +221,12 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
     const agent = agentOf(state)
     const configured =
       !!agent?.connectionId && state.localAi.connections.some((c) => c.id === agent.connectionId)
-    const counts = { queued: queue.length, review: reviewIds.size }
+    const counts = {
+      queued: queue.length,
+      review: reviewIds.size,
+      running: current?.job.id ?? null,
+      queue: queue.map((e) => e.jobId)
+    }
     if (current) return { state: 'working', ...counts }
     if (reviewIds.size > 0) return { state: 'review', ...counts }
     if (!configured) return { state: 'unconfigured', ...counts }
@@ -831,6 +836,7 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
         ...mine.filter((e) => !jobIds.includes(e.jobId))
       ]
       slots.forEach((slot, i) => (queue[slot] = ordered[i]!))
+      emitStatus()
     },
 
     accept: (projectId, jobId, paths) =>

@@ -260,7 +260,13 @@ describe('delineante-service', () => {
       expect.objectContaining({ id: job.id, status: 'review' }),
       'Delineante'
     )
-    expect(service.status()).toEqual({ state: 'review', queued: 0, review: 1 })
+    expect(service.status()).toEqual({
+      state: 'review',
+      queued: 0,
+      review: 1,
+      running: null,
+      queue: []
+    })
     const phases = events
       .filter((e) => e.channel === 'delineante:changed')
       .map((e) => (e.payload as JobSummary).status)
@@ -343,9 +349,15 @@ describe('delineante-service', () => {
     await first.started
     const b = await create({ mentions: [], request: 'B' })
     const c = await create({ mentions: [], request: 'C' })
-    expect(service.status()).toMatchObject({ state: 'working', queued: 2 })
+    expect(service.status()).toMatchObject({
+      state: 'working',
+      queued: 2,
+      running: a.id,
+      queue: [b.id, c.id]
+    })
     expect((await service.get(PROJECT, b.id)).status).toBe('queued')
     service.reorder(PROJECT, [c.id, b.id])
+    expect(service.status().queue).toEqual([c.id, b.id])
     first.release()
     await service.idle()
     expect(conversations.map((m) => m[1]!.content)).toEqual([
@@ -522,12 +534,24 @@ describe('delineante-service', () => {
     const done = await reopened.get(PROJECT, job.id)
     expect(done.status).toBe('review')
     expect(done.outcome).toEqual({ reason: 'interrupted' })
-    expect(reopened.status()).toEqual({ state: 'review', queued: 0, review: 1 })
+    expect(reopened.status()).toEqual({
+      state: 'review',
+      queued: 0,
+      review: 1,
+      running: null,
+      queue: []
+    })
     expect(notify).not.toHaveBeenCalled()
   })
 
   it('el estado de la píldora sigue al servidor sin encargos', async () => {
-    expect(service.status()).toEqual({ state: 'idle', queued: 0, review: 0 })
+    expect(service.status()).toEqual({
+      state: 'idle',
+      queued: 0,
+      review: 0,
+      running: null,
+      queue: []
+    })
     expect(errors).not.toHaveBeenCalled()
   })
 })

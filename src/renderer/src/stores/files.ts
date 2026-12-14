@@ -25,7 +25,7 @@ export const useFilesStore = defineStore('files', () => {
   function open(selection: FileSelection): void {
     list.value = selection.source
     selected.value = selection
-    if (!ui.chat.filesPanel) void ui.setChat({ filesPanel: true })
+    ui.setRightPanel('files')
   }
 
   /** Un cambio de Git (ruta relativa a la raíz del repositorio). */

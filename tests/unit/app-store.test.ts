@@ -133,7 +133,7 @@ describe('AppStore', () => {
       projects: [],
       activeProjectId: null,
       sessionMeta: {},
-      chat: { model: null, permissionMode: 'default', filesPanel: false },
+      chat: { model: null, permissionMode: 'default', rightPanel: null },
       chatCache: { models: [], commands: [], updatedAt: null },
       search: { scope: 'project' },
       usage: { period: '7d', scope: 'all', showCost: false, probe: true },
@@ -174,7 +174,7 @@ describe('AppStore', () => {
       projects: [project],
       activeProjectId: project.id,
       sessionMeta: {},
-      chat: { model: null, permissionMode: 'default', filesPanel: false },
+      chat: { model: null, permissionMode: 'default', rightPanel: null },
       chatCache: { models: [], commands: [], updatedAt: null },
       search: { scope: 'project' },
       usage: { period: '7d', scope: 'all', showCost: false, probe: true },
@@ -209,7 +209,7 @@ describe('AppStore', () => {
     expect(createAppStore(file, { warn }).get()).toEqual({
       ...phase3,
       skin: 'classic',
-      chat: { model: null, permissionMode: 'default', filesPanel: false },
+      chat: { model: null, permissionMode: 'default', rightPanel: null },
       chatCache: { models: [], commands: [], updatedAt: null },
       search: { scope: 'project' },
       usage: { period: '7d', scope: 'all', showCost: false, probe: true },
@@ -229,6 +229,33 @@ describe('AppStore', () => {
     expect(warn).not.toHaveBeenCalled()
   })
 
+  it.each([
+    [true, 'files'],
+    [false, null]
+  ])('convierte `chat.filesPanel: %s` de la v1.16 en `rightPanel`', (filesPanel, rightPanel) => {
+    const file = join(tempDir(), 'state.json')
+    writeFileSync(
+      file,
+      JSON.stringify({ chat: { model: 'haiku', permissionMode: 'plan', filesPanel } }),
+      'utf8'
+    )
+    expect(createAppStore(file, { warn: vi.fn() }).get().chat).toEqual({
+      model: 'haiku',
+      permissionMode: 'plan',
+      rightPanel
+    })
+  })
+
+  it('un panel derecho desconocido queda cerrado', () => {
+    const file = join(tempDir(), 'state.json')
+    writeFileSync(
+      file,
+      JSON.stringify({ chat: { model: null, permissionMode: 'default', rightPanel: 'otro' } }),
+      'utf8'
+    )
+    expect(createAppStore(file, { warn: vi.fn() }).get().chat.rightPanel).toBeNull()
+  })
+
   it('persiste las preferencias y la caché del chat', () => {
     const file = join(tempDir(), 'state.json')
     const chatCache = {
@@ -237,11 +264,11 @@ describe('AppStore', () => {
       updatedAt: '2026-10-14T10:00:00.000Z'
     }
     createAppStore(file, { warn: vi.fn() }).set({
-      chat: { model: 'haiku', permissionMode: 'acceptEdits', filesPanel: true },
+      chat: { model: 'haiku', permissionMode: 'acceptEdits', rightPanel: 'files' },
       chatCache
     })
     expect(createAppStore(file, { warn: vi.fn() }).get()).toMatchObject({
-      chat: { model: 'haiku', permissionMode: 'acceptEdits', filesPanel: true },
+      chat: { model: 'haiku', permissionMode: 'acceptEdits', rightPanel: 'files' },
       chatCache
     })
   })
@@ -296,7 +323,7 @@ describe('settings:set', () => {
       input.safeParse({ viewer: { tools: true, thinking: false, internal: true } }).success
     ).toBe(true)
     expect(
-      input.safeParse({ chat: { model: 'sonnet', permissionMode: 'plan', filesPanel: true } })
+      input.safeParse({ chat: { model: 'sonnet', permissionMode: 'plan', rightPanel: 'files' } })
         .success
     ).toBe(true)
   })
@@ -309,7 +336,7 @@ describe('settings:set', () => {
     ['chatCache', { chatCache: { models: [], commands: [], updatedAt: null } }],
     [
       '«Saltar permisos» como preferencia',
-      { chat: { model: null, permissionMode: 'bypassPermissions', filesPanel: false } }
+      { chat: { model: null, permissionMode: 'bypassPermissions', rightPanel: null } }
     ]
   ])('rechaza %s (INVALID_ARGS)', (_, patch) => {
     expect(input.safeParse(patch).success).toBe(false)

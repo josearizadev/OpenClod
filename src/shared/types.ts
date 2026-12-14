@@ -31,21 +31,25 @@ export type Viewer = z.infer<typeof ViewerSchema>
 
 export const DEFAULT_VIEWER: Viewer = { tools: true, thinking: true, internal: false }
 
+/** Panel lateral derecho: Archivos (en una sesión) o el Delineante. */
+export const RightPanelSchema = z.enum(['files', 'delineante'])
+export type RightPanel = z.infer<typeof RightPanelSchema>
+
 /** Preferencias del chat: valores por defecto de las sesiones nuevas. */
 export const ChatSettingsSchema = z.object({
   /** `null` = el que use Claude Code por defecto. */
   model: z.string().max(100).nullable(),
   /** «Saltar permisos» nunca se guarda. */
   permissionMode: SavedChatModeSchema,
-  /** Panel derecho de archivos abierto. */
-  filesPanel: z.boolean()
+  /** Panel derecho abierto (solo uno a la vez); un valor desconocido lo deja cerrado. */
+  rightPanel: RightPanelSchema.nullable().catch(null)
 })
 export type ChatSettings = z.infer<typeof ChatSettingsSchema>
 
 export const DEFAULT_CHAT_SETTINGS: ChatSettings = {
   model: null,
   permissionMode: 'default',
-  filesPanel: false
+  rightPanel: null
 }
 
 /** Notificaciones del sistema. */
