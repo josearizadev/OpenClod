@@ -143,6 +143,24 @@ export const en = {
     'The tool {name} does not exist. Use one of these: {tools}.',
   'Argumentos no válidos para {name}: {detail}': 'Invalid arguments for {name}: {detail}',
   'La herramienta {name} ha fallado: {detail}': 'The tool {name} failed: {detail}',
+  '[Resultado omitido para ahorrar contexto: vuelve a leerlo si lo necesitas.]':
+    '[Result omitted to save context: read it again if you need it.]',
+  'Llamada cancelada: el usuario ha parado el encargo.':
+    'Call cancelled: the user stopped the job.',
+  'Ya has hecho esta misma llamada {n} veces seguidas y el resultado no cambia. Haz otra cosa o termina con el resumen.':
+    'You have made this same call {n} times in a row and the result does not change. Do something else or finish with the summary.',
+  'Los argumentos de {name} no son JSON válido ({detail}). Vuelve a enviar la llamada con JSON válido.':
+    'The arguments for {name} are not valid JSON ({detail}). Send the call again with valid JSON.',
+  'El modelo repite la misma llamada sin avanzar.':
+    'The model keeps repeating the same call without making progress.',
+  'El encargo no cabe en el contexto del modelo.': "The job doesn't fit in the model's context.",
+  'Se ha llegado al límite de {n} pasos.': 'The limit of {n} steps was reached.',
+  'El servidor no ha enviado nada en {s} s.': 'The server sent nothing for {s} s.',
+  'Servidor no accesible.': 'Server not reachable.',
+  'El servidor ha respondido con un error {status}: {detail}':
+    'The server answered with error {status}: {detail}',
+  'La respuesta del servidor está cortada o no es válida.':
+    "The server's response is cut off or not valid.",
 
   // --- Main: errores ---
   'El archivo está fuera de la carpeta': 'The file is outside the folder',
