@@ -23,6 +23,11 @@ import { useUiStore } from './ui'
  * la configuración de cada proyecto (plantillas y comprobaciones). Todo pasa por el main; aquí no
  * se guarda ninguna clave.
  */
+/** Copia sin los proxies de Vue: el IPC no puede clonarlos. Todo es JSON. */
+function plain<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T
+}
+
 export const useDelineanteStore = defineStore('delineante', () => {
   const ui = useUiStore()
 
@@ -55,7 +60,7 @@ export const useDelineanteStore = defineStore('delineante', () => {
   async function saveConnection(
     profile: Omit<ConnectionProfile, 'hasKey'>
   ): Promise<Result<ConnectionProfile>> {
-    const result = await window.api.localAi.saveConnection(profile)
+    const result = await window.api.localAi.saveConnection(plain(profile))
     if (result.ok && config.value) {
       const saved = result.data
       const list = config.value.connections
@@ -110,7 +115,10 @@ export const useDelineanteStore = defineStore('delineante', () => {
   }
 
   async function saveAgent(next: AgentProfile): Promise<boolean> {
-    const saved = unwrap(await window.api.localAi.saveAgent(next), 'No se pudo guardar: {error}')
+    const saved = unwrap(
+      await window.api.localAi.saveAgent(plain(next)),
+      'No se pudo guardar: {error}'
+    )
     if (saved && config.value) config.value.agent = saved
     return saved !== null
   }
@@ -130,7 +138,7 @@ export const useDelineanteStore = defineStore('delineante', () => {
 
   async function saveTemplates(projectId: string, templates: JobTemplate[]): Promise<boolean> {
     const saved = unwrap(
-      await window.api.delineante.saveTemplates({ projectId, templates }),
+      await window.api.delineante.saveTemplates({ projectId, templates: plain(templates) }),
       'No se pudo guardar: {error}'
     )
     const current = projects.value[projectId]
@@ -155,7 +163,7 @@ export const useDelineanteStore = defineStore('delineante', () => {
     confirm: boolean
   ): Promise<boolean> {
     const saved = unwrap(
-      await window.api.delineante.saveChecks({ projectId, checks, confirm }),
+      await window.api.delineante.saveChecks({ projectId, checks: plain(checks), confirm }),
       'No se pudo guardar: {error}'
     )
     const current = projects.value[projectId]

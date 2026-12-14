@@ -11,7 +11,7 @@ import {
   Trash2,
   TriangleAlert
 } from 'lucide-vue-next'
-import { computed, onMounted, ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import {
   AgentProfileSchema,
   isLocalUrl,
@@ -40,27 +40,38 @@ onMounted(() => void delineante.load())
 
 const agentDraft = ref<AgentProfile | null>(null)
 const agentError = ref<string | null>(null)
+// Solo al llegar el perfil: después, el borrador manda (lo que se escribe mientras se guarda no
+// se pierde).
 watch(
   () => delineante.agent,
   (agent) => {
-    agentDraft.value = agent ? { ...agent, allowedDirs: [...agent.allowedDirs] } : null
+    if (agent && agentDraft.value?.id !== agent.id)
+      agentDraft.value = { ...agent, allowedDirs: [...agent.allowedDirs] }
   },
   { immediate: true }
 )
 
-/** Guarda lo que cambie `patch`; si no es válido, lo explica y no lo guarda. */
-async function saveAgent(patch: Partial<AgentProfile> = {}): Promise<void> {
+/** Guardados en orden: el siguiente parte de lo que dejó el anterior. */
+let saving: Promise<void> = Promise.resolve()
+
+/** Aplica `patch` y guarda; si no es válido, lo explica y no lo guarda. */
+function saveAgent(patch: Partial<AgentProfile> = {}): Promise<void> {
   const current = agentDraft.value
-  if (!current) return
-  const next = { ...current, ...patch, name: (patch.name ?? current.name).trim() }
-  const parsed = AgentProfileSchema.safeParse(next)
+  if (!current) return saving
+  Object.assign(current, patch)
+  const parsed = AgentProfileSchema.safeParse({ ...current, name: current.name.trim() })
   if (!parsed.success) {
     agentError.value = agentIssue(parsed.error.issues[0]?.path[0])
-    return
+    return saving
   }
   agentError.value = null
-  if (JSON.stringify(parsed.data) === JSON.stringify(delineante.agent)) return
-  if (!(await delineante.saveAgent(parsed.data))) agentDraft.value = { ...delineante.agent! }
+  const next = parsed.data
+  saving = saving.then(async () => {
+    if (JSON.stringify(next) === JSON.stringify(delineante.agent)) return
+    if (!(await delineante.saveAgent(next)) && delineante.agent)
+      agentDraft.value = { ...delineante.agent, allowedDirs: [...delineante.agent.allowedDirs] }
+  })
+  return saving
 }
 
 function agentIssue(field: PropertyKey | undefined): string {
@@ -81,7 +92,6 @@ function agentIssue(field: PropertyKey | undefined): string {
 }
 
 function setDirs(dirs: string[]): void {
-  if (agentDraft.value) agentDraft.value.allowedDirs = dirs
   void saveAgent({ allowedDirs: dirs })
 }
 
@@ -119,17 +129,19 @@ async function duplicate(profile: ConnectionProfile): Promise<void> {
   listError.value = null
 }
 
+/** El diálogo se cierra antes de avisar de la confirmación: el elegido se guarda aparte. */
 const toDelete = ref<ConnectionProfile | null>(null)
-const deleteOpen = computed({
-  get: () => toDelete.value !== null,
-  set: (value: boolean) => {
-    if (!value) toDelete.value = null
-  }
-})
+const deleteOpen = ref(false)
+function askDelete(item: ConnectionProfile): void {
+  toDelete.value = item
+  deleteOpen.value = true
+}
 async function confirmDelete(): Promise<void> {
   const profile = toDelete.value
   toDelete.value = null
-  if (profile) await delineante.deleteConnection(profile.id)
+  if (!profile || !(await delineante.deleteConnection(profile.id))) return
+  // El main deja al Delineante sin perfil si usaba este.
+  if (agentDraft.value?.connectionId === profile.id) agentDraft.value.connectionId = null
 }
 
 const listError = ref<string | null>(null)
@@ -427,7 +439,7 @@ const iconButton =
             :class="iconButton"
             :title="t('Eliminar')"
             :aria-label="t('Eliminar')"
-            @click="toDelete = c"
+            @click="askDelete(c)"
           >
             <Trash2 :size="16" :stroke-width="1.75" aria-hidden="true" />
           </button>
