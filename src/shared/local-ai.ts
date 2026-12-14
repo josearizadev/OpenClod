@@ -19,6 +19,44 @@ export const RelDirSchema = z
     message: 'Ruta no válida: relativa, con «/» y sin «..».'
   })
 
+/** Quita las barras y el `/v1` del final: la app añade `/v1/...` en cada llamada. */
+export function normalizeBaseUrl(url: string): string {
+  return url.trim().replace(/\/+$/, '').replace(/\/v1$/i, '')
+}
+
+/**
+ * La dirección apunta a este equipo (`localhost`, `127.0.0.0/8` o `::1`). Si no, el código del
+ * proyecto saldría del equipo. Una dirección que no se puede leer cuenta como remota.
+ */
+export function isLocalUrl(url: string): boolean {
+  let host: string
+  try {
+    host = new URL(url).hostname.toLowerCase()
+  } catch {
+    return false
+  }
+  if (host === 'localhost' || host === '[::1]') return true
+  return /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)
+}
+
+/** Plantilla de servidor para crear un perfil. */
+export interface ServerPreset {
+  kind: ServerKind
+  /** Nombre del servidor («LM Studio»); traducido en `custom`. */
+  label: string
+  /** `null` en `custom`. */
+  baseUrl: string | null
+  /** Particularidad del servidor, traducida. */
+  note: string | null
+}
+
+/** Servidor que ha respondido en «Buscar servidores». */
+export interface DiscoveredServer {
+  kind: ServerKind
+  baseUrl: string
+  models: string[]
+}
+
 /** Valores por defecto de un perfil de conexión nuevo. */
 export const DEFAULT_CONNECTION = {
   contextTokens: 32_768,
