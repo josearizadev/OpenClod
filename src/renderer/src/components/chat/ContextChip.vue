@@ -30,6 +30,8 @@ const files = computed(() => props.context.parts.filter((p) => p.kind === 'file'
 const folder = computed(() => props.context.parts.find((p) => p.kind === 'folder') ?? null)
 /** Pautas del modo SDD: se mandan aunque se apague el contexto. */
 const sdd = computed(() => props.context.parts.some((p) => p.kind === 'sdd'))
+/** Solo pautas SDD: el interruptor no tendría nada que apagar. */
+const onlySdd = computed(() => props.context.parts.every((p) => p.kind === 'sdd'))
 const summary = computed(() => {
   const parts: string[] = []
   if (files.value > 0)
@@ -74,6 +76,7 @@ const readable = computed(() =>
       <Eye :size="14" :stroke-width="1.75" />
     </button>
     <SettingSwitch
+      v-if="!onlySdd"
       v-model="enabled"
       :disabled="readonly"
       :label="t('Enviar el contexto en esta sesión')"

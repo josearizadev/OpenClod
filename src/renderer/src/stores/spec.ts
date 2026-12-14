@@ -101,5 +101,5 @@ export const useSpecStore = defineStore('spec', () => {
     }
   }
 
-  return { views, load, ensure, viewOf, progress, chatsOf, init }
+  return { views, load, ensure, viewOf, progress, chatsOf, onCreated, init }
 })

@@ -1376,5 +1376,25 @@ export const en = {
   'Planificar con specs (modo SDD)': 'Plan with specs (SDD mode)',
   'Pautas SDD': 'SDD guidelines',
   '+ pautas SDD': '+ SDD guidelines',
-  'Sesión de planificación en modo SDD': 'Planning session in SDD mode'
+  'Sesión de planificación en modo SDD': 'Planning session in SDD mode',
+  'Carpeta SDD': 'SDD folder',
+  '{done} de {total} tareas hechas': '{done} of {total} tasks done',
+  Spec: 'Spec',
+  Requisitos: 'Requirements',
+  Tareas: 'Tasks',
+  Implementación: 'Implementation',
+  pendiente: 'pending',
+  hecha: 'done',
+  'Estado: pendiente': 'Status: pending',
+  'Estado: borrador': 'Status: draft',
+  'Estado: redactado': 'Status: written',
+  'Estado: aprobado': 'Status: approved',
+  'Estado: en curso': 'Status: in progress',
+  'Estado: hecho': 'Status: done',
+  'Esta carpeta no está enlazada a ninguna spec.': "This folder isn't linked to any spec.",
+  'Spec no encontrada': 'Spec not found',
+  'La carpeta de la spec no existe o no se puede leer. Sus sesiones siguen aquí.':
+    "The spec folder doesn't exist or can't be read. Its sessions are still here.",
+  'tasks.md no tiene tareas reconocibles.': 'tasks.md has no recognizable tasks.',
+  'Aún no hay tareas.': 'No tasks yet.'
 } satisfies Record<string, string>

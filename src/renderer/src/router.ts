@@ -60,6 +60,12 @@ export const router = createRouter({
       meta: { title: t('Ajustes del proyecto') }
     },
     {
+      path: '/carpeta/:id/spec',
+      name: 'spec',
+      component: () => import('./views/SpecView.vue'),
+      meta: { title: t('Spec') }
+    },
+    {
       path: '/sesion/:id',
       name: 'session',
       // Diferida: el visor (lista virtualizada, diff, herramientas…) no hace falta para arrancar.

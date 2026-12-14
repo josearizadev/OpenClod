@@ -10,7 +10,15 @@ import {
   DropdownMenuRoot,
   DropdownMenuTrigger
 } from 'reka-ui'
-import { Archive, ChevronRight, Ellipsis, Folder, FolderOpen, Star } from 'lucide-vue-next'
+import {
+  Archive,
+  ChevronRight,
+  ClipboardList,
+  Ellipsis,
+  Folder,
+  FolderOpen,
+  Star
+} from 'lucide-vue-next'
 import { computed, inject, nextTick, ref, watch } from 'vue'
 import { folderKey, LIST_ORDER } from '../../lib/list-order'
 import { draggedSessions, isSessionsDrag, sessionsDrag } from '../../lib/session-drag'
@@ -19,6 +27,8 @@ import type { SessionListItem as SessionListItemData } from '../../../../shared/
 import { useFoldersStore } from '../../stores/folders'
 import { useSelectionStore } from '../../stores/selection'
 import { useSessionsStore } from '../../stores/sessions'
+import { useSpecStore } from '../../stores/spec'
+import { useRoute, useRouter } from 'vue-router'
 import FolderMenu from './FolderMenu.vue'
 import TagChips from './TagChips.vue'
 import SelectionMenu from './SelectionMenu.vue'
@@ -30,14 +40,17 @@ import MotionList from '../ui/MotionList.vue'
 /**
  * Carpeta de la lista: cabecera (chevrón, icono, nombre, etiquetas, nº de sesiones y acciones) y
  * sus sesiones, unidas por una guía vertical. El chevrón siempre pliega; el resto de la cabecera
- * pliega con un clic normal y selecciona con `Ctrl`/`Mayús`. Soltar sesiones encima las mete en
- * ella, salvo si está archivada (`archived`).
+ * pliega con un clic normal (en una carpeta SDD, abre la vista de su spec) y selecciona con
+ * `Ctrl`/`Mayús`. Soltar sesiones encima las mete en ella, salvo si está archivada (`archived`).
  */
 const props = defineProps<{ group: FolderGroup; now: Date; archived?: boolean }>()
 
 const folders = useFoldersStore()
 const sessions = useSessionsStore()
 const selection = useSelectionStore()
+const spec = useSpecStore()
+const route = useRoute()
+const router = useRouter()
 const order = inject(
   LIST_ORDER,
   computed(() => [])
@@ -48,8 +61,24 @@ const selected = computed(() => folders.isSelected(props.group.folder.id))
 /** La selección tiene más elementos que esta carpeta: el menú es el de la selección. */
 const selectionMenu = computed(() => selected.value && selection.count > 1)
 
+/** Carpeta SDD: su spec da el progreso y el nombre abre su vista. */
+const isSpec = computed(() => Boolean(props.group.folder.spec))
+watch(
+  () => [props.group.folder.id, props.group.folder.spec?.dir] as const,
+  ([id, dir]) => {
+    if (dir) spec.ensure(id)
+  },
+  { immediate: true }
+)
+const progress = computed(() => (isSpec.value ? spec.progress(props.group.folder.id) : null))
+const specOpen = computed(
+  () => route.name === 'spec' && route.params['id'] === props.group.folder.id
+)
+
 function onHeaderClick(event: MouseEvent): void {
-  if (!selection.click(key.value, event, order.value)) folders.toggle(props.group.folder.id)
+  if (selection.click(key.value, event, order.value)) return
+  if (isSpec.value) void router.push({ name: 'spec', params: { id: props.group.folder.id } })
+  else folders.toggle(props.group.folder.id)
 }
 
 /** Sin esto, `Mayús+clic` seleccionaría el texto de la lista. */
@@ -148,7 +177,7 @@ const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-
         <div
           class="group relative flex h-8 items-center rounded-item transition-colors duration-150"
           :class="[
-            selected ? 'bg-selected' : 'hover:bg-surface-hover',
+            selected ? 'bg-selected' : specOpen ? 'bg-surface-hover' : 'hover:bg-surface-hover',
             group.folder.archived ? 'opacity-60' : ''
           ]"
         >
@@ -175,6 +204,7 @@ const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-
             data-folder-header
             class="no-drag @container flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-item pr-8 text-left"
             :aria-selected="selected || undefined"
+            :aria-current="specOpen ? 'page' : undefined"
             :title="group.folder.name"
             @mousedown="onHeaderMouseDown"
             @click="onHeaderClick"
@@ -184,6 +214,13 @@ const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-
               :icon="group.folder.icon"
               :color="group.folder.color"
               :size="16"
+            />
+            <ClipboardList
+              v-else-if="isSpec"
+              :size="16"
+              :stroke-width="1.75"
+              class="shrink-0 text-muted"
+              :aria-label="t('Carpeta SDD')"
             />
             <component
               :is="group.folder.collapsed ? Folder : FolderOpen"
@@ -201,6 +238,12 @@ const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-
               :aria-label="t('Favorita')"
             />
             <span class="min-w-0 truncate font-medium">{{ group.folder.name }}</span>
+            <span
+              v-if="progress"
+              class="shrink-0 rounded-full bg-surface-hover px-1.5 text-xs text-muted tabular-nums"
+              :title="t('{done} de {total} tareas hechas', progress)"
+              >{{ progress.done }}/{{ progress.total }}</span
+            >
             <TagChips :tags="group.folder.tags ?? []" />
             <Archive
               v-if="group.folder.archived"
