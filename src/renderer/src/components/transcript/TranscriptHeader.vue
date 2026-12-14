@@ -26,6 +26,7 @@ import {
   ChevronsUpDown,
   GitBranch,
   Info,
+  ListChecks,
   SlidersHorizontal,
   Star
 } from 'lucide-vue-next'
@@ -135,6 +136,16 @@ const menuItem =
             <span aria-hidden="true">·</span>
             <GitBranch :size="12" :stroke-width="1.75" class="shrink-0" aria-hidden="true" />
             <span class="min-w-0 truncate">{{ detail.gitBranch }}</span>
+          </template>
+          <template v-if="detail.sdd?.role === 'plan'">
+            <span aria-hidden="true">·</span>
+            <span
+              class="inline-flex shrink-0 items-center gap-1 rounded-full bg-selected px-1.5 font-medium text-accent-text"
+              :title="t('Sesión de planificación en modo SDD')"
+            >
+              <ListChecks :size="12" :stroke-width="1.75" aria-hidden="true" />
+              SDD
+            </span>
           </template>
           <template v-if="archivedFolder">
             <span aria-hidden="true">·</span>

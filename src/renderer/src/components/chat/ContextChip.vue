@@ -11,7 +11,7 @@ import {
 } from 'reka-ui'
 import { BookText, Eye, X } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
-import { estimateTokens, type ComposedContext } from '../../../../shared/context'
+import { estimateTokens, type ComposedContext, type ContextPart } from '../../../../shared/context'
 import { formatTokens } from '../../lib/tokens'
 import SettingSwitch from '../settings/SettingSwitch.vue'
 import MarkdownContent from '../transcript/MarkdownContent.vue'
@@ -28,6 +28,8 @@ const open = ref(false)
 
 const files = computed(() => props.context.parts.filter((p) => p.kind === 'file').length)
 const folder = computed(() => props.context.parts.find((p) => p.kind === 'folder') ?? null)
+/** Pautas del modo SDD: se mandan aunque se apague el contexto. */
+const sdd = computed(() => props.context.parts.some((p) => p.kind === 'sdd'))
 const summary = computed(() => {
   const parts: string[] = []
   if (files.value > 0)
@@ -40,6 +42,16 @@ const summary = computed(() => {
   )
   return parts.join(' · ')
 })
+
+function partLabel(part: ContextPart): string {
+  if (part.kind === 'folder') return t('Carpeta «{name}»', { name: part.name })
+  return part.kind === 'sdd' ? t('Pautas SDD') : part.name
+}
+
+/** Texto para leerlo: sin las etiquetas que delimitan cada bloque. */
+const readable = computed(() =>
+  props.context.text.replace(/<\/?openclod-(context|sdd)>/g, '').trim()
+)
 </script>
 
 <template>
@@ -51,6 +63,7 @@ const summary = computed(() => {
     <span v-if="context.truncated && enabled" class="shrink-0 text-warning">
       {{ t('(recortado)') }}
     </span>
+    <span v-if="sdd" class="shrink-0 text-accent-text">{{ t('+ pautas SDD') }}</span>
     <button
       type="button"
       :aria-label="t('Ver el contexto')"
@@ -96,11 +109,11 @@ const summary = computed(() => {
               :key="part.kind + part.name"
               class="rounded-full bg-surface-hover px-2 py-0.5"
             >
-              {{ part.kind === 'folder' ? t('Carpeta «{name}»', { name: part.name }) : part.name }}
+              {{ partLabel(part) }}
             </li>
           </ul>
           <div class="mt-3 min-h-0 flex-1 overflow-y-auto rounded-item border border-border p-3">
-            <MarkdownContent :source="context.text.replace(/<\/?openclod-context>/g, '').trim()" />
+            <MarkdownContent :source="readable" />
           </div>
         </DialogContent>
       </DialogPortal>

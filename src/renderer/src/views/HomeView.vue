@@ -16,6 +16,8 @@ import WorkdirChip from '../components/chat/WorkdirChip.vue'
 import IconButton from '../components/ui/IconButton.vue'
 import FolderChip from '../components/sessions/FolderChip.vue'
 import ContextChip from '../components/chat/ContextChip.vue'
+import SddChip from '../components/spec/SddChip.vue'
+import type { SddRole } from '../../../shared/spec'
 import type { ComposedContext } from '../../../shared/context'
 import { NEW_DRAFT, useChatStore } from '../stores/chat'
 import { useFoldersStore } from '../stores/folders'
@@ -52,6 +54,12 @@ watch(
   }
 )
 
+/** Modo SDD de la sesión nueva (chip «SDD» o tarea de una spec); no existe en incógnito. */
+const sdd = computed<SddRole | null>({
+  get: () => (ui.incognitoNext ? null : ui.nextSdd),
+  set: (value) => (ui.nextSdd = value)
+})
+
 /**
  * Contexto de OpenClod que recibirá la sesión (archivos del proyecto y carpeta de sesiones).
  * `contextOn` se puede apagar solo para la próxima sesión.
@@ -68,12 +76,13 @@ async function loadContext(): Promise<void> {
   }
   const result = await window.api.context.preview({
     cwd: folder,
-    ...(targetFolder.value ? { folderId: targetFolder.value.id } : {})
+    ...(targetFolder.value ? { folderId: targetFolder.value.id } : {}),
+    ...(sdd.value ? { sdd: { ...sdd.value } } : {})
   })
   if (mine === contextTicket) context.value = result.ok && result.data.text ? result.data : null
 }
 watch(
-  () => [cwd.value, targetFolder.value?.id, targetFolder.value?.context] as const,
+  () => [cwd.value, targetFolder.value?.id, targetFolder.value?.context, sdd.value] as const,
   () => void loadContext(),
   { immediate: true }
 )
@@ -170,7 +179,8 @@ async function send(text: string, _now: boolean, files: ChatAttachment[]): Promi
     ...(incognito.value ? { incognito: true } : {}),
     ...(targetFolder.value ? { folderId: targetFolder.value.id } : {}),
     // Interruptor del contexto apagado: esta sesión empieza sin él.
-    ...(context.value && !contextOn.value ? { context: false } : {})
+    ...(context.value && !contextOn.value ? { context: false } : {}),
+    ...(sdd.value ? { sdd: sdd.value } : {})
   })
   if (!result.ok) {
     // El texto y los adjuntos no se pierden.
@@ -194,6 +204,7 @@ watch(
     if (sessionId) {
       draft.value = ''
       folders.nextFolderId = null
+      ui.nextSdd = null
       contextOn.value = true
       // Tras llegar a la sesión: así el marco de incógnito no parpadea.
       void router.replace(`/sesion/${sessionId}`).then(() => (incognito.value = false))
@@ -239,6 +250,7 @@ watch(
         @send="send"
       >
         <template #tools>
+          <SddChip v-if="!incognito" v-model="sdd" :disabled="pending !== null" />
           <ChromeChip v-if="chrome.enabled" :chrome="chrome" @open="host?.openChrome()" />
         </template>
       </Composer>

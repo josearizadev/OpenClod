@@ -1370,5 +1370,11 @@ export const en = {
     '4. When the task is done and checked, tick its box in `{dir}/tasks.md` (`- [x]`) without changing its number or title.',
 
   // --- Modo SDD: interfaz ---
-  'Carpeta SDD «{name}» creada': 'SDD folder “{name}” created'
+  'Carpeta SDD «{name}» creada': 'SDD folder “{name}” created',
+  'Modo SDD: tarea {n} («{title}»)': 'SDD mode: task {n} (“{title}”)',
+  'Modo SDD: planificar con specs': 'SDD mode: plan with specs',
+  'Planificar con specs (modo SDD)': 'Plan with specs (SDD mode)',
+  'Pautas SDD': 'SDD guidelines',
+  '+ pautas SDD': '+ SDD guidelines',
+  'Sesión de planificación en modo SDD': 'Planning session in SDD mode'
 } satisfies Record<string, string>
