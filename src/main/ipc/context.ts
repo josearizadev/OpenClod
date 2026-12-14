@@ -1,4 +1,5 @@
 import type { ComposedContext } from '../../shared/context'
+import type { SddRole } from '../../shared/spec'
 import { ContextError, type ProjectContextService } from '../services/project-context'
 import { handle, IpcError } from './handle'
 import { t } from '../i18n'
@@ -20,8 +21,12 @@ export interface ContextIpcDeps {
   /** El proyecto existe (las rutas siempre salen del `projectId`). */
   projectExists: (projectId: string) => boolean
   openPath: (path: string) => Promise<string>
-  /** Contexto de una sesión nueva en `cwd` (y carpeta de sesiones). */
-  preview: (cwd: string, folderId: string | undefined) => Promise<ComposedContext>
+  /** Contexto de una sesión nueva en `cwd` (y carpeta de sesiones), con las pautas SDD si `sdd`. */
+  preview: (
+    cwd: string,
+    folderId: string | undefined,
+    sdd: SddRole | undefined
+  ) => Promise<ComposedContext>
 }
 
 /** Canales del contexto del proyecto y de la vista previa de la bienvenida. */
@@ -59,5 +64,5 @@ export function registerContextIpc(deps: ContextIpcDeps): void {
     const error = await deps.openPath(await service.ensureDir(projectId))
     if (error) throw new IpcError('INTERNAL', error)
   })
-  handle('context:preview', ({ cwd, folderId }) => deps.preview(cwd, folderId))
+  handle('context:preview', ({ cwd, folderId, sdd }) => deps.preview(cwd, folderId, sdd))
 }

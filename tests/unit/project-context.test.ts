@@ -166,6 +166,35 @@ describe('compose', () => {
     expect(out.text.length).toBeLessThan(CONTEXT_SEND_MAX + 100)
     expect(out.text.endsWith('</openclod-context>')).toBe(true)
   })
+
+  it('pautas SDD: al final, fuera del recorte; solas si no hay más contexto', async () => {
+    const { service } = setup()
+    const guidelines = '<openclod-sdd>\n\nPautas\n\n</openclod-sdd>'
+    const alone = await service.compose({ projectId: P, folder: null, guidelines })
+    expect(alone).toEqual({
+      text: guidelines,
+      parts: [{ kind: 'sdd', name: 'SDD', chars: guidelines.length }],
+      chars: guidelines.length,
+      truncated: false
+    })
+
+    await service.write(P, 'a.md', 'Primero', null)
+    const small = await service.compose({
+      projectId: P,
+      folder: { name: 'x', context: 'Carpeta' },
+      guidelines
+    })
+    expect(small.parts.map((p) => p.kind)).toEqual(['file', 'folder', 'sdd'])
+    expect(small.text.startsWith('<openclod-context>')).toBe(true)
+    expect(small.text.endsWith(`</openclod-context>\n\n${guidelines}`)).toBe(true)
+
+    await service.write(P, 'grande.md', 'x'.repeat(150_000), null)
+    const big = await service.compose({ projectId: P, folder: null, guidelines })
+    expect(big.truncated).toBe(true)
+    // El recorte es del resto: las pautas llegan enteras.
+    expect(big.text.endsWith(`[…]\n</openclod-context>\n\n${guidelines}`)).toBe(true)
+    expect(big.text.length).toBeLessThan(CONTEXT_SEND_MAX + 100 + guidelines.length)
+  })
 })
 
 describe('contexto aplicado', () => {

@@ -13,6 +13,7 @@ import { logger as defaultLogger, type Logger } from '../logger'
 import { AttachmentError, buildUserContent, type UserContent } from './attachments'
 import { checkCwd, cwdErrorMessage } from './claude-runtime'
 import { ChatSession, IncognitoRestartError, type QueryFactory } from './chat-session'
+import type { SddRole } from '../../../shared/spec'
 import { t } from '../../i18n'
 import { pathKey } from '../paths'
 
@@ -58,8 +59,22 @@ export interface ChatServiceDeps {
   chromeDefault?: (cwd: string) => boolean
   /** Una sesión nueva (no de incógnito) recibió su id: meterla en su carpeta, fijar su contexto. */
   onNewSession?: (sessionId: string, info: NewSessionInfo) => void
-  /** Contexto de OpenClod para una sesión nueva en `cwd` (y carpeta de sesiones). */
-  contextFor?: (cwd: string, folderId: string | undefined) => Promise<string>
+  /** Vuelve a tener proceso una sesión ya empezada (se reanuda o se reabre tras cerrarse). */
+  onSessionOpened?: (sessionId: string, cwd: string) => void
+  /**
+   * Una sesión se cierra o su proceso termina: todos los ids por los que se la conocía. Puede
+   * llegar más de una vez por sesión (proceso terminado y luego cerrada).
+   */
+  onSessionEnded?: (sessionIds: string[]) => void
+  /**
+   * Contexto de OpenClod para una sesión nueva en `cwd` (y carpeta de sesiones), con las pautas
+   * del modo SDD si viene `sdd`. `base: false`: solo las pautas.
+   */
+  contextFor?: (
+    cwd: string,
+    folderId: string | undefined,
+    options?: { sdd?: SddRole; base?: boolean }
+  ) => Promise<string>
   /** Contexto que se fijó al empezar la conversación de `sessionId`, o `null`. */
   appliedContext?: (sessionId: string) => Promise<string | null>
   /** Modelos conocidos: `setModel` solo acepta estos (y `null`). */
@@ -70,9 +85,13 @@ export interface ChatServiceDeps {
 }
 
 export interface NewSessionInfo {
+  /** Carpeta de trabajo comprobada (ruta real). */
+  cwd: string
   folderId?: string
   /** Contexto enviado (vacío si no había). */
   context: string
+  /** Papel en el modo SDD. */
+  sdd?: SddRole
 }
 
 export interface StartArgs {
@@ -87,8 +106,10 @@ export interface StartArgs {
   incognito?: boolean
   /** Carpeta de sesiones donde nace. */
   folderId?: string
-  /** `false`: sin contexto de OpenClod. */
+  /** `false`: sin contexto de OpenClod (las pautas SDD, si las hay, se mandan igual). */
   context?: boolean
+  /** Modo SDD: planificar una spec o hacer una de sus tareas. No vale con incógnito. */
+  sdd?: SddRole
 }
 
 export interface SendArgs {
@@ -114,10 +135,21 @@ export class ChatService {
 
   /** Sesión nueva en una carpeta. */
   async start(args: StartArgs): Promise<{ chatId: string; uuid: string }> {
+    // Una sesión de incógnito no se guarda: no puede planificar ni enlazarse a una tarea.
+    if (args.sdd && args.incognito) {
+      throw new ChatServiceError('INVALID_ARGS', t('El modo SDD no está disponible en incógnito.'))
+    }
     const check = await checkCwd(args.cwd, this.deps.claudeDir())
     if (!check.ok) throw new ChatServiceError('INVALID_CWD', cwdErrorMessage(check.reason))
     const content = await this.content(args.text, args.attachments)
-    const context = args.context === false ? '' : await this.contextOf(check.path, args.folderId)
+    const base = args.context !== false
+    const context =
+      base || args.sdd
+        ? await this.contextOf(check.path, args.folderId, {
+            ...(args.sdd ? { sdd: args.sdd } : {}),
+            ...(base ? {} : { base: false })
+          })
+        : ''
     const session = this.create(
       {
         cwd: check.path,
@@ -127,7 +159,12 @@ export class ChatService {
         ...(args.incognito ? { incognito: true } : {}),
         ...(context ? { context } : {})
       },
-      { ...(args.folderId ? { folderId: args.folderId } : {}), context }
+      {
+        cwd: check.path,
+        ...(args.folderId ? { folderId: args.folderId } : {}),
+        context,
+        ...(args.sdd ? { sdd: args.sdd } : {})
+      }
     )
     const uuid = session.send(content.text, args.uuid, false, content.images)
     this.log.info(
@@ -142,10 +179,13 @@ export class ChatService {
     // Los adjuntos se validan antes de reanudar nada: un error no deja un proceso abierto.
     const content = await this.content(args.text, args.attachments)
     let session = this.bySessionId.get(args.sessionId)
+    // Con el proceso terminado, este mensaje vuelve a arrancarlo.
+    let opened = session?.status === 'closed'
     if (!session) {
       const target = this.deps.resumeTarget(args.sessionId)
       if (!target) throw new ChatServiceError('NOT_FOUND', t('La sesión ya no existe.'))
       session = this.bySessionId.get(target.sessionId)
+      opened = session?.status === 'closed'
       if (!session) {
         const check = await checkCwd(target.cwd, this.deps.claudeDir())
         if (!check.ok) {
@@ -160,8 +200,10 @@ export class ChatService {
         // El contexto con el que empezó: se reenvía igual (fijado).
         const context = await this.appliedOf(target.sessionId)
         // Otro mensaje pudo reanudarla mientras se leía el contexto.
+        const running = this.bySessionId.get(target.sessionId)
+        opened = !running || running.status === 'closed'
         session =
-          this.bySessionId.get(target.sessionId) ??
+          running ??
           this.create({
             cwd: check.path,
             resume: target.sessionId,
@@ -175,13 +217,43 @@ export class ChatService {
       }
     }
     const uuid = session.send(content.text, args.uuid, args.now === true, content.images)
+    if (opened)
+      this.notify(() =>
+        this.deps.onSessionOpened?.(session.sessionId ?? args.sessionId, session.cwd)
+      )
     return { chatId: session.chatId, uuid }
   }
 
-  /** Contexto para una sesión nueva; un fallo deja la sesión sin contexto, no sin sesión. */
-  private async contextOf(cwd: string, folderId: string | undefined): Promise<string> {
+  /** Avisos hacia fuera: un fallo se registra y no afecta al chat. */
+  private notify(fn: () => void): void {
     try {
-      return (await this.deps.contextFor?.(cwd, folderId)) ?? ''
+      fn()
+    } catch (error) {
+      this.log.error('chat', error)
+    }
+  }
+
+  /** Ids por los que se conoce a la sesión (el suyo y los de la cadena que la reanudó). */
+  private idsOf(session: ChatSession): string[] {
+    const ids = new Set<string>()
+    if (session.sessionId) ids.add(session.sessionId)
+    for (const [id, s] of this.bySessionId) if (s === session) ids.add(id)
+    return [...ids]
+  }
+
+  private ended(session: ChatSession): void {
+    const ids = this.idsOf(session)
+    if (ids.length > 0) this.notify(() => this.deps.onSessionEnded?.(ids))
+  }
+
+  /** Contexto para una sesión nueva; un fallo deja la sesión sin contexto, no sin sesión. */
+  private async contextOf(
+    cwd: string,
+    folderId: string | undefined,
+    options: { sdd?: SddRole; base?: boolean }
+  ): Promise<string> {
+    try {
+      return (await this.deps.contextFor?.(cwd, folderId, options)) ?? ''
     } catch (error) {
       this.log.error('chat', error)
       return ''
@@ -361,21 +433,23 @@ export class ChatService {
     info?: NewSessionInfo
   ): ChatSession {
     const fresh = !init.resume && !init.incognito
+    let self: ChatSession | null = null
     const session = new ChatSession(init, {
       query: this.deps.query,
       base: this.deps.base(),
-      emit: this.deps.emit,
+      emit: (event) => {
+        this.deps.emit(event)
+        // El proceso terminó (cierre, error o fin propio): la sesión deja de estar viva.
+        if (self && event.kind === 'status' && event.status === 'closed') this.ended(self)
+      },
       onTurnEnd: () => this.deps.onTurnEnd?.(),
       // Si Claude Code la continuó en otra sesión, se llega por los dos ids.
       onSessionId: (s, previous) => {
         if (!s.sessionId) return
         this.bySessionId.set(s.sessionId, s)
+        const id = s.sessionId
         if (fresh && previous === null) {
-          try {
-            this.deps.onNewSession?.(s.sessionId, info ?? { context: '' })
-          } catch (error) {
-            this.log.error('chat', error)
-          }
+          this.notify(() => this.deps.onNewSession?.(id, info ?? { cwd: s.cwd, context: '' }))
         }
       },
       ...(this.deps.onCatalog ? { onCatalog: this.deps.onCatalog } : {}),
@@ -384,6 +458,7 @@ export class ChatService {
       now: this.now,
       ...(this.deps.closeGraceMs !== undefined ? { closeGraceMs: this.deps.closeGraceMs } : {})
     })
+    self = session
     this.sessions.add(session)
     if (init.resume) this.bySessionId.set(init.resume, session)
     this.startTimer()
@@ -391,6 +466,8 @@ export class ChatService {
   }
 
   private forget(session: ChatSession): void {
+    if (!this.sessions.has(session)) return
+    this.ended(session)
     this.sessions.delete(session)
     for (const [id, s] of [...this.bySessionId]) if (s === session) this.bySessionId.delete(id)
     if (this.sessions.size === 0) this.stopTimer()

@@ -12,7 +12,7 @@ import {
   shell
 } from 'electron'
 import trayIcon from '../../resources/tray.png?asset'
-import type { AppCommand } from '../shared/types'
+import type { AppCommand, SessionFolder } from '../shared/types'
 import type { ComposedContext } from '../shared/context'
 import { buildMenuTemplate } from './menu'
 import { restoreBounds } from './services/window-state'
@@ -31,6 +31,9 @@ import { registerFilesIpc } from './ipc/files'
 import { registerProjectSettingsIpc } from './ipc/project-settings'
 import { registerContextIpc } from './ipc/context'
 import { createProjectContext } from './services/project-context'
+import { createSpecService } from './services/spec-service'
+import { nextNumber, planGuidelines, taskGuidelines } from './services/spec-guidelines'
+import { DEFAULT_SPECS_DIR, type SddRole } from '../shared/spec'
 import { pathKey } from './services/paths'
 import { registerTerminalIpc } from './ipc/terminal'
 import { setupTerminal } from './terminal-setup'
@@ -205,16 +208,62 @@ app.whenReady().then(() => {
     store,
     trash: (path) => shell.trashItem(path)
   })
-  /** Contexto de una sesión nueva en `cwd`: el del proyecto de esa carpeta y el de la carpeta. */
-  const composeContext = (cwd: string, folderId: string | undefined): Promise<ComposedContext> => {
+  // Modo SDD: specs de las carpetas SDD y specs nuevas de las sesiones de planificación.
+  const specService = createSpecService({ store, projects: projectsService })
+  app.on('will-quit', () => specService.dispose())
+  /** Pautas SDD para una sesión nueva; vacías si el papel no cuadra con la carpeta. */
+  const sddGuidelines = async (
+    projectId: string | null,
+    folder: SessionFolder | null,
+    sdd: SddRole
+  ): Promise<string> => {
+    const locale = mainLocale()
+    if (sdd.role === 'plan') {
+      const { next, specsDir } = projectId
+        ? await specService.nextNumber(projectId)
+        : { next: nextNumber([]), specsDir: DEFAULT_SPECS_DIR }
+      return planGuidelines({ specsDir, next, locale })
+    }
+    if (!folder?.spec) {
+      logger.warn('spec', 'Tarea SDD fuera de una carpeta SDD: sin pautas')
+      return ''
+    }
+    return taskGuidelines({ dir: folder.spec.dir, n: sdd.n, title: sdd.title, locale })
+  }
+  /**
+   * Contexto de una sesión nueva en `cwd`: el del proyecto de esa carpeta y el de la carpeta, más
+   * las pautas SDD si las hay. `base: false`: solo las pautas.
+   */
+  const composeContext = async (
+    cwd: string,
+    folderId: string | undefined,
+    options: { sdd?: SddRole; base?: boolean } = {}
+  ): Promise<ComposedContext> => {
     const state = store.get()
     const project = state.projects.find((p) => pathKey(p.path) === pathKey(cwd))
-    const folder = folderId ? (state.sessionFolders.find((f) => f.id === folderId) ?? null) : null
+    const found = folderId ? (state.sessionFolders.find((f) => f.id === folderId) ?? null) : null
+    // La carpeta solo cuenta en la carpeta de trabajo de su proyecto.
+    const folder = found && found.projectId === project?.id ? found : null
+    const base = options.base !== false
+    const guidelines = options.sdd
+      ? await sddGuidelines(project?.id ?? null, folder, options.sdd).catch((error: unknown) => {
+          logger.error('spec', error)
+          return ''
+        })
+      : ''
     return projectContext.compose({
-      projectId: project?.id ?? null,
-      // La carpeta solo cuenta en la carpeta de trabajo de su proyecto.
-      folder: folder && folder.projectId === project?.id ? folder : null
+      projectId: base ? (project?.id ?? null) : null,
+      folder: base ? folder : null,
+      ...(guidelines ? { guidelines } : {})
     })
+  }
+  /** Proyecto de una conversación: el de su carpeta de sesiones o el de su carpeta de trabajo. */
+  const projectOfSession = (conversationId: string, cwd: string | null): string | null => {
+    const state = store.get()
+    const folderId = state.sessionMeta[conversationId]?.folderId
+    const folder = state.sessionFolders.find((f) => f.id === folderId)
+    if (folder) return folder.projectId
+    return cwd ? (state.projects.find((p) => pathKey(p.path) === pathKey(cwd))?.id ?? null) : null
   }
   // Git de solo lectura.
   const git = createGitService({ projects: () => store.get().projects, log: logger })
@@ -337,16 +386,31 @@ app.whenReady().then(() => {
     },
     onRateLimit: (window) => limits.fromChatEvent(window),
     // La sesión nueva es su propia conversación: su id es el `conversationId`.
-    onNewSession: (sessionId, { folderId, context }) => {
+    onNewSession: (sessionId, { cwd, folderId, context, sdd }) => {
       if (folderId) projectsService.assignFolder(sessionId, folderId)
+      if (sdd) projectsService.setSdd(sessionId, sdd)
       if (context) {
         projectContext
           .saveApplied(sessionId, context)
           .catch((error) => logger.error('context', error))
       }
+      // Mientras planifica, una spec nueva en la carpeta de specs crea su carpeta SDD.
+      const projectId = sdd?.role === 'plan' ? projectOfSession(sessionId, cwd) : null
+      if (projectId) void specService.planStarted(projectId, sessionId)
     },
-    contextFor: async (cwd, folderId) => {
-      const composed = await composeContext(cwd, folderId)
+    // Una sesión de planificación reanudada vuelve a vigilar la carpeta de specs.
+    onSessionOpened: (sessionId, cwd) => {
+      const conversationId = projectsService.conversationsOf([sessionId])[0] ?? sessionId
+      if (store.get().sessionMeta[conversationId]?.sdd?.role !== 'plan') return
+      const projectId = projectOfSession(conversationId, cwd)
+      if (projectId) void specService.planStarted(projectId, conversationId)
+    },
+    onSessionEnded: (sessionIds) => {
+      const conversations = new Set([...sessionIds, ...projectsService.conversationsOf(sessionIds)])
+      for (const id of conversations) void specService.planEnded(id)
+    },
+    contextFor: async (cwd, folderId, options) => {
+      const composed = await composeContext(cwd, folderId, options)
       if (composed.text) {
         logger.info(
           'context',
@@ -659,7 +723,7 @@ app.whenReady().then(() => {
     service: projectContext,
     projectExists: (id) => store.get().projects.some((p) => p.id === id),
     openPath: (path) => shell.openPath(path),
-    preview: (cwd, folderId) => composeContext(cwd, folderId)
+    preview: (cwd, folderId, sdd) => composeContext(cwd, folderId, sdd ? { sdd } : {})
   })
   registerTerminalIpc(terminal.service, terminal.shells)
   // «Actualizar» reintenta la vigilancia si estaba apagada o en sondeo.

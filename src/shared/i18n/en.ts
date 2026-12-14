@@ -1163,6 +1163,7 @@ export const en = {
   'La carpeta SDD no existe.': "The SDD folder doesn't exist.",
   'La spec no existe en la carpeta de specs.': "The spec doesn't exist in the specs folder.",
   'Esa spec ya tiene su carpeta SDD.': 'That spec already has its SDD folder.',
+  'El modo SDD no está disponible en incógnito.': 'SDD mode isn’t available in incognito.',
   'Acciones de la carpeta «{name}»': 'Actions for folder “{name}”',
   'Agrupa sesiones de una misma tarea.': 'Group sessions that belong to the same task.',
   'Arrastra sesiones aquí o usa «Mover a carpeta».': 'Drag sessions here or use “Move to folder”.',

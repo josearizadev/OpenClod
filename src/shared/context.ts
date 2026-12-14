@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { SddRoleSchema } from './spec'
 
 /**
  * Contexto que OpenClod añade al system prompt de Claude Code al empezar una sesión: los `.md`
@@ -47,7 +48,8 @@ export type ContextWrite =
   { ok: true; file: ContextFile } | { ok: false; reason: 'conflict'; file: ContextFile | null }
 
 export interface ContextPart {
-  kind: 'file' | 'folder'
+  /** `sdd`: pautas del modo SDD (van aparte, fuera del recorte). */
+  kind: 'file' | 'folder' | 'sdd'
   name: string
   chars: number
 }
@@ -91,5 +93,10 @@ export const ContextSetEnabledInputSchema = z
   .object({ projectId: ProjectIdSchema, name: ContextNameSchema, enabled: z.boolean() })
   .strict()
 export const ContextPreviewInputSchema = z
-  .object({ cwd: z.string().min(1).max(1024), folderId: z.string().uuid().optional() })
+  .object({
+    cwd: z.string().min(1).max(1024),
+    folderId: z.string().uuid().optional(),
+    /** Con el modo SDD: la vista previa incluye sus pautas. */
+    sdd: SddRoleSchema.optional()
+  })
   .strict()

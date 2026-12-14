@@ -44,6 +44,8 @@ export interface ComposeInput {
   /** Proyecto de la carpeta de trabajo, o `null` si no es la de ningún proyecto. */
   projectId: string | null
   folder: Pick<SessionFolder, 'name' | 'context'> | null
+  /** Pautas del modo SDD (`<openclod-sdd>…`): van al final y no cuentan en el recorte. */
+  guidelines?: string
 }
 
 export interface ProjectContextService {
@@ -235,7 +237,7 @@ export function createProjectContext(options: ProjectContextOptions): ProjectCon
       return dir
     },
 
-    async compose({ projectId, folder }) {
+    async compose({ projectId, folder, guidelines }) {
       const sections: { part: ContextPart; body: string }[] = []
       if (projectId) {
         const disabled = disabledOf(projectId)
@@ -257,7 +259,12 @@ export function createProjectContext(options: ProjectContextOptions): ProjectCon
           body: `## ${t('Contexto de la carpeta «{name}»', { name: folder.name })}\n\n${folderText}`
         })
       }
-      if (sections.length === 0) return { text: '', parts: [], chars: 0, truncated: false }
+      // Las pautas SDD se añaden tras recortar el resto: un contexto enorme no las pierde.
+      const sdd = guidelines?.trim() ?? ''
+      const sddParts: ContextPart[] = sdd ? [{ kind: 'sdd', name: 'SDD', chars: sdd.length }] : []
+      if (sections.length === 0) {
+        return { text: sdd, parts: sddParts, chars: sdd.length, truncated: false }
+      }
       const full = [
         '<openclod-context>',
         t(
@@ -267,10 +274,15 @@ export function createProjectContext(options: ProjectContextOptions): ProjectCon
         '</openclod-context>'
       ].join('\n\n')
       const truncated = full.length > CONTEXT_SEND_MAX
-      const text = truncated
+      const rest = truncated
         ? `${full.slice(0, CONTEXT_SEND_MAX)}\n\n[…]\n</openclod-context>`
         : full
-      return { text, parts: sections.map((s) => s.part), chars: full.length, truncated }
+      return {
+        text: sdd ? `${rest}\n\n${sdd}` : rest,
+        parts: [...sections.map((s) => s.part), ...sddParts],
+        chars: full.length + (sdd ? sdd.length + 2 : 0),
+        truncated
+      }
     },
 
     async saveApplied(conversationId, text) {

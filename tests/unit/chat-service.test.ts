@@ -7,8 +7,10 @@ import {
   ChatServiceError,
   IDLE_CLOSE_MS,
   type ChatServiceDeps,
+  type NewSessionInfo,
   type ResumeTarget
 } from '../../src/main/services/chat/chat-service'
+import type { SddRole } from '../../src/shared/spec'
 import {
   checkCwd,
   resolveClaudeExecutable,
@@ -68,7 +70,7 @@ function setup(
 
 describe('ChatService', () => {
   it('sesión nueva: avisa una vez con su id y su carpeta; reanudar o incógnito no avisa', async () => {
-    const calls: [string, { folderId?: string; context: string }][] = []
+    const calls: [string, NewSessionInfo][] = []
     const id = '23a86f7b-e53a-4322-9146-2d28cfab6b81'
     const { service, root, queries } = setup(
       { [id]: { sessionId: id, cwd: '' } },
@@ -87,7 +89,7 @@ describe('ChatService', () => {
         service.respond({ sessionId: id, requestId: req.requestId, decision: 'deny' })
       }
     )
-    expect(calls).toEqual([[id, { folderId, context: '' }]])
+    expect(calls).toEqual([[id, { cwd: join(root, 'proyecto'), folderId, context: '' }]])
 
     const [b] = pushes('pregunta')
     await service.start({
@@ -236,6 +238,80 @@ describe('ChatService', () => {
     })
     expect(queries[1]!.options).toMatchObject({ resume: 'b' })
     expect(queries[1]!.options.systemPrompt).toBeUndefined()
+  })
+
+  it('SDD: pautas en el contexto (también con `context: false`) y papel en onNewSession', async () => {
+    const asked: [string | undefined, { sdd?: SddRole; base?: boolean } | undefined][] = []
+    const calls: [string, NewSessionInfo][] = []
+    const id = '23a86f7b-e53a-4322-9146-2d28cfab6b81'
+    const { service, root, queries } = setup(
+      {},
+      {
+        contextFor: async (_cwd, folderId, options) => {
+          asked.push([folderId, options])
+          return options?.sdd ? `CONTEXTO+${options.sdd.role}` : 'CONTEXTO'
+        },
+        onNewSession: (sessionId, info) => calls.push([sessionId, info])
+      }
+    )
+    const cwd = join(root, 'proyecto')
+    const folderId = '6f1c2b4e-8d3a-4f5b-9c7e-1a2b3c4d5e6f'
+    const task: SddRole = { role: 'task', n: '4', title: 'Lector' }
+    const [a] = pushes('pregunta')
+    await service.start({ cwd, text: a!.text, uuid: a!.uuid, folderId, sdd: task })
+    await service.start({ cwd, text: 'b', sdd: { role: 'plan' }, context: false })
+    await flush()
+    expect(asked).toEqual([
+      [folderId, { sdd: task }],
+      [undefined, { sdd: { role: 'plan' }, base: false }]
+    ])
+    expect(queries[0]!.options.systemPrompt).toMatchObject({ append: 'CONTEXTO+task' })
+    expect(queries[1]!.options.systemPrompt).toMatchObject({ append: 'CONTEXTO+plan' })
+    await emitUntil(queries[0]!, replay('pregunta'), isResult, () => {
+      const req = service.snapshot(id)!.permissions[0]!
+      service.respond({ sessionId: id, requestId: req.requestId, decision: 'deny' })
+    })
+    expect(calls).toEqual([[id, { cwd, folderId, context: 'CONTEXTO+task', sdd: task }]])
+  })
+
+  it('SDD con incógnito se rechaza sin abrir proceso', async () => {
+    const { service, root, queries } = setup()
+    await expect(
+      service.start({
+        cwd: join(root, 'proyecto'),
+        text: 'hola',
+        incognito: true,
+        sdd: { role: 'plan' }
+      })
+    ).rejects.toMatchObject({ code: 'INVALID_ARGS' })
+    expect(queries).toHaveLength(0)
+  })
+
+  it('avisa al reanudar una sesión y al cerrarla, con todos sus ids', async () => {
+    const root = tempDir()
+    const cwd = join(root, 'p')
+    mkdirSync(cwd)
+    const opened: [string, string][] = []
+    const ended: string[][] = []
+    const { service } = setup(
+      {
+        origen: { sessionId: 'ultima', cwd },
+        ultima: { sessionId: 'ultima', cwd }
+      },
+      {
+        onSessionOpened: (id, at) => opened.push([id, at]),
+        onSessionEnded: (ids) => ended.push(ids)
+      }
+    )
+    await service.send({ sessionId: 'origen', text: 'sigue' })
+    await service.send({ sessionId: 'ultima', text: 'más' })
+    await flush()
+    // El segundo mensaje va a la sesión ya abierta: no vuelve a avisar.
+    expect(opened).toHaveLength(1)
+    expect(opened[0]![0]).toBe('ultima')
+    await service.close('origen')
+    await flush()
+    expect(ended[0]!.sort()).toEqual(['origen', 'ultima'])
   })
 
   it('un modelo guardado que ya no existe no se pasa', async () => {
