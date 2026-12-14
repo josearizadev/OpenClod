@@ -8,6 +8,7 @@ import {
   Menu,
   nativeTheme,
   Notification,
+  safeStorage,
   screen,
   shell
 } from 'electron'
@@ -39,7 +40,14 @@ import { pathKey } from './services/paths'
 import { registerTerminalIpc } from './ipc/terminal'
 import { setupTerminal } from './terminal-setup'
 import { stripParentClaudeEnv } from './services/env'
-import { createFileMentions } from './services/file-mentions'
+import { createFileMentions, listProjectFiles } from './services/file-mentions'
+import { emitDelineanteEvent, registerDelineanteIpc } from './ipc/delineante'
+import { connectionOf } from './services/local-ai/config'
+import { createDelineanteService } from './services/local-ai/delineante-service'
+import { createJobStore } from './services/local-ai/job-store'
+import { createSecrets } from './services/local-ai/secrets'
+import { createServerStatus } from './services/local-ai/server-status'
+import { resolveRoot } from './services/file-access'
 import { createGitService } from './services/git'
 import { createNotifier, type AppNotification } from './services/notifier'
 import { LimitsService } from './services/limits'
@@ -440,6 +448,47 @@ app.whenReady().then(() => {
         .chatCache.models.flatMap((m) => (m.resolvedModel ? [m.value, m.resolvedModel] : [m.value]))
   })
 
+  // Delineante: encargos a una IA local, con claves cifradas y sondeo del servidor.
+  const delineanteDir = join(app.getPath('userData'), 'delineante')
+  const secrets = createSecrets({ dir: delineanteDir, safeStorage, log: logger })
+  const windowFocused = (): boolean => {
+    const w = mainWindow
+    return !!w && !w.isDestroyed() && w.isVisible() && w.isFocused()
+  }
+  const serverStatus = createServerStatus({
+    target: () => {
+      const connection = connectionOf(store.get())
+      if (!connection) return null
+      return {
+        baseUrl: connection.baseUrl,
+        apiKey: connection.hasKey ? secrets.get(connection.id) : null
+      }
+    },
+    focused: windowFocused,
+    onChange: () => delineante.refreshStatus()
+  })
+  const delineante = createDelineanteService({
+    store,
+    jobs: createJobStore({ dir: delineanteDir, log: logger }),
+    claudeDir,
+    apiKey: (id) => secrets.get(id),
+    projectContext: async (projectId) =>
+      (await projectContext.compose({ projectId, folder: null })).text,
+    listFiles: (root) => listProjectFiles(root, claudeDir()),
+    locale: mainLocale,
+    emit: emitDelineanteEvent,
+    notify: (job, agentName) => notifier.onJobDone(job, agentName),
+    serverState: () => serverStatus.current(),
+    onServerError: () => void serverStatus.refresh(),
+    isIncognito: (sessionId) => chat.snapshot(sessionId)?.incognito ?? false,
+    log: logger
+  })
+  void delineante.init().catch((error) => logger.error('delineante', error))
+  app.on('will-quit', () => {
+    delineante.dispose()
+    serverStatus.stop()
+  })
+
   // Cerrar con sesiones trabajando pide confirmación; al confirmar se detiene todo.
   // `quitting` = la app se va (no se oculta en la bandeja); `closingChats` = ya se están cerrando.
   let quitting = false
@@ -450,6 +499,7 @@ app.whenReady().then(() => {
     closingChats = true
     quitting = true
     terminal.service?.disposeAll()
+    delineante.dispose()
     void chat.closeAll().finally(() => {
       if (!restart || !updater.install()) app.quit()
     })
@@ -466,14 +516,22 @@ app.whenReady().then(() => {
   })
 
   /** Trabajo vivo que se perdería al salir. */
-  const busyNow = (): { working: number; waiting: number; terminals: number } => ({
+  const busyNow = (): {
+    working: number
+    waiting: number
+    terminals: number
+    delineante: number
+  } => ({
     ...chat.busy(),
-    terminals: terminal.service?.running() ?? 0
+    terminals: terminal.service?.running() ?? 0,
+    delineante: delineante.running() ? 1 : 0
   })
+  const isBusy = (busy: ReturnType<typeof busyNow>): boolean =>
+    busy.working + busy.waiting + busy.terminals + busy.delineante > 0
   /** «Salir» del menú o de la bandeja: con trabajo vivo, la ventana pide confirmación. */
   const requestQuit = (): void => {
     const busy = busyNow()
-    if (busy.working + busy.waiting + busy.terminals === 0) return app.quit()
+    if (!isBusy(busy)) return app.quit()
     showWindow()
     if (mainWindow && !mainWindow.webContents.isDestroyed()) {
       mainWindow.webContents.send('app:closeRequest', busy)
@@ -493,7 +551,7 @@ app.whenReady().then(() => {
   /** «Reiniciar para actualizar»: con trabajo vivo, primero lo confirma la ventana. */
   const requestRestart = (): void => {
     const busy = busyNow()
-    if (busy.working + busy.waiting + busy.terminals === 0) return quit(true)
+    if (!isBusy(busy)) return quit(true)
     showWindow()
     if (mainWindow && !mainWindow.webContents.isDestroyed()) {
       mainWindow.webContents.send('app:closeRequest', { ...busy, restart: true })
@@ -732,6 +790,17 @@ app.whenReady().then(() => {
     openPath: (path) => shell.openPath(path),
     preview: (cwd, folderId, sdd) => composeContext(cwd, folderId, sdd ? { sdd } : {})
   })
+  registerDelineanteIpc({
+    store,
+    service: delineante,
+    secrets,
+    locale: mainLocale,
+    projectRoot: (projectId) => resolveRoot({ projectId }, rootDeps),
+    onProfileChanged: () => {
+      delineante.refreshStatus()
+      void serverStatus.refresh()
+    }
+  })
   registerTerminalIpc(terminal.service, terminal.shells)
   // «Actualizar» reintenta la vigilancia si estaba apagada o en sondeo.
   registerIndexIpc(
@@ -797,7 +866,7 @@ app.whenReady().then(() => {
       return
     }
     const busy = busyNow()
-    if (busy.working + busy.waiting + busy.terminals === 0) return
+    if (!isBusy(busy)) return
     event.preventDefault()
     if (!win.webContents.isDestroyed()) win.webContents.send('app:closeRequest', busy)
   })
@@ -841,6 +910,7 @@ app.whenReady().then(() => {
       .finally(() => watcher.start())
     if (!indexService) watcher.start()
     updater.start()
+    serverStatus.start()
     // Specs de las carpetas SDD del proyecto activo.
     refreshSpecs()
   })
@@ -852,6 +922,7 @@ app.whenReady().then(() => {
     poll = null
   }
   win.on('focus', () => {
+    void serverStatus.refresh()
     stopPoll()
     poll = setInterval(() => {
       if (watcher.status().state === 'polling') onBatch([])

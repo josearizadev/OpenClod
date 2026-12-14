@@ -170,6 +170,36 @@ const api: Api = {
     onCommand: (callback) => subscribe('app:command', callback),
     onOpenedProject: (callback) => subscribe('app:openedProject', callback)
   },
+  localAi: {
+    get: () => invoke('localAi:get', undefined),
+    saveConnection: (profile) => invoke('localAi:saveConnection', profile),
+    deleteConnection: (id) => invoke('localAi:deleteConnection', { id }),
+    setKey: (id, key) => invoke('localAi:setKey', { id, key }),
+    discover: () => invoke('localAi:discover', undefined),
+    models: (args) => invoke('localAi:models', args),
+    test: (connectionId) => invoke('localAi:test', { connectionId }),
+    saveAgent: (agent) => invoke('localAi:saveAgent', agent)
+  },
+  delineante: {
+    projectConfig: (projectId) => invoke('delineante:projectConfig', { projectId }),
+    saveTemplates: (args) => invoke('delineante:saveTemplates', args),
+    restoreTemplate: (args) => invoke('delineante:restoreTemplate', args),
+    saveChecks: (args) => invoke('delineante:saveChecks', args),
+    create: (args) => invoke('delineante:create', args),
+    list: (args) => invoke('delineante:list', args),
+    get: (projectId, jobId) => invoke('delineante:get', { projectId, jobId }),
+    diff: (args) => invoke('delineante:diff', args),
+    stop: (jobId) => invoke('delineante:stop', { jobId }),
+    dequeue: (jobId) => invoke('delineante:dequeue', { jobId }),
+    reorder: (projectId, jobIds) => invoke('delineante:reorder', { projectId, jobIds }),
+    accept: (args) => invoke('delineante:accept', args),
+    reject: (args) => invoke('delineante:reject', args),
+    correct: (args) => invoke('delineante:correct', args),
+    status: () => invoke('delineante:status', undefined),
+    onChanged: (callback) => subscribe('delineante:changed', callback),
+    onStep: (callback) => subscribe('delineante:step', callback),
+    onStatus: (callback) => subscribe('delineante:status', callback)
+  },
   update: {
     status: () => invoke('update:status', undefined),
     check: () => invoke('update:check', undefined),

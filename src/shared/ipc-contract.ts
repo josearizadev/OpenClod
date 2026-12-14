@@ -108,6 +108,37 @@ import {
   type LimitsSnapshot,
   type UsageReport
 } from './usage'
+import {
+  AcceptJobInputSchema,
+  AgentProfileSchema,
+  CorrectJobInputSchema,
+  CreateJobInputSchema,
+  JobDiffInputSchema,
+  JobIdInputSchema,
+  JobRefInputSchema,
+  ListJobsInputSchema,
+  ModelsInputSchema,
+  ProjectRefInputSchema,
+  RejectJobInputSchema,
+  ReorderJobsInputSchema,
+  RestoreTemplateInputSchema,
+  SaveChecksInputSchema,
+  SaveConnectionInputSchema,
+  SaveTemplatesInputSchema,
+  SetKeyInputSchema,
+  type AgentProfile,
+  type CheckCommand,
+  type ConnectionProfile,
+  type DelineanteProjectConfig,
+  type DelineanteStatus,
+  type DiscoveredServer,
+  type Job,
+  type JobStepEvent,
+  type JobSummary,
+  type JobTemplate,
+  type LocalAiConfig,
+  type ProfileTestResult
+} from './local-ai'
 import type { UpdateStatus } from './update'
 import type { AuthStatus } from './auth'
 import type { Locale } from './i18n'
@@ -385,6 +416,61 @@ export const invokeContract = {
     input: SessionExportInputSchema,
     output: z.object({ path: z.string() }).nullable()
   },
+  // IA local: perfiles de conexión y del Delineante. Las claves solo entran, nunca salen.
+  'localAi:get': { input: z.void(), output: z.custom<LocalAiConfig>() },
+  'localAi:saveConnection': {
+    input: SaveConnectionInputSchema,
+    output: z.custom<ConnectionProfile>()
+  },
+  'localAi:deleteConnection': {
+    input: z.object({ id: z.string().uuid() }).strict(),
+    output: z.void()
+  },
+  'localAi:setKey': { input: SetKeyInputSchema, output: z.custom<{ hasKey: boolean }>() },
+  'localAi:discover': { input: z.void(), output: z.custom<DiscoveredServer[]>() },
+  'localAi:models': { input: ModelsInputSchema, output: z.custom<string[]>() },
+  'localAi:test': {
+    input: z.object({ connectionId: z.string().uuid() }).strict(),
+    output: z.custom<ProfileTestResult>()
+  },
+  'localAi:saveAgent': { input: AgentProfileSchema, output: z.custom<AgentProfile>() },
+  // Encargos del Delineante.
+  /** Siembra las plantillas de serie la primera vez. */
+  'delineante:projectConfig': {
+    input: ProjectRefInputSchema,
+    output: z.custom<DelineanteProjectConfig>()
+  },
+  'delineante:saveTemplates': {
+    input: SaveTemplatesInputSchema,
+    output: z.custom<JobTemplate[]>()
+  },
+  'delineante:restoreTemplate': {
+    input: RestoreTemplateInputSchema,
+    output: z.custom<JobTemplate[]>()
+  },
+  'delineante:saveChecks': {
+    input: SaveChecksInputSchema,
+    output: z.custom<{ checks: CheckCommand[]; checksConfirmed: boolean }>()
+  },
+  /** Sin `force`, si toca archivos de otro encargo pendiente devuelve `{ overlap }`. */
+  'delineante:create': {
+    input: CreateJobInputSchema,
+    output: z.custom<JobSummary | { overlap: string[] }>()
+  },
+  'delineante:list': { input: ListJobsInputSchema, output: z.custom<JobSummary[]>() },
+  'delineante:get': { input: JobRefInputSchema, output: z.custom<Job>() },
+  'delineante:diff': { input: JobDiffInputSchema, output: z.custom<FileDiff>() },
+  'delineante:stop': { input: JobIdInputSchema, output: z.void() },
+  'delineante:dequeue': { input: JobIdInputSchema, output: z.void() },
+  'delineante:reorder': { input: ReorderJobsInputSchema, output: z.void() },
+  'delineante:accept': { input: AcceptJobInputSchema, output: z.custom<JobSummary>() },
+  /** Con conflictos, los demás ya se han restaurado y vuelve `{ conflicts, job }`. */
+  'delineante:reject': {
+    input: RejectJobInputSchema,
+    output: z.custom<JobSummary | { conflicts: string[]; job: JobSummary }>()
+  },
+  'delineante:correct': { input: CorrectJobInputSchema, output: z.custom<JobSummary>() },
+  'delineante:status': { input: z.void(), output: z.custom<DelineanteStatus>() },
   /** Sesión de Claude Code (`claude auth status`). */
   'auth:status': { input: z.void(), output: z.custom<AuthStatus>() },
   'claude:dir': {
@@ -490,6 +576,11 @@ export const eventContract = {
   'spec:changed': z.custom<SpecChangedEvent>(),
   /** Una sesión de planificación creó una spec: ya tiene su carpeta SDD. */
   'spec:created': z.custom<SpecCreatedEvent>(),
+  /** Un encargo cambió de estado o de archivos. */
+  'delineante:changed': z.custom<JobSummary>(),
+  /** Último paso del encargo en marcha, como mucho uno cada 100 ms. */
+  'delineante:step': z.custom<JobStepEvent>(),
+  'delineante:status': z.custom<DelineanteStatus>(),
   'terminal:data': z.custom<{ id: string; data: string }>(),
   'terminal:exit': z.custom<{ id: string; exitCode: number }>(),
   'update:status': z.custom<UpdateStatus>()
@@ -682,6 +773,58 @@ export interface Api {
     onNavigate(callback: (event: EventPayload<'app:navigate'>) => void): () => void
     onCommand(callback: (event: EventPayload<'app:command'>) => void): () => void
     onOpenedProject(callback: (event: EventPayload<'app:openedProject'>) => void): () => void
+  }
+  /** IA local (Ajustes). */
+  localAi: {
+    get(): Promise<Result<InvokeOutput<'localAi:get'>>>
+    saveConnection(
+      profile: InvokeInput<'localAi:saveConnection'>
+    ): Promise<Result<InvokeOutput<'localAi:saveConnection'>>>
+    deleteConnection(id: string): Promise<Result<void>>
+    /** `null` quita la clave. */
+    setKey(id: string, key: string | null): Promise<Result<InvokeOutput<'localAi:setKey'>>>
+    discover(): Promise<Result<InvokeOutput<'localAi:discover'>>>
+    models(args: InvokeInput<'localAi:models'>): Promise<Result<InvokeOutput<'localAi:models'>>>
+    test(connectionId: string): Promise<Result<InvokeOutput<'localAi:test'>>>
+    saveAgent(
+      agent: InvokeInput<'localAi:saveAgent'>
+    ): Promise<Result<InvokeOutput<'localAi:saveAgent'>>>
+  }
+  /** Encargos del Delineante. */
+  delineante: {
+    projectConfig(projectId: string): Promise<Result<InvokeOutput<'delineante:projectConfig'>>>
+    saveTemplates(
+      args: InvokeInput<'delineante:saveTemplates'>
+    ): Promise<Result<InvokeOutput<'delineante:saveTemplates'>>>
+    restoreTemplate(
+      args: InvokeInput<'delineante:restoreTemplate'>
+    ): Promise<Result<InvokeOutput<'delineante:restoreTemplate'>>>
+    saveChecks(
+      args: InvokeInput<'delineante:saveChecks'>
+    ): Promise<Result<InvokeOutput<'delineante:saveChecks'>>>
+    create(
+      args: InvokeInput<'delineante:create'>
+    ): Promise<Result<InvokeOutput<'delineante:create'>>>
+    list(args: InvokeInput<'delineante:list'>): Promise<Result<InvokeOutput<'delineante:list'>>>
+    get(projectId: string, jobId: string): Promise<Result<InvokeOutput<'delineante:get'>>>
+    diff(args: InvokeInput<'delineante:diff'>): Promise<Result<InvokeOutput<'delineante:diff'>>>
+    stop(jobId: string): Promise<Result<void>>
+    dequeue(jobId: string): Promise<Result<void>>
+    reorder(projectId: string, jobIds: string[]): Promise<Result<void>>
+    accept(
+      args: InvokeInput<'delineante:accept'>
+    ): Promise<Result<InvokeOutput<'delineante:accept'>>>
+    reject(
+      args: InvokeInput<'delineante:reject'>
+    ): Promise<Result<InvokeOutput<'delineante:reject'>>>
+    correct(
+      args: InvokeInput<'delineante:correct'>
+    ): Promise<Result<InvokeOutput<'delineante:correct'>>>
+    status(): Promise<Result<InvokeOutput<'delineante:status'>>>
+    /** Devuelven la función para desuscribirse. */
+    onChanged(callback: (job: EventPayload<'delineante:changed'>) => void): () => void
+    onStep(callback: (event: EventPayload<'delineante:step'>) => void): () => void
+    onStatus(callback: (status: EventPayload<'delineante:status'>) => void): () => void
   }
   update: {
     status(): Promise<Result<InvokeOutput<'update:status'>>>

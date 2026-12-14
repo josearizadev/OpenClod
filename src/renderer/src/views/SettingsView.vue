@@ -125,7 +125,12 @@ const kinds = [
     label: t('Tareas en segundo plano'),
     description: t('Una tarea termina o falla.')
   },
-  { key: 'limit', label: t('Límite de uso'), description: t('Se alcanza el límite de 5 horas.') }
+  { key: 'limit', label: t('Límite de uso'), description: t('Se alcanza el límite de 5 horas.') },
+  {
+    key: 'delineante',
+    label: t('Encargos del Delineante'),
+    description: t('Un encargo termina y espera tu revisión.')
+  }
 ] as const
 
 const versions = computed(() => {

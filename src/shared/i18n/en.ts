@@ -184,6 +184,9 @@ export const en = {
   'Parado o fallido: los cambios esperan revisión': 'Stopped or failed: the changes await review',
   'Listo para revisar · 1 archivo': 'Ready for review · 1 file',
   'Listo para revisar · {n} archivos': 'Ready for review · {n} files',
+  '1 encargo del Delineante en marcha': '1 Drafter job running',
+  'Encargos del Delineante': 'Drafter jobs',
+  'Un encargo termina y espera tu revisión.': 'A job finishes and awaits your review.',
 
   // --- Main: errores ---
   'El archivo está fuera de la carpeta': 'The file is outside the folder',

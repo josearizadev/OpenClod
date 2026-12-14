@@ -101,6 +101,7 @@ const closeText = computed(() => {
     parts.push(
       c.terminals === 1 ? t('1 terminal abierta') : t('{n} terminales abiertas', { n: c.terminals })
     )
+  if (c.delineante) parts.push(t('1 encargo del Delineante en marcha'))
   const list = parts.join(` ${t('y')} `)
   return c.restart
     ? t(
