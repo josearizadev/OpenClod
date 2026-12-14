@@ -232,6 +232,20 @@ export const en = {
   'No se pudo parar: {error}': "Couldn't stop: {error}",
   'No se pudo quitar de la cola: {error}': "Couldn't remove from the queue: {error}",
   'No se pudo reordenar: {error}': "Couldn't reorder: {error}",
+  'Arrastra o usa Alt+↑/↓ para reordenar': 'Drag or use Alt+↑/↓ to reorder',
+  'Cerrar el panel del Delineante': 'Close the Drafter panel',
+  Cola: 'Queue',
+  'Configurar IA local': 'Set up local AI',
+  'Elige un proyecto para ver sus encargos.': 'Pick a project to see its jobs.',
+  Filtro: 'Filter',
+  Historial: 'History',
+  'Nada en el historial con este filtro.': 'Nothing in the history with this filter.',
+  'Panel del Delineante': 'Drafter panel',
+  Parar: 'Stop',
+  'Sin encargos todavía. Escribe @local en el chat o pulsa Nuevo encargo.':
+    'No jobs yet. Type @local in the chat or click New job.',
+  'Sin perfil de conexión: el Delineante no puede trabajar.':
+    "No connection profile: the Drafter can't work.",
 
   // --- Ajustes: IA local ---
   'Activar {name}': 'Turn on {name}',

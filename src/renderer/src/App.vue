@@ -22,6 +22,8 @@ import AppToast from './components/ui/AppToast.vue'
 import EditContextMenu from './components/ui/EditContextMenu.vue'
 import type { AppCommand } from '../../shared/types'
 import ConfirmDialog from './components/ui/ConfirmDialog.vue'
+import Expand from './components/ui/Expand.vue'
+import DelineantePanel from './components/delineante/DelineantePanel.vue'
 import WelcomeScreen from './components/welcome/WelcomeScreen.vue'
 import { useShortcut } from './composables/useShortcut'
 import { useLiquidGlass } from './composables/useLiquidGlass'
@@ -77,6 +79,17 @@ const spec = useSpecStore()
 let unsubscribeSpec: (() => void) | null = null
 const delineante = useDelineanteStore()
 let unsubscribeDelineante: (() => void) | null = null
+
+/** Por debajo de 880 px el panel del Delineante se superpone, como el de Archivos. */
+const row = ref<HTMLElement | null>(null)
+const overlay = ref(false)
+let rowObserver: ResizeObserver | null = null
+watch(row, (el) => {
+  rowObserver?.disconnect()
+  if (!el) return
+  rowObserver = new ResizeObserver(() => (overlay.value = el.clientWidth < 560 + 320))
+  rowObserver.observe(el)
+})
 
 /** Cerrar con sesiones trabajando o esperando permiso pide confirmación. */
 const closing = ref<CloseRequest | null>(null)
@@ -232,6 +245,7 @@ onBeforeUnmount(() => {
   unsubscribeUpdate?.()
   unsubscribeSpec?.()
   unsubscribeDelineante?.()
+  rowObserver?.disconnect()
   unsubscribeNavigate?.()
   unsubscribeCommand?.()
   unsubscribeOpened?.()
@@ -250,17 +264,29 @@ onBeforeUnmount(() => {
       <div class="flex min-w-0 flex-1 flex-col" :class="incognito ? '' : 'bg-bg'">
         <MainHeader :title="frameTitle" :class="incognito ? 'incognito text-text' : ''" />
         <SessionTabs :class="incognito ? 'incognito text-text' : ''" />
-        <!-- `relative`: lo posicionado dentro (p. ej. tablas `sr-only`) se queda en este scroll. -->
-        <main
-          class="relative min-h-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
-          :class="incognito ? 'mr-2 mb-2 rounded-dialog bg-bg' : ''"
-        >
-          <RouterView v-slot="{ Component, route: view }">
-            <Transition name="oc-view" mode="out-in">
-              <component :is="Component" :key="`${String(view.name)}:${view.params['id'] ?? ''}`" />
-            </Transition>
-          </RouterView>
-        </main>
+        <div ref="row" class="relative flex min-h-0 flex-1">
+          <!-- `relative`: lo posicionado dentro (p. ej. tablas `sr-only`) se queda en este scroll. -->
+          <main
+            class="relative min-h-0 min-w-0 flex-1 overflow-y-auto [scrollbar-gutter:stable]"
+            :class="incognito ? 'mr-2 mb-2 rounded-dialog bg-bg' : ''"
+          >
+            <RouterView v-slot="{ Component, route: view }">
+              <Transition name="oc-view" mode="out-in">
+                <component
+                  :is="Component"
+                  :key="`${String(view.name)}:${view.params['id'] ?? ''}`"
+                />
+              </Transition>
+            </RouterView>
+          </main>
+          <Expand axis="x" from="translateX(12px)">
+            <DelineantePanel
+              v-if="delineante.panelOpen"
+              :class="overlay ? 'absolute inset-y-0 right-0 z-20 shadow-float' : ''"
+              @close="ui.setRightPanel(null)"
+            />
+          </Expand>
+        </div>
       </div>
     </div>
     <RenameSessionDialog />

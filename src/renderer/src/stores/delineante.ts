@@ -206,6 +206,8 @@ export const useDelineanteStore = defineStore('delineante', () => {
   const foreignRunning = ref<JobSummary | null>(null)
   /** Último paso del encargo en marcha. */
   const step = ref<JobStepEvent | null>(null)
+  /** Cuándo llegó `step` (ms): el tiempo sigue contando entre paso y paso. */
+  const stepAt = ref(0)
   /** Encargo abierto en el detalle del panel. */
   const openJobId = ref<string | null>(null)
 
@@ -249,6 +251,7 @@ export const useDelineanteStore = defineStore('delineante', () => {
   /** Un paso de un encargo de otro proyecto que aún no se conoce: se pide su ficha. */
   async function onStep(event: JobStepEvent): Promise<void> {
     step.value = event
+    stepAt.value = Date.now()
     if (event.projectId === jobsProject.value || foreignRunning.value?.id === event.jobId) return
     const result = await window.api.delineante.list({
       projectId: event.projectId,
@@ -397,6 +400,7 @@ export const useDelineanteStore = defineStore('delineante', () => {
     jobsLoading,
     running,
     step,
+    stepAt,
     openJobId,
     panelOpen,
     loadJobs,
