@@ -68,8 +68,7 @@ async function loadContext(): Promise<void> {
   }
   const result = await window.api.context.preview({
     cwd: folder,
-    ...(targetFolder.value ? { folderId: targetFolder.value.id } : {}),
-    ...(context.value && !contextOn.value ? { context: false } : {})
+    ...(targetFolder.value ? { folderId: targetFolder.value.id } : {})
   })
   if (mine === contextTicket) context.value = result.ok && result.data.text ? result.data : null
 }
@@ -169,7 +168,9 @@ async function send(text: string, _now: boolean, files: ChatAttachment[]): Promi
     mode: mode.value,
     ...(chromeOverride.value !== null ? { chrome: chromeOverride.value } : {}),
     ...(incognito.value ? { incognito: true } : {}),
-    ...(targetFolder.value ? { folderId: targetFolder.value.id } : {})
+    ...(targetFolder.value ? { folderId: targetFolder.value.id } : {}),
+    // Interruptor del contexto apagado: esta sesión empieza sin él.
+    ...(context.value && !contextOn.value ? { context: false } : {})
   })
   if (!result.ok) {
     // El texto y los adjuntos no se pierden.
