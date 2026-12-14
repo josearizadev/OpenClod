@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { TokenUsageSchema } from './sessions'
+import { SddRoleSchema } from './spec'
 import { ProjectColorSchema, ProjectIconSchema, ProjectSchema } from './types'
 
 /**
@@ -49,7 +50,9 @@ export const SessionListItemSchema = z.object({
   /** Carpeta del mismo proyecto (si existe). */
   folderId: z.string().optional(),
   /** Etiquetas del usuario (solo si tiene). */
-  tags: z.array(z.string()).optional()
+  tags: z.array(z.string()).optional(),
+  /** Modo SDD: sesión de planificación o de una tarea (solo si tiene). */
+  sdd: SddRoleSchema.optional()
 })
 export type SessionListItem = z.infer<typeof SessionListItemSchema>
 

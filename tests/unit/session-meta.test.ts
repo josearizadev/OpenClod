@@ -434,3 +434,76 @@ describe('carpetas archivadas y etiquetas', () => {
     expect(store.get().sessionFolders).toEqual([folder])
   })
 })
+
+describe('carpetas SDD y papel SDD de las sesiones', () => {
+  it('crear con spec, enlazar a otra y convertir en carpeta normal', async () => {
+    const { store, service, nube } = await setup()
+    const folder = service.createFolder({
+      projectId: nube,
+      name: 'Modo SDD',
+      spec: { dir: 'docs/specs/33-modo-sdd' }
+    })
+    expect(folder.spec).toEqual({ dir: 'docs/specs/33-modo-sdd' })
+    expect(service.folders(nube)[0]?.spec).toEqual({ dir: 'docs/specs/33-modo-sdd' })
+    const relinked = service.updateFolder({ id: folder.id, spec: { dir: 'docs/specs/34-otra' } })
+    expect(relinked.spec).toEqual({ dir: 'docs/specs/34-otra' })
+    const plain = service.updateFolder({ id: folder.id, spec: null })
+    expect(plain.spec).toBeUndefined()
+    expect('spec' in (store.get().sessionFolders[0] ?? {})).toBe(false)
+    // Lo demás de la carpeta no cambia.
+    expect(plain).toMatchObject({ name: 'Modo SDD', context: '' })
+  })
+
+  it('rechaza rutas de spec con «..», absolutas o con barra invertida', async () => {
+    const { store, service, nube } = await setup()
+    for (const dir of ['../fuera', 'docs/../..', 'C:/x', '/abs', 'docs\\specs', '']) {
+      expect(() => service.createFolder({ projectId: nube, name: 'X', spec: { dir } })).toThrow()
+    }
+    expect(store.get().sessionFolders).toEqual([])
+    const folder = service.createFolder({ projectId: nube, name: 'X' })
+    expect(() => service.updateFolder({ id: folder.id, spec: { dir: 'a/../b' } })).toThrow()
+    expect(store.get().sessionFolders[0]?.spec).toBeUndefined()
+  })
+
+  it('setSdd guarda el papel, se ve en lista y ficha y `null` lo quita', async () => {
+    const { store, service, nube } = await setup()
+    service.setSdd(ORIGIN, { role: 'plan' })
+    expect(store.get().sessionMeta[ORIGIN]).toEqual({
+      sdd: { role: 'plan' },
+      updatedAt: '2026-10-14T12:00:00.000Z'
+    })
+    expect(service.sessions(nube).find((s) => s.sessionId === CONTINUATION)?.sdd).toEqual({
+      role: 'plan'
+    })
+    expect(service.session(CONTINUATION)?.sdd).toEqual({ role: 'plan' })
+    const task = { role: 'task' as const, n: '2.3', title: 'Lector' }
+    service.setSdd(ORIGIN, task)
+    expect(service.session(ORIGIN)?.sdd).toEqual(task)
+    service.setSdd(ORIGIN, null)
+    expect(store.get().sessionMeta).toEqual({})
+    // Quitar un papel que no hay no escribe nada.
+    service.setSdd('sin-datos', null)
+    expect(store.get().sessionMeta).toEqual({})
+  })
+
+  it('sessions:update puede quitar `sdd` (deshacer) sin tocar lo demás', async () => {
+    const { store, service } = await setup()
+    const folder = service.createFolder({
+      projectId: '6f1c2b4e-8d3a-4f5b-9c7e-1a2b3c4d5e6f',
+      name: 'Spec',
+      spec: { dir: 'docs/specs/01-x' }
+    })
+    service.setSdd(ORIGIN, { role: 'plan' })
+    service.update({ sessionId: CONTINUATION, folderId: folder.id, favorite: true })
+    const item = service.update({ sessionId: CONTINUATION, folderId: null, sdd: null })
+    expect(item?.sdd).toBeUndefined()
+    expect(store.get().sessionMeta[ORIGIN]).toEqual({
+      favorite: true,
+      updatedAt: '2026-10-14T12:00:00.000Z'
+    })
+    const update = invokeContract['sessions:update'].input
+    expect(update.safeParse({ sessionId: 'x', sdd: null }).success).toBe(true)
+    // Desde la interfaz solo se quita: el papel lo pone el chat.
+    expect(update.safeParse({ sessionId: 'x', sdd: { role: 'plan' } }).success).toBe(false)
+  })
+})

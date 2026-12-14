@@ -1159,6 +1159,7 @@ export const en = {
   'Las sesiones de incógnito no se pueden seguir en la terminal.':
     'Incognito sessions can’t be continued in the terminal.',
   'La carpeta necesita un nombre.': 'The folder needs a name.',
+  'La ruta de la spec no es válida.': 'The spec path is not valid.',
   'Acciones de la carpeta «{name}»': 'Actions for folder “{name}”',
   'Agrupa sesiones de una misma tarea.': 'Group sessions that belong to the same task.',
   'Arrastra sesiones aquí o usa «Mover a carpeta».': 'Drag sessions here or use “Move to folder”.',

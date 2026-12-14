@@ -29,6 +29,7 @@ import {
 } from './index-queries'
 import { isInside, normalizePath, pathKey } from './paths'
 import { normalizeTags } from '../../shared/tags'
+import { isSafeRelativeDir, type SddRole } from '../../shared/spec'
 import { t } from '../i18n'
 
 /**
@@ -39,7 +40,7 @@ import { t } from '../i18n'
 /** Rechazo previsto; la capa IPC lo traduce a `IpcError`. */
 export class ProjectError extends Error {
   constructor(
-    readonly code: 'INVALID_CWD' | 'NOT_FOUND' | 'PROTECTED' | 'BUSY',
+    readonly code: 'INVALID_CWD' | 'NOT_FOUND' | 'PROTECTED' | 'BUSY' | 'INVALID_ARGS',
     message: string
   ) {
     super(message)
@@ -92,6 +93,8 @@ export interface ProjectsService {
   updateFolder(input: FolderPatch): SessionFolder
   /** Elimina la carpeta; sus sesiones se quedan sin carpeta. */
   removeFolder(id: string): void
+  /** Papel SDD de la conversación (`null` lo quita). */
+  setSdd(conversationId: string, role: SddRole | null): void
   /** El proyecto tal cual está en `state.json`. */
   get(id: string): Project
   view(id: string): Promise<ProjectView>
@@ -115,6 +118,8 @@ export interface FolderCreate {
   color?: ProjectColor | undefined
   context?: string | undefined
   tags?: string[] | undefined
+  /** Carpeta SDD: la spec que sigue, relativa a la carpeta del proyecto. */
+  spec?: { dir: string } | undefined
 }
 
 /** `null` en icono o color lo quita; `tags` sustituye la lista (vacía la borra). */
@@ -129,6 +134,8 @@ export interface FolderPatch {
   /** Solo marca la carpeta: no toca los datos de sus sesiones. */
   archived?: boolean | undefined
   favorite?: boolean | undefined
+  /** Otra spec; `null` la convierte en carpeta normal. */
+  spec?: { dir: string } | null | undefined
 }
 
 /** `title` vacío o `null` vuelve al título calculado; `null` en el resto, lo quita. */
@@ -142,13 +149,15 @@ export interface SessionPatch {
   folderId?: string | null | undefined
   /** Sustituye la lista (normalizada); vacía la borra. */
   tags?: string[] | undefined
+  /** Solo se puede quitar (al deshacer una carpeta SDD); lo pone el chat con `setSdd`. */
+  sdd?: null | undefined
 }
 
-type MetaPatch = Omit<SessionPatch, 'sessionId'>
+type MetaPatch = Omit<SessionPatch, 'sessionId' | 'sdd'> & { sdd?: SddRole | null | undefined }
 
 type Looks = { favorite: boolean; hidden: boolean } & Pick<
   SessionListItem,
-  'icon' | 'color' | 'folderId' | 'tags'
+  'icon' | 'color' | 'folderId' | 'tags' | 'sdd'
 >
 
 /**
@@ -167,7 +176,8 @@ function withMeta<T extends IndexedListItem | IndexedDetail>(
     ...(meta?.icon ? { icon: meta.icon } : {}),
     ...(meta?.color ? { color: meta.color } : {}),
     ...(meta?.folderId && folderOk(meta.folderId) ? { folderId: meta.folderId } : {}),
-    ...(meta?.tags && meta.tags.length > 0 ? { tags: [...meta.tags] } : {})
+    ...(meta?.tags && meta.tags.length > 0 ? { tags: [...meta.tags] } : {}),
+    ...(meta?.sdd ? { sdd: { ...meta.sdd } } : {})
   }
   delete out.conversationId
   if (meta?.title) {
@@ -198,6 +208,14 @@ function byRecent(a: Project, b: Project): number {
 }
 
 /** Nombre de carpeta: sin espacios a los lados y con un máximo de 100 caracteres. */
+/** Spec de una carpeta SDD: ruta relativa segura, con `/`. */
+function cleanSpec(spec: { dir: string }): { dir: string } {
+  if (!isSafeRelativeDir(spec.dir)) {
+    throw new ProjectError('INVALID_ARGS', t('La ruta de la spec no es válida.'))
+  }
+  return { dir: spec.dir }
+}
+
 function cleanName(name: string): string {
   const clean = name.trim().slice(0, 100)
   if (!clean) throw new ProjectError('NOT_FOUND', t('La carpeta necesita un nombre.'))
@@ -226,7 +244,8 @@ function metaWith(
   const tags = patch.tags === undefined ? (current?.tags ?? []) : normalizeTags(patch.tags)
   if (tags.length > 0) next.tags = tags
   // El papel SDD lo pone el chat al nacer la sesión: otros cambios no lo quitan.
-  if (current?.sdd) next.sdd = current.sdd
+  const sdd = patch.sdd === undefined ? current?.sdd : patch.sdd
+  if (sdd) next.sdd = sdd
   const rest = Object.fromEntries(Object.entries(all).filter(([key]) => key !== conversationId))
   return Object.keys(next).length > 0
     ? { ...rest, [conversationId]: { ...next, updatedAt: at } }
@@ -496,7 +515,8 @@ export function createProjectsService(options: ProjectsServiceOptions): Projects
         icon,
         color,
         folderId,
-        tags
+        tags,
+        sdd
       } = withMeta(detail, sessionMeta[conversationId], folderExists)
       return {
         sessionId: id,
@@ -511,7 +531,8 @@ export function createProjectsService(options: ProjectsServiceOptions): Projects
         ...(icon ? { icon } : {}),
         ...(color ? { color } : {}),
         ...(folderId ? { folderId } : {}),
-        ...(tags ? { tags } : {})
+        ...(tags ? { tags } : {}),
+        ...(sdd ? { sdd } : {})
       }
     },
 
@@ -542,7 +563,7 @@ export function createProjectsService(options: ProjectsServiceOptions): Projects
       return store.get().sessionFolders.filter((f) => f.projectId === projectId)
     },
 
-    createFolder({ projectId, name, icon, color, context, tags }) {
+    createFolder({ projectId, name, icon, color, context, tags, spec }) {
       find(projectId)
       const clean = normalizeTags(tags ?? [])
       const folder: SessionFolder = {
@@ -553,13 +574,14 @@ export function createProjectsService(options: ProjectsServiceOptions): Projects
         ...(color ? { color } : {}),
         context: context ?? '',
         createdAt: now(),
-        ...(clean.length > 0 ? { tags: clean } : {})
+        ...(clean.length > 0 ? { tags: clean } : {}),
+        ...(spec ? { spec: cleanSpec(spec) } : {})
       }
       store.set({ sessionFolders: [...store.get().sessionFolders, folder] })
       return folder
     },
 
-    updateFolder({ id, name, icon, color, context, collapsed, tags, archived, favorite }) {
+    updateFolder({ id, name, icon, color, context, collapsed, tags, archived, favorite, spec }) {
       const all = store.get().sessionFolders
       const current = all.find((f) => f.id === id)
       if (!current) throw new ProjectError('NOT_FOUND', t('La carpeta no existe.'))
@@ -591,6 +613,10 @@ export function createProjectsService(options: ProjectsServiceOptions): Projects
         if (favorite) next.favorite = true
         else delete next.favorite
       }
+      if (spec !== undefined) {
+        if (spec) next.spec = cleanSpec(spec)
+        else delete next.spec
+      }
       store.set({ sessionFolders: all.map((f) => (f.id === id ? next : f)) })
       return next
     },
@@ -606,6 +632,11 @@ export function createProjectsService(options: ProjectsServiceOptions): Projects
         sessionFolders: state.sessionFolders.filter((f) => f.id !== id),
         sessionMeta: meta
       })
+    },
+
+    setSdd(conversationId, role) {
+      if (!role && !store.get().sessionMeta[conversationId]?.sdd) return
+      writeMeta(conversationId, { sdd: role })
     },
 
     get: find,

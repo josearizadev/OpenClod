@@ -221,7 +221,9 @@ export const invokeContract = {
         color: ProjectColorSchema.nullable().optional(),
         folderId: z.string().uuid().nullable().optional(),
         /** Sustituye la lista; vacía la borra. */
-        tags: z.array(TagSchema).max(TAG_COUNT).optional()
+        tags: z.array(TagSchema).max(TAG_COUNT).optional(),
+        /** Solo quitar el papel SDD (deshacer la carpeta SDD creada sola). */
+        sdd: z.null().optional()
       })
       .strict()
       .refine((p) => Object.keys(p).some((k) => k !== 'sessionId'), {
