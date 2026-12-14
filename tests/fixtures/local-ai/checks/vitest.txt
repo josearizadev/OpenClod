@@ -1,0 +1,48 @@
+
+ RUN  v5.0.4 C:/proyecto
+
+ ❯ tests/unit/paths.test.ts (32 tests | 2 failed) 9ms
+   ❯ normalizePath (Windows) (17)
+     × conserva las mayúsculas salvo la letra de unidad 4ms
+     × una carpeta de Git Bash con más de una letra no es una unidad 0ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/paths.test.ts > normalizePath (Windows) > conserva las mayúsculas salvo la letra de unidad
+AssertionError: expected 'C:\Users\Ana\Proyecto' to be 'D:\Users\Ana\Proyecto' // Object.is equality
+
+Expected: "D:\Users\Ana\Proyecto"
+Received: "C:\Users\Ana\Proyecto"
+
+ ❯ tests/unit/paths.test.ts:26:64
+     24|
+     25|   it('conserva las mayúsculas salvo la letra de unidad', () => {
+     26|     expect(normalizePath('c:\\Users\\Ana\\Proyecto', 'win32')).toBe('D…
+       |                                                                ^
+     27|   })
+     28|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  tests/unit/paths.test.ts > normalizePath (Windows) > una carpeta de Git Bash con más de una letra no es una unidad
+AssertionError: expected '\cd\x' to be 'C:\cd\x' // Object.is equality
+
+Expected: "C:\cd\x"
+Received: "\cd\x"
+
+ ❯ tests/unit/paths.test.ts:30:45
+     28|
+     29|   it('una carpeta de Git Bash con más de una letra no es una unidad', …
+     30|     expect(normalizePath('/cd/x', 'win32')).toBe('C:' + '\\cd\\x')
+       |                                             ^
+     31|   })
+     32| })
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  2 failed | 30 passed (32)
+   Start at  22:41:45
+   Duration  136ms (transform 52%, import 21%, tests 20%, worker 6%)
+

@@ -1,0 +1,13 @@
+
+C:\proyecto\src\main\services\paths.ts
+  61:30  error  Unexpected any. Specify a different type           @typescript-eslint/no-explicit-any
+  61:36  error  Unexpected any. Specify a different type           @typescript-eslint/no-explicit-any
+  62:7   error  'unused' is never reassigned. Use 'const' instead  prefer-const
+  62:7   error  'unused' is assigned a value but never used        @typescript-eslint/no-unused-vars
+
+C:\proyecto\src\renderer\src\components\files\FilePreview.vue
+  3:7  error  'broken' is assigned a value but never used  @typescript-eslint/no-unused-vars
+
+✖ 5 problems (5 errors, 0 warnings)
+  1 error and 0 warnings potentially fixable with the `--fix` option.
+

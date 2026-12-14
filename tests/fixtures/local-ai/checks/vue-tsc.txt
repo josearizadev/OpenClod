@@ -1,0 +1,13 @@
+[96msrc/renderer/src/components/files/FilePreview.vue[0m:[93m3[0m:[93m7[0m - [91merror[0m[90m TS2322: [0mType 'string' is not assignable to type 'number'.
+
+[7m3[0m const broken: number = 'texto'
+[7m [0m [91m      ~~~~~~[0m
+
+[96msrc/renderer/src/components/files/FilePreview.vue[0m:[93m3[0m:[93m7[0m - [91merror[0m[90m TS6133: [0m'broken' is declared but its value is never read.
+
+[7m3[0m const broken: number = 'texto'
+[7m [0m [91m      ~~~~~~[0m
+
+
+Found 2 errors in the same file, starting at: src/renderer/src/components/files/FilePreview.vue[90m:3[0m
+

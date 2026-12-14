@@ -1,0 +1,8 @@
+
+> openclod@1.16.0 typecheck:node
+> tsc --noEmit -p tsconfig.node.json --composite false
+
+src/main/services/paths.ts(59,14): error TS2322: Type 'string' is not assignable to type 'number'.
+src/main/services/paths.ts(61,14): error TS2304: Cannot find name 'unknownFactor'.
+src/main/services/paths.ts(63,14): error TS2322: Type 'string' is not assignable to type 'number'.
+src/main/services/paths.ts(65,7): error TS6133: 'unused' is declared but its value is never read.
