@@ -1,9 +1,11 @@
 import { defineStore } from 'pinia'
 import { shallowRef, triggerRef, watch } from 'vue'
 import type { SessionListItem } from '../../../shared/projects'
-import type { SpecCreatedEvent, SpecView } from '../../../shared/spec'
+import type { SddRole, SpecCreatedEvent, SpecTask, SpecView } from '../../../shared/spec'
 import { t } from '../i18n'
 import { linkChats, progressOf, type SpecChats } from '../lib/spec-links'
+import { router } from '../router'
+import { NEW_DRAFT, useChatStore } from './chat'
 import { useFoldersStore } from './folders'
 import { useProjectsStore } from './projects'
 import { useSessionsStore } from './sessions'
@@ -18,6 +20,7 @@ export const useSpecStore = defineStore('spec', () => {
   const sessions = useSessionsStore()
   const folders = useFoldersStore()
   const ui = useUiStore()
+  const chat = useChatStore()
 
   /** Spec leída de cada carpeta SDD. */
   const views = shallowRef(new Map<string, SpecView>())
@@ -90,6 +93,47 @@ export const useSpecStore = defineStore('spec', () => {
     })
   }
 
+  /**
+   * Sesión nueva en la carpeta con el compositor ya escrito y sin enviar. El papel SDD se manda al
+   * empezarla (ahí queda el enlace); si no se envía, no queda nada.
+   */
+  function prepare(folderId: string, role: SddRole, text: string): void {
+    ui.incognitoNext = false
+    // Primero la carpeta: al cambiarla se olvida la tarea pendiente de otra.
+    folders.nextFolderId = folderId
+    ui.nextSdd = role
+    chat.drafts.set(NEW_DRAFT, text)
+    void router.push('/')
+  }
+
+  /** Chat nuevo para una tarea (R33.21). */
+  function startTask(folderId: string, task: Pick<SpecTask, 'n' | 'title'>): void {
+    const dir = views.value.get(folderId)?.dir ?? folders.byId(folderId)?.spec?.dir
+    if (!dir) return
+    prepare(
+      folderId,
+      { role: 'task', n: task.n, title: task.title },
+      t(
+        'Implementa la tarea {n} («{title}») de {dir}/tasks.md. La spec está en {dir}/requirements.md y {dir}/design.md.',
+        { n: task.n, title: task.title, dir }
+      )
+    )
+  }
+
+  /** «Replanificar»: el chat de planificación o, si no hay, uno nuevo para revisar el plan. */
+  function replan(folderId: string): void {
+    const plan = chatsOf(folderId).plan[0]
+    if (plan) return openChat(plan.sessionId)
+    const dir = views.value.get(folderId)?.dir ?? folders.byId(folderId)?.spec?.dir
+    if (!dir) return
+    prepare(folderId, { role: 'plan' }, t('Revisa el plan de {dir} y actualízalo: ', { dir }))
+  }
+
+  /** Abre un chat (en su pestaña si ya la tiene). */
+  function openChat(sessionId: string): void {
+    void router.push(`/sesion/${sessionId}`)
+  }
+
   function init(): () => void {
     const offChanged = window.api.spec.onChanged(({ folderId }) => {
       if (views.value.has(folderId) || pending.has(folderId)) void load(folderId)
@@ -101,5 +145,17 @@ export const useSpecStore = defineStore('spec', () => {
     }
   }
 
-  return { views, load, ensure, viewOf, progress, chatsOf, onCreated, init }
+  return {
+    views,
+    load,
+    ensure,
+    viewOf,
+    progress,
+    chatsOf,
+    onCreated,
+    startTask,
+    replan,
+    openChat,
+    init
+  }
 })

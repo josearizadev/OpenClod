@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { t } from '../i18n'
-import { ClipboardList, FileText, MessageSquare, TriangleAlert } from 'lucide-vue-next'
+import { ClipboardList, FileText, MessageSquare, RefreshCw, TriangleAlert } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { useRoute } from 'vue-router'
 import type { SpecTask } from '../../../shared/spec'
 import SpecDocDialog from '../components/spec/SpecDocDialog.vue'
 import SpecStages from '../components/spec/SpecStages.vue'
@@ -20,7 +20,6 @@ import { useUiStore } from '../stores/ui'
  * en la vista previa de archivos.
  */
 const route = useRoute()
-const router = useRouter()
 const folders = useFoldersStore()
 const spec = useSpecStore()
 const ui = useUiStore()
@@ -74,10 +73,6 @@ watch(view, () => {
   docVersion.value += 1
   now.value = new Date()
 })
-
-function openSession(sessionId: string): void {
-  void router.push(`/sesion/${sessionId}`)
-}
 </script>
 
 <template>
@@ -101,6 +96,20 @@ function openSession(sessionId: string): void {
               {{ folder.spec.dir }}
             </p>
           </div>
+          <button
+            v-if="view && !view.missing"
+            type="button"
+            class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-item border border-border px-3 text-sm transition-colors duration-150 hover:bg-surface-hover"
+            :title="
+              planChat
+                ? t('Abrir el chat de planificación')
+                : t('Nuevo chat en esta carpeta para revisar el plan')
+            "
+            @click="spec.replan(folder.id)"
+          >
+            <RefreshCw :size="14" :stroke-width="1.75" aria-hidden="true" />
+            {{ t('Replanificar') }}
+          </button>
         </header>
 
         <!-- Cargando: esqueleto con la forma de la vista. -->
@@ -158,7 +167,7 @@ function openSession(sessionId: string): void {
             v-if="planChat"
             type="button"
             class="flex min-h-10 items-center gap-2 rounded-item border border-border px-3 py-2 text-left text-sm transition-colors duration-150 hover:bg-surface-hover"
-            @click="openSession(planChat.sessionId)"
+            @click="spec.openChat(planChat.sessionId)"
           >
             <MessageSquare
               :size="16"
@@ -211,11 +220,48 @@ function openSession(sessionId: string): void {
             <ul class="flex flex-col">
               <MotionList>
                 <li v-for="task in group.tasks" :key="task.n">
-                  <SpecTaskRow :task="task" :chats="chats.byTask.get(task.n)?.length ?? 0" />
+                  <SpecTaskRow
+                    :task="task"
+                    :chats="chats.byTask.get(task.n) ?? []"
+                    :now="now"
+                    @start="spec.startTask(folder.id, task)"
+                    @open="spec.openChat"
+                  />
                 </li>
               </MotionList>
             </ul>
           </section>
+
+          <details v-if="chats.orphans.length > 0" class="text-sm">
+            <summary class="cursor-default px-2 text-muted">
+              {{ t('Chats de tareas quitadas del plan ({n})', { n: chats.orphans.length }) }}
+            </summary>
+            <ul class="mt-1 flex flex-col">
+              <li v-for="item in chats.orphans" :key="item.sessionId">
+                <button
+                  type="button"
+                  class="flex min-h-9 w-full items-center gap-2 rounded-item px-2 py-1 text-left transition-colors duration-150 hover:bg-surface-hover"
+                  @click="spec.openChat(item.sessionId)"
+                >
+                  <MessageSquare
+                    :size="16"
+                    :stroke-width="1.75"
+                    class="shrink-0 text-muted"
+                    aria-hidden="true"
+                  />
+                  <span
+                    v-if="item.sdd?.role === 'task'"
+                    class="w-8 shrink-0 text-muted tabular-nums"
+                    >{{ item.sdd.n }}</span
+                  >
+                  <span class="min-w-0 flex-1 truncate" :title="item.title">{{ item.title }}</span>
+                  <span v-if="item.updatedAt" class="shrink-0 text-xs text-muted">
+                    {{ relativeTime(item.updatedAt, now) }}
+                  </span>
+                </button>
+              </li>
+            </ul>
+          </details>
         </template>
 
         <SpecDocDialog v-model="doc" :project-id="folder.projectId" :version="docVersion" />

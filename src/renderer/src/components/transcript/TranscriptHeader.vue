@@ -40,6 +40,7 @@ import { isLive } from '../../lib/live'
 import { formatTokens, totalTokens } from '../../lib/tokens'
 import { useFoldersStore } from '../../stores/folders'
 import TagChips from '../sessions/TagChips.vue'
+import TaskChip from '../spec/TaskChip.vue'
 import TokenBreakdown from '../sessions/TokenBreakdown.vue'
 import IconButton from '../ui/IconButton.vue'
 import SessionDetails from './SessionDetails.vue'
@@ -146,6 +147,10 @@ const menuItem =
               <ListChecks :size="12" :stroke-width="1.75" aria-hidden="true" />
               SDD
             </span>
+          </template>
+          <template v-else-if="detail.sdd?.role === 'task'">
+            <span aria-hidden="true">·</span>
+            <TaskChip :role="detail.sdd" :folder-id="detail.folderId" />
           </template>
           <template v-if="archivedFolder">
             <span aria-hidden="true">·</span>

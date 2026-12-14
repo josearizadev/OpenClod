@@ -1398,6 +1398,21 @@ export const en = {
     'Each task is an unindented checkbox with its number: “- [ ] **1. Title**”.',
   'Aún no hay tareas: aparecerán cuando se escriba tasks.md.':
     'No tasks yet: they’ll show up once tasks.md is written.',
+  'Implementa la tarea {n} («{title}») de {dir}/tasks.md. La spec está en {dir}/requirements.md y {dir}/design.md.':
+    'Implement task {n} (“{title}”) from {dir}/tasks.md. The spec is in {dir}/requirements.md and {dir}/design.md.',
+  'Revisa el plan de {dir} y actualízalo: ': 'Review the plan in {dir} and update it: ',
+  Replanificar: 'Replan',
+  'Abrir el chat de planificación': 'Open the planning chat',
+  'Nuevo chat en esta carpeta para revisar el plan': 'New chat in this folder to review the plan',
+  'Abrir el chat de la tarea {n}': 'Open the chat for task {n}',
+  'Empezar la tarea {n} en un chat nuevo': 'Start task {n} in a new chat',
+  'Acciones de la tarea {n}': 'Actions for task {n}',
+  'Nuevo chat para esta tarea': 'New chat for this task',
+  'Chats de la tarea': 'Chats for this task',
+  'Chats de tareas quitadas del plan ({n})': 'Chats for tasks removed from the plan ({n})',
+  'Tarea {n} · {title}': 'Task {n} · {title}',
+  'Tarea quitada del plan · {title}': 'Task removed from the plan · {title}',
+  '{task} — ver la spec': '{task} — view the spec',
   'Esta carpeta no está enlazada a ninguna spec.': "This folder isn't linked to any spec.",
   'Spec no encontrada': 'Spec not found',
   'La carpeta de la spec no existe o no se puede leer. Sus sesiones siguen aquí.':

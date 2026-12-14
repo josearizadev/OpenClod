@@ -280,10 +280,15 @@ export const useFoldersStore = defineStore('folders', () => {
       ui.nextSdd = null
     }
   )
-  // La tarea SDD pendiente es de la carpeta destino: sin ella no queda enlace.
-  watch(nextFolderId, () => {
-    if (ui.nextSdd?.role === 'task') ui.nextSdd = null
-  })
+  // La tarea SDD pendiente es de la carpeta destino: sin ella no queda enlace. Síncrono: quien
+  // empieza una tarea pone la carpeta y justo después la tarea.
+  watch(
+    nextFolderId,
+    () => {
+      if (ui.nextSdd?.role === 'task') ui.nextSdd = null
+    },
+    { flush: 'sync' }
+  )
 
   function newSessionIn(folderId: string): void {
     nextFolderId.value = folderId
