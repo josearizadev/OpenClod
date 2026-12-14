@@ -3,6 +3,7 @@ import { FileAccessError, resolveRoot, type RootDeps } from '../services/file-ac
 import { logger } from '../services/logger'
 import {
   ProjectSettingsError,
+  withChromePref,
   readProjectSettings,
   writeProjectSettings
 } from '../services/project-settings'
@@ -53,9 +54,6 @@ export function registerProjectSettingsIpc(deps: RootDeps & { store: AppStore })
     const state = deps.store.get()
     if (!state.projects.some((p) => p.id === projectId))
       throw new IpcError('NOT_FOUND', t('El proyecto ya no existe'))
-    const prefs = { ...state.projectPrefs }
-    if (enabled) prefs[projectId] = { chrome: true }
-    else delete prefs[projectId]
-    deps.store.set({ projectPrefs: prefs })
+    deps.store.set({ projectPrefs: withChromePref(state.projectPrefs, projectId, enabled) })
   })
 }

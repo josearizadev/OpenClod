@@ -2,6 +2,7 @@ import { z } from 'zod'
 import type { MessageKey } from './i18n'
 import type { LimitWindow } from './usage'
 import type { TranscriptItem } from './sessions'
+import { SddRoleSchema } from './spec'
 
 /**
  * Chat con Claude Code. Lo comparten el main (que traduce los mensajes del
@@ -282,7 +283,9 @@ export const ChatStartInputSchema = z
     /** Carpeta de sesiones donde nace la sesión. */
     folderId: z.string().uuid().optional(),
     /** `false`: sin el contexto del proyecto ni el de la carpeta. */
-    context: z.boolean().optional()
+    context: z.boolean().optional(),
+    /** Modo SDD: planificar una spec o hacer una de sus tareas. */
+    sdd: SddRoleSchema.optional()
   })
   .strict()
   .refine(hasContent, EMPTY)

@@ -225,6 +225,8 @@ function metaWith(
   if (folderId) next.folderId = folderId
   const tags = patch.tags === undefined ? (current?.tags ?? []) : normalizeTags(patch.tags)
   if (tags.length > 0) next.tags = tags
+  // El papel SDD lo pone el chat al nacer la sesión: otros cambios no lo quitan.
+  if (current?.sdd) next.sdd = current.sdd
   const rest = Object.fromEntries(Object.entries(all).filter(([key]) => key !== conversationId))
   return Object.keys(next).length > 0
     ? { ...rest, [conversationId]: { ...next, updatedAt: at } }

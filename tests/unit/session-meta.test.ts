@@ -79,6 +79,19 @@ describe('datos propios de las sesiones', () => {
     expect(service.session(CONTINUATION)?.title).toBe('Otro')
   })
 
+  it('cambiar otros datos no quita el papel SDD de la sesión', async () => {
+    const { store, service } = await setup()
+    const sdd = { role: 'task' as const, n: '2', title: 'Lector' }
+    store.set({ sessionMeta: { [ORIGIN]: { sdd, updatedAt: '2026-10-14T11:00:00.000Z' } } })
+    service.update({ sessionId: CONTINUATION, title: 'Tarea 2' })
+    service.update({ sessionId: CONTINUATION, title: null, favorite: true })
+    expect(store.get().sessionMeta[ORIGIN]).toEqual({
+      favorite: true,
+      sdd,
+      updatedAt: '2026-10-14T12:00:00.000Z'
+    })
+  })
+
   it('título vacío, solo espacios o null vuelve al calculado', async () => {
     const { store, service } = await setup()
     const original = service.session(NUBE_RECENT)

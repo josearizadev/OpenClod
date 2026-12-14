@@ -1,0 +1,82 @@
+import { z } from 'zod'
+
+/**
+ * Modo SDD: una spec es una carpeta con `requirements.md`, `design.md` y `tasks.md` dentro de la
+ * carpeta de specs del proyecto. La app solo la lee; estos tipos son lo que sale del lector.
+ */
+
+/** Carpeta de specs por defecto, relativa a la carpeta del proyecto. */
+export const DEFAULT_SPECS_DIR = 'docs/specs'
+
+/** Caracteres que Windows no admite en un nombre (más los de control). */
+// eslint-disable-next-line no-control-regex
+const BAD_CHARS = /[<>:"|?*\\\x00-\x1f]/
+
+/** `true` si `dir` es una ruta relativa con `/`, sin `.`/`..`, sin unidad ni segmentos vacíos. */
+export function isSafeRelativeDir(dir: string): boolean {
+  if (dir.length === 0 || dir.length > 512 || BAD_CHARS.test(dir)) return false
+  return dir.split('/').every((part) => part !== '' && part !== '.' && part !== '..')
+}
+
+/** Ruta relativa a la carpeta del proyecto: `docs/specs` o `docs/specs/33-modo-sdd`. */
+export const SpecDirSchema = z
+  .string()
+  .max(512)
+  .refine(isSafeRelativeDir, { message: 'Ruta no válida: relativa, con «/» y sin «..».' })
+
+/** Número de tarea tal cual en el archivo: `4` o `2.3`. */
+export const TaskNumberSchema = z
+  .string()
+  .max(20)
+  .regex(/^\d+(\.\d+)*$/)
+
+/** Papel de una sesión en una carpeta SDD: la que planifica o la de una tarea. */
+export const SddRoleSchema = z.discriminatedUnion('role', [
+  z.object({ role: z.literal('plan') }).strict(),
+  z
+    .object({
+      role: z.literal('task'),
+      n: TaskNumberSchema,
+      /** Título al empezar la tarea: sirve para volver a enlazarla si cambia de número. */
+      title: z.string().max(300)
+    })
+    .strict()
+])
+export type SddRole = z.infer<typeof SddRoleSchema>
+
+export type StageKey = 'requirements' | 'design' | 'tasks' | 'implementation'
+export type StageState = 'pending' | 'draft' | 'written' | 'approved' | 'in-progress' | 'done'
+
+export interface SpecStage {
+  key: StageKey
+  state: StageState
+  /** Texto de la línea «Estado» sin el emoji (p. ej. «Aprobado (2026-12-04)»). */
+  label?: string
+  /** Relativa a la carpeta del proyecto; solo en las etapas de documento que existen. */
+  file?: string
+}
+
+export interface SpecTask {
+  /** `4` o `2.3`, tal cual en el archivo. */
+  n: string
+  title: string
+  done: boolean
+  /** Índice del bloque `##` en `SpecView.blocks`; −1 si va antes del primero. */
+  block: number
+  /** Línea en `tasks.md` (desde 1). */
+  line: number
+}
+
+export interface SpecView {
+  /** Relativa a la carpeta del proyecto, con `/`. */
+  dir: string
+  title: string
+  /** Siempre las cuatro, en orden. */
+  stages: SpecStage[]
+  blocks: string[]
+  tasks: SpecTask[]
+  /** `tasks.md` existe pero no tiene ninguna tarea reconocible. */
+  tasksUnreadable: boolean
+  /** La carpeta no existe o no se puede leer. */
+  missing: boolean
+}

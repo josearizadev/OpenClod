@@ -1,5 +1,6 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
+import type { ProjectPrefs } from '../../shared/types'
 import type {
   ProjectSettings,
   ProjectSettingsPatch,
@@ -190,4 +191,20 @@ export async function writeProjectSettings(
     throw error
   }
   return { ok: true, settings: await readProjectSettings(root, claudeDir, chrome) }
+}
+
+/**
+ * Preferencias de la app de todos los proyectos con «Claude en Chrome» cambiado en `projectId`.
+ * Conserva el resto de preferencias del proyecto y quita la entrada si se queda vacía.
+ */
+export function withChromePref(
+  prefs: Record<string, ProjectPrefs>,
+  projectId: string,
+  enabled: boolean
+): Record<string, ProjectPrefs> {
+  const next: ProjectPrefs = { ...prefs[projectId] }
+  if (enabled) next.chrome = true
+  else delete next.chrome
+  const others = Object.fromEntries(Object.entries(prefs).filter(([id]) => id !== projectId))
+  return Object.keys(next).length > 0 ? { ...others, [projectId]: next } : others
 }

@@ -4,6 +4,7 @@ import { SearchScopeSchema } from './search'
 import { ChatCommandSchema, ChatModelSchema, SavedChatModeSchema } from './chat'
 import { LanguageSchema } from './i18n'
 import { TAG_COUNT, TAG_MAX } from './tags'
+import { SddRoleSchema, SpecDirSchema } from './spec'
 
 /** Preferencia de tema. `system` sigue el tema del sistema operativo. */
 export const ThemeSchema = z.enum(['system', 'light', 'dark'])
@@ -230,6 +231,8 @@ export const SessionMetaSchema = z.object({
   folderId: z.string().uuid().optional(),
   /** Etiquetas del usuario, normalizadas (`normalizeTags`); sin etiquetas no hay campo. */
   tags: z.array(TagSchema).max(TAG_COUNT).optional(),
+  /** Modo SDD: sesión de planificación o de una tarea de la spec de su carpeta. */
+  sdd: SddRoleSchema.optional(),
   /** ISO de la última modificación. */
   updatedAt: z.string()
 })
@@ -255,11 +258,20 @@ export const SessionFolderSchema = z.object({
   /** Favorita: la lista la pone en «Favoritas», arriba de todo. */
   favorite: z.literal(true).optional(),
   /** Etiquetas del usuario; no se mandan a Claude Code. */
-  tags: z.array(TagSchema).max(TAG_COUNT).optional()
+  tags: z.array(TagSchema).max(TAG_COUNT).optional(),
+  /** Carpeta SDD: la spec que sigue, relativa a la carpeta del proyecto. */
+  spec: z.object({ dir: SpecDirSchema }).strict().optional()
 })
 export type SessionFolder = z.infer<typeof SessionFolderSchema>
 
-const ProjectPrefsSchema = z.object({ chrome: z.boolean() }).strict()
+const ProjectPrefsSchema = z
+  .object({
+    /** Claude en Chrome en las sesiones del proyecto; sin campo, apagado. */
+    chrome: z.boolean().optional(),
+    /** Carpeta de specs del modo SDD; sin campo, `DEFAULT_SPECS_DIR`. */
+    specsDir: SpecDirSchema.optional()
+  })
+  .strict()
 export type ProjectPrefs = z.infer<typeof ProjectPrefsSchema>
 
 /**
