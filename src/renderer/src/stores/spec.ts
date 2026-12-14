@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
-import { shallowRef, triggerRef, watch } from 'vue'
+import { ref, shallowRef, triggerRef, watch } from 'vue'
 import type { SessionListItem } from '../../../shared/projects'
+import type { SessionFolder } from '../../../shared/types'
 import type { SddRole, SpecCreatedEvent, SpecTask, SpecView } from '../../../shared/spec'
 import { t } from '../i18n'
 import { linkChats, progressOf, type SpecChats } from '../lib/spec-links'
@@ -80,6 +81,7 @@ export const useSpecStore = defineStore('spec', () => {
       generation += 1
       pending.clear()
       views.value = new Map()
+      picker.value = null
     }
   )
 
@@ -91,6 +93,50 @@ export const useSpecStore = defineStore('spec', () => {
       // Borra solo la carpeta: la spec no se toca y la sesión vuelve a la lista del proyecto.
       action: { label: t('Deshacer'), run: () => void folders.remove(event.folder.id) }
     })
+  }
+
+  // --- Enlazar carpetas a specs ---------------------------------------------
+  /**
+   * Diálogo de elegir spec: crear una carpeta SDD («Nueva carpeta SDD…») o enlazar una carpeta
+   * existente a otra spec.
+   */
+  const picker = ref<{ mode: 'create' } | { mode: 'relink'; folderId: string } | null>(null)
+
+  function fail(message: string): void {
+    ui.toast(message, { tone: 'danger' })
+  }
+
+  /** Carpeta SDD de una spec de la carpeta de specs; si ya la tiene, la misma. */
+  async function createFolder(dir: string): Promise<SessionFolder | null> {
+    const projectId = projects.activeId
+    if (!projectId) return null
+    const result = await window.api.spec.createFolder(projectId, dir)
+    if (!result.ok) {
+      fail(result.error.message)
+      return null
+    }
+    await folders.load()
+    void load(result.data.id)
+    return result.data
+  }
+
+  /** Enlaza la carpeta a otra spec o, con `null`, la convierte en carpeta normal. */
+  async function relink(folderId: string, dir: string | null): Promise<boolean> {
+    const before = folders.byId(folderId)?.spec?.dir ?? null
+    const result = await window.api.spec.relink(folderId, dir)
+    if (!result.ok) {
+      fail(result.error.message)
+      return false
+    }
+    set(folderId, null)
+    await folders.load()
+    if (dir) void load(folderId)
+    // Convertirla no toca sus sesiones ni la spec: se puede volver a enlazar.
+    else if (before)
+      ui.toast(t('«{name}» ya es una carpeta normal', { name: result.data.name }), {
+        action: { label: t('Deshacer'), run: () => void relink(folderId, before) }
+      })
+    return true
   }
 
   /**
@@ -156,6 +202,9 @@ export const useSpecStore = defineStore('spec', () => {
     startTask,
     replan,
     openChat,
+    picker,
+    createFolder,
+    relink,
     init
   }
 })

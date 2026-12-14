@@ -1413,6 +1413,32 @@ export const en = {
   'Tarea {n} · {title}': 'Task {n} · {title}',
   'Tarea quitada del plan · {title}': 'Task removed from the plan · {title}',
   '{task} — ver la spec': '{task} — view the spec',
+  'Nueva carpeta SDD…': 'New SDD folder…',
+  'Nueva carpeta SDD': 'New SDD folder',
+  'Enlazar «{name}» a otra spec': 'Link “{name}” to another spec',
+  'Sus sesiones se quedan en la carpeta; la vista pasa a seguir la spec elegida.':
+    'Its sessions stay in the folder; the view will follow the chosen spec.',
+  'Elige una spec de {dir}: su carpeta reunirá el plan y los chats de sus tareas.':
+    'Pick a spec from {dir}: its folder will gather the plan and the chats for its tasks.',
+  'No hay specs en {dir}. Puedes cambiar la carpeta en los Ajustes del proyecto.':
+    'There are no specs in {dir}. You can change the folder in Project settings.',
+  'Ya tiene carpeta': 'Already has a folder',
+  Enlazar: 'Link',
+  'Crear carpeta': 'Create folder',
+  'Acciones de la carpeta SDD': 'SDD folder actions',
+  'Enlazar a otra spec…': 'Link to another spec…',
+  'Enlazar a una spec…': 'Link to a spec…',
+  'Convertir en carpeta normal': 'Turn into a regular folder',
+  '«{name}» ya es una carpeta normal': '“{name}” is now a regular folder',
+  'Modo SDD': 'SDD mode',
+  'Dónde están las specs del proyecto: ahí se crean las nuevas al planificar y de ahí salen las carpetas SDD.':
+    "Where the project's specs live: new ones are created there when planning, and SDD folders come from there.",
+  'Carpeta de specs': 'Specs folder',
+  Restablecer: 'Reset',
+  'Relativa a la carpeta del proyecto. Por defecto, {dir}.':
+    "Relative to the project's folder. By default, {dir}.",
+  'Escribe una ruta dentro de la carpeta del proyecto, relativa y sin «..» (p. ej. docs/specs).':
+    "Enter a relative path inside the project's folder, without “..” (e.g. docs/specs).",
   'Esta carpeta no está enlazada a ninguna spec.': "This folder isn't linked to any spec.",
   'Spec no encontrada': 'Spec not found',
   'La carpeta de la spec no existe o no se puede leer. Sus sesiones siguen aquí.':

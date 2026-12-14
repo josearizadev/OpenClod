@@ -1,9 +1,27 @@
 <script setup lang="ts">
 import { t } from '../i18n'
-import { ClipboardList, FileText, MessageSquare, RefreshCw, TriangleAlert } from 'lucide-vue-next'
+import {
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuPortal,
+  DropdownMenuRoot,
+  DropdownMenuTrigger
+} from 'reka-ui'
+import {
+  ClipboardList,
+  Ellipsis,
+  FileText,
+  FolderOpen,
+  Link2,
+  MessageSquare,
+  RefreshCw,
+  SquarePen,
+  TriangleAlert
+} from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import type { SpecTask } from '../../../shared/spec'
+import IconButton from '../components/ui/IconButton.vue'
 import SpecDocDialog from '../components/spec/SpecDocDialog.vue'
 import SpecStages from '../components/spec/SpecStages.vue'
 import SpecTaskRow from '../components/spec/SpecTaskRow.vue'
@@ -73,15 +91,29 @@ watch(view, () => {
   docVersion.value += 1
   now.value = new Date()
 })
+
+// --- Enlace con la spec ---------------------------------------------------------
+function relinkTo(id: string): void {
+  spec.picker = { mode: 'relink', folderId: id }
+}
+
+const action =
+  'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-item border border-border px-3 transition-colors duration-150 hover:bg-surface-hover'
+const menuItem =
+  'flex h-8 cursor-default items-center gap-2 rounded-item px-2 text-sm outline-none select-none data-[highlighted]:bg-surface-hover'
 </script>
 
 <template>
   <div class="h-full overflow-y-auto px-6 py-8">
     <div class="mx-auto flex max-w-chat flex-col gap-6">
       <p v-if="!folder" class="text-sm text-muted">{{ t('Carpeta no encontrada') }}</p>
-      <p v-else-if="!folder.spec" class="text-sm text-muted">
-        {{ t('Esta carpeta no está enlazada a ninguna spec.') }}
-      </p>
+      <div v-else-if="!folder.spec" class="flex flex-col items-start gap-3 text-sm">
+        <p class="text-muted">{{ t('Esta carpeta no está enlazada a ninguna spec.') }}</p>
+        <button type="button" :class="action" @click="relinkTo(folder.id)">
+          <Link2 :size="14" :stroke-width="1.75" aria-hidden="true" />
+          {{ t('Enlazar a una spec…') }}
+        </button>
+      </div>
       <template v-else>
         <header class="flex items-start gap-3">
           <ClipboardList
@@ -110,6 +142,32 @@ watch(view, () => {
             <RefreshCw :size="14" :stroke-width="1.75" aria-hidden="true" />
             {{ t('Replanificar') }}
           </button>
+          <DropdownMenuRoot>
+            <DropdownMenuTrigger as-child>
+              <IconButton :icon="Ellipsis" :label="t('Acciones de la carpeta SDD')" />
+            </DropdownMenuTrigger>
+            <DropdownMenuPortal>
+              <DropdownMenuContent
+                align="end"
+                :side-offset="4"
+                :collision-padding="8"
+                class="z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-float"
+              >
+                <DropdownMenuItem :class="menuItem" @select="folders.newSessionIn(folder.id)">
+                  <SquarePen :size="16" :stroke-width="1.75" aria-hidden="true" />
+                  {{ t('Nueva sesión en esta carpeta') }}
+                </DropdownMenuItem>
+                <DropdownMenuItem :class="menuItem" @select="relinkTo(folder.id)">
+                  <Link2 :size="16" :stroke-width="1.75" aria-hidden="true" />
+                  {{ t('Enlazar a otra spec…') }}
+                </DropdownMenuItem>
+                <DropdownMenuItem :class="menuItem" @select="spec.relink(folder.id, null)">
+                  <FolderOpen :size="16" :stroke-width="1.75" aria-hidden="true" />
+                  {{ t('Convertir en carpeta normal') }}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenuPortal>
+          </DropdownMenuRoot>
         </header>
 
         <!-- Cargando: esqueleto con la forma de la vista. -->
@@ -139,6 +197,16 @@ watch(view, () => {
           <p class="text-muted">
             {{ t('La carpeta de la spec no existe o no se puede leer. Sus sesiones siguen aquí.') }}
           </p>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" :class="action" @click="relinkTo(folder.id)">
+              <Link2 :size="14" :stroke-width="1.75" aria-hidden="true" />
+              {{ t('Enlazar a otra spec…') }}
+            </button>
+            <button type="button" :class="action" @click="spec.relink(folder.id, null)">
+              <FolderOpen :size="14" :stroke-width="1.75" aria-hidden="true" />
+              {{ t('Convertir en carpeta normal') }}
+            </button>
+          </div>
         </div>
 
         <template v-else>

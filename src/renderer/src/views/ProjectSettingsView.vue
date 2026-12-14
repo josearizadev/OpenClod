@@ -17,6 +17,7 @@ import {
   type RuleKind,
   type RulePreset
 } from '../../../shared/project-settings'
+import { DEFAULT_SPECS_DIR, isSafeRelativeDir } from '../../../shared/spec'
 import SettingRow from '../components/settings/SettingRow.vue'
 import SettingSwitch from '../components/settings/SettingSwitch.vue'
 import { useProjectsStore } from '../stores/projects'
@@ -255,6 +256,50 @@ const chrome = computed({
     if (settings.value) settings.value = { ...settings.value, chrome: value }
   }
 })
+
+// --- Modo SDD ---------------------------------------------------------------------
+
+/** Carpeta de specs escrita; se guarda al enviar (o al salir del campo). */
+const specsInput = ref('')
+const specsError = ref<string | null>(null)
+watch(
+  () => settings.value?.specsDir,
+  (dir) => {
+    specsInput.value = dir ?? DEFAULT_SPECS_DIR
+    specsError.value = null
+  },
+  { immediate: true }
+)
+
+async function saveSpecsDir(): Promise<void> {
+  // Se admiten «\» y «/» al final, como se copian del explorador.
+  const dir = specsInput.value.trim().replace(/\\/g, '/').replace(/\/+$/, '')
+  if (dir === (settings.value?.specsDir ?? DEFAULT_SPECS_DIR)) {
+    specsInput.value = dir
+    return
+  }
+  if (!isSafeRelativeDir(dir)) {
+    specsError.value = t(
+      'Escribe una ruta dentro de la carpeta del proyecto, relativa y sin «..» (p. ej. docs/specs).'
+    )
+    return
+  }
+  specsError.value = null
+  const result = await window.api.projectSettings.setSpecsDir(
+    projectId.value,
+    dir === DEFAULT_SPECS_DIR ? null : dir
+  )
+  if (!result.ok) {
+    specsError.value = result.error.message
+    return
+  }
+  if (settings.value) settings.value = { ...settings.value, specsDir: dir }
+}
+
+function resetSpecsDir(): void {
+  specsInput.value = DEFAULT_SPECS_DIR
+  void saveSpecsDir()
+}
 
 const sectionTitle = 'mb-1 font-serif text-lg'
 const section =
@@ -524,6 +569,50 @@ const select = 'h-8 rounded-item border border-border bg-surface px-2 text-sm di
             <SettingSwitch id="proyecto-chrome-switch" v-model="chrome" />
           </SettingRow>
         </div>
+      </section>
+
+      <section aria-labelledby="proyecto-sdd">
+        <h2 id="proyecto-sdd" :class="sectionTitle">{{ t('Modo SDD') }}</h2>
+        <p class="mb-2 text-xs text-muted">
+          {{
+            t(
+              'Dónde están las specs del proyecto: ahí se crean las nuevas al planificar y de ahí salen las carpetas SDD.'
+            )
+          }}
+        </p>
+        <form :class="section" class="flex flex-col gap-2 py-3" @submit.prevent="saveSpecsDir">
+          <label for="proyecto-specs" class="text-sm">{{ t('Carpeta de specs') }}</label>
+          <div class="flex gap-2">
+            <input
+              id="proyecto-specs"
+              v-model="specsInput"
+              type="text"
+              spellcheck="false"
+              maxlength="512"
+              :placeholder="DEFAULT_SPECS_DIR"
+              :aria-invalid="specsError ? 'true' : undefined"
+              class="h-8 min-w-0 flex-1 rounded-item border border-border bg-surface px-2 font-mono text-xs outline-none focus-visible:border-accent"
+              @input="specsError = null"
+              @blur="saveSpecsDir"
+            />
+            <button
+              v-if="(settings.specsDir ?? DEFAULT_SPECS_DIR) !== DEFAULT_SPECS_DIR"
+              type="button"
+              class="h-8 shrink-0 rounded-item border border-border px-3 text-sm transition-colors duration-150 hover:bg-surface-hover"
+              @click="resetSpecsDir"
+            >
+              {{ t('Restablecer') }}
+            </button>
+          </div>
+          <p class="text-xs text-muted">
+            {{
+              t('Relativa a la carpeta del proyecto. Por defecto, {dir}.', {
+                dir: DEFAULT_SPECS_DIR
+              })
+            }}
+          </p>
+          <p v-if="specsError" class="text-sm text-danger" role="alert">{{ specsError }}</p>
+        </form>
       </section>
     </template>
   </div>

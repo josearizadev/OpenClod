@@ -7,9 +7,17 @@ import {
   DropdownMenuRoot,
   DropdownMenuTrigger
 } from 'reka-ui'
-import { BookText, Palette, ScrollText, Settings2, SlidersHorizontal } from 'lucide-vue-next'
+import {
+  BookText,
+  ClipboardList,
+  Palette,
+  ScrollText,
+  Settings2,
+  SlidersHorizontal
+} from 'lucide-vue-next'
 import { useRouter } from 'vue-router'
 import { useProjectsStore } from '../../stores/projects'
+import { useSpecStore } from '../../stores/spec'
 
 /**
  * Botón junto al selector de proyecto: personalizarlo, sus instrucciones, su contexto de OpenClod y
@@ -18,6 +26,7 @@ import { useProjectsStore } from '../../stores/projects'
  */
 const projects = useProjectsStore()
 const router = useRouter()
+const spec = useSpecStore()
 
 function go(section: 'instrucciones' | 'contexto' | 'ajustes'): void {
   if (projects.activeId) void router.push(`/proyecto/${projects.activeId}/${section}`)
@@ -60,6 +69,14 @@ const itemClass =
         <DropdownMenuItem :class="itemClass" @select="go('contexto')">
           <BookText :size="16" :stroke-width="1.75" class="shrink-0" />
           <span class="flex-1">{{ t('Contexto del proyecto') }}</span>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          v-if="projects.active?.kind !== 'computer'"
+          :class="itemClass"
+          @select="spec.picker = { mode: 'create' }"
+        >
+          <ClipboardList :size="16" :stroke-width="1.75" class="shrink-0" />
+          <span class="flex-1">{{ t('Nueva carpeta SDD…') }}</span>
         </DropdownMenuItem>
         <DropdownMenuItem
           v-if="projects.active?.kind !== 'computer'"

@@ -16,6 +16,7 @@ import SessionTagsDialog from './components/sessions/SessionTagsDialog.vue'
 import FolderDialog from './components/sessions/FolderDialog.vue'
 import FolderRemoveDialog from './components/sessions/FolderRemoveDialog.vue'
 import RemoveSelectionDialog from './components/sessions/RemoveSelectionDialog.vue'
+import NewSpecFolderDialog from './components/spec/NewSpecFolderDialog.vue'
 import AboutDialog from './components/ui/AboutDialog.vue'
 import AppToast from './components/ui/AppToast.vue'
 import EditContextMenu from './components/ui/EditContextMenu.vue'
@@ -264,6 +265,7 @@ onBeforeUnmount(() => {
     <FolderDialog />
     <FolderRemoveDialog />
     <RemoveSelectionDialog />
+    <NewSpecFolderDialog />
     <SearchDialog />
     <AppToast />
     <EditContextMenu />
