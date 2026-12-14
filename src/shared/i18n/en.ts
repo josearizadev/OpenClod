@@ -69,6 +69,42 @@ export const en = {
   'No se pudo obtener una respuesta con el formato pedido.':
     "Couldn't get a response in the requested format.",
 
+  // --- Main: IA local ---
+  Personalizado: 'Custom',
+  'Ollama no acepta el tamaño de contexto por esta API: fíjalo en el modelo (num_ctx) o con OLLAMA_CONTEXT_LENGTH.':
+    "Ollama doesn't accept the context size through this API: set it on the model (num_ctx) or with OLLAMA_CONTEXT_LENGTH.",
+  'Arranca llama-server con --jinja para que el modelo pueda usar herramientas.':
+    'Start llama-server with --jinja so the model can use tools.',
+  'Este sistema no permite guardar claves cifradas, así que la clave no se ha guardado.':
+    "This system can't store encrypted keys, so the key wasn't saved.",
+  'Sin probar': 'Not tested',
+  'Servidor accesible · {n} modelos': 'Server reachable · {n} models',
+  'El servidor no está encendido o el puerto no es ese.':
+    "The server isn't running or that isn't its port.",
+  'El servidor no responde a tiempo.': "The server didn't respond in time.",
+  'El servidor pide una clave o la clave no es válida.':
+    'The server requires a key or the key is not valid.',
+  'Error {status} del servidor.': 'Server error {status}.',
+  'Error {status} del servidor: {detail}': 'Server error {status}: {detail}',
+  'Lo que responde no parece un servidor compatible con OpenAI.':
+    "Whatever is answering doesn't look like an OpenAI-compatible server.",
+  'Prueba cancelada.': 'Test cancelled.',
+  'Modelo disponible': 'Model available',
+  'El modelo no está en la lista; LM Studio lo cargará al usarlo si está descargado.':
+    "The model isn't listed; LM Studio will load it when used if it's downloaded.",
+  'El servidor no tiene el modelo «{model}».': "The server doesn't have the model “{model}”.",
+  'Responde en {s} s': 'Replies in {s} s',
+  'El modelo no ha devuelto texto.': "The model didn't return any text.",
+  'Usa herramientas · {s} s': 'Uses tools · {s} s',
+  'Usa herramientas, aunque las escribe en el texto; OpenClod las reconoce igualmente.':
+    'Uses tools, although it writes them in the text; OpenClod recognizes them anyway.',
+  'El modelo responde pero no usa herramientas: prueba otro modelo.':
+    "The model replies but doesn't use tools: try another model.",
+  'El modelo responde pero no usa herramientas: prueba otro modelo o arranca llama-server con --jinja.':
+    "The model replies but doesn't use tools: try another model or start llama-server with --jinja.",
+  'El modelo intenta usar herramientas, pero los argumentos llegan mal formados.':
+    'The model tries to use tools, but the arguments arrive malformed.',
+
   // --- Main: errores ---
   'El archivo está fuera de la carpeta': 'The file is outside the folder',
   'El archivo ya no existe': 'The file no longer exists',
