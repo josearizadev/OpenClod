@@ -104,6 +104,20 @@ export const en = {
     "The model replies but doesn't use tools: try another model or start llama-server with --jinja.",
   'El modelo intenta usar herramientas, pero los argumentos llegan mal formados.':
     'The model tries to use tools, but the arguments arrive malformed.',
+  'Falta la ruta del archivo.': 'The file path is missing.',
+  'La ruta no es válida.': 'The path is not valid.',
+  '{path} puede tener secretos: no se permite.': '{path} may contain secrets: not allowed.',
+  'No se permite acceder a .git.': 'Accessing .git is not allowed.',
+  '{path} está fuera del proyecto: usa rutas relativas a la raíz del proyecto.':
+    '{path} is outside the project: use paths relative to the project root.',
+  'No se puede escribir fuera de las carpetas permitidas ({dirs}).':
+    'Writing outside the allowed folders ({dirs}) is not allowed.',
+  'No existe el archivo {path}.': 'The file {path} does not exist.',
+  '{path} es una carpeta, no un archivo.': '{path} is a folder, not a file.',
+  '{path} no es un archivo normal.': '{path} is not a regular file.',
+  '{path} pasa de 1 MB: no se permite.': '{path} is larger than 1 MB: not allowed.',
+  '{path} es un archivo binario: no se permite.': '{path} is a binary file: not allowed.',
+  'No se pudo comprobar la ruta {path}.': 'Could not check the path {path}.',
 
   // --- Main: errores ---
   'El archivo está fuera de la carpeta': 'The file is outside the folder',

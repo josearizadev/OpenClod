@@ -37,6 +37,7 @@
     "chokidar": "5.0.0",
     "electron-updater": "6.8.10",
     "node-pty": "1.1.0",
+    "picomatch": "4.0.7",
     "zod": "4.6.7"
   },
   "devDependencies": {
@@ -50,6 +51,7 @@
     "@tanstack/vue-virtual": "3.13.39",
     "@types/better-sqlite3": "9.6.0",
     "@types/node": "^22.19.1",
+    "@types/picomatch": "4.0.3",
     "@vitejs/plugin-vue": "^6.0.2",
     "@xterm/addon-fit": "0.11.0",
     "@xterm/addon-web-links": "0.12.0",
