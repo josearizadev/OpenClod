@@ -189,6 +189,65 @@ export const en = {
   'Un encargo termina y espera tu revisión.': 'A job finishes and awaits your review.',
 
   // --- Ajustes: IA local ---
+  'Activar {name}': 'Turn on {name}',
+  'Añadir comando': 'Add command',
+  'Carpetas de la plantilla': 'Template folders',
+  Comando: 'Command',
+  Comprobaciones: 'Checks',
+  'Con comprobaciones': 'With checks',
+  'Confirmados: se ejecutan al terminar cada encargo.':
+    'Confirmed: they run when each job finishes.',
+  Confirmar: 'Confirm',
+  Descripción: 'Description',
+  'Detectar en package.json': 'Detect in package.json',
+  'Editar {name}': 'Edit {name}',
+  'El Delineante no tiene carpetas permitidas.': 'The Drafter has no allowed folders.',
+  'El nombre es la palabra tras @local: minúsculas, números y guiones, hasta 24 caracteres.':
+    'The name is the word after @local: lowercase letters, numbers and hyphens, up to 24 characters.',
+  'El tiempo máximo va de 5 a 1800 segundos.': 'The time limit goes from 5 to 1800 seconds.',
+  'Eliminar {name}': 'Delete {name}',
+  'Es de serie: puedes recuperarla con «Restaurar plantillas de serie».':
+    "It's built in: you can get it back with “Restore built-in templates”.",
+  'Escribe el comando de «{name}».': 'Enter the command for “{name}”.',
+  'Estos comandos se ejecutarán en tu equipo al terminar cada encargo.':
+    'These commands will run on your computer when each job finishes.',
+  'Hay dos comandos con el mismo nombre.': 'Two commands have the same name.',
+  'Las carpetas del Delineante': "The Drafter's folders",
+  Lint: 'Lint',
+  'No se puede deshacer.': "This can't be undone.",
+  'Nueva plantilla': 'New template',
+  Otro: 'Other',
+  'Pasar las comprobaciones al terminar': 'Run the checks when finished',
+  'Plantillas del Delineante': 'Drafter templates',
+  'Ponle un nombre a cada comando.': 'Give each command a name.',
+  'Propuestos a partir de package.json. Estos comandos se ejecutarán en tu equipo al terminar cada encargo.':
+    'Suggested from package.json. These commands will run on your computer when each job finishes.',
+  'Puede escribir en {dirs}.': 'It can write in {dirs}.',
+  'Restaurar plantillas de serie': 'Restore built-in templates',
+  Restaurar: 'Restore',
+  'Revisa los datos de la plantilla.': "Check the template's settings.",
+  'Se ejecutan en la carpeta del proyecto al terminar un encargo con cambios. Los de tipos y lint se pasan también antes, para separar los errores que ya había.':
+    "They run in the project's folder when a job with changes finishes. Type and lint checks also run before, to tell apart the errors that were already there.",
+  'Se ve en el menú de @local': 'Shown in the @local menu',
+  'Si fallan, el Delineante lo reintenta con los errores nuevos.':
+    'If they fail, the Drafter tries again with the new errors.',
+  'Sin comandos: los encargos no se comprueban.': "No commands: jobs aren't checked.",
+  'Sin descripción': 'No description',
+  'Sin plantillas. Los encargos usarán solo las instrucciones del Delineante.':
+    "No templates. Jobs will use only the Drafter's instructions.",
+  Tests: 'Tests',
+  Tipo: 'Type',
+  'Tipos de encargo del proyecto: escribe @local y su nombre en el chat (p. ej. @local tests …) para usar sus instrucciones.':
+    "The project's job types: type @local and its name in the chat (e.g. @local tests …) to use its instructions.",
+  Tipos: 'Types',
+  'carpetas del Delineante': "Drafter's folders",
+  'package.json no tiene scripts de typecheck, lint ni test. Añádelos a mano.':
+    'package.json has no typecheck, lint or test scripts. Add them by hand.',
+  'sin carpetas': 'no folders',
+  'tests, crud y docs vuelven a su texto original y se añaden si faltan. Tus otras plantillas no cambian.':
+    "tests, crud and docs go back to their original text and are added if missing. Your other templates don't change.",
+  '¿Eliminar la plantilla «{name}»?': 'Delete the template “{name}”?',
+  '¿Restaurar las plantillas de serie?': 'Restore the built-in templates?',
   '. (todo el proyecto)': '. (whole project)',
   'Archivos por encargo': 'Files per job',
   Avanzado: 'Advanced',

@@ -18,8 +18,11 @@ import {
   type RulePreset
 } from '../../../shared/project-settings'
 import { DEFAULT_SPECS_DIR, isSafeRelativeDir } from '../../../shared/spec'
+import ChecksSection from '../components/delineante/ChecksSection.vue'
+import TemplatesSection from '../components/delineante/TemplatesSection.vue'
 import SettingRow from '../components/settings/SettingRow.vue'
 import SettingSwitch from '../components/settings/SettingSwitch.vue'
+import { useDelineanteStore } from '../stores/delineante'
 import { useProjectsStore } from '../stores/projects'
 import { useUiStore } from '../stores/ui'
 
@@ -32,6 +35,7 @@ import { useUiStore } from '../stores/ui'
 const route = useRoute()
 const ui = useUiStore()
 const projects = useProjectsStore()
+const delineante = useDelineanteStore()
 
 const projectId = computed(() => String(route.params['id'] ?? ''))
 const project = computed(() => projects.projects.find((p) => p.id === projectId.value) ?? null)
@@ -52,6 +56,16 @@ async function load(): Promise<void> {
 }
 
 watch(projectId, () => void load())
+
+/** Plantillas y comprobaciones del Delineante; no trabaja en «Mi PC». */
+const withDelineante = computed(() => !!project.value && project.value.kind !== 'computer')
+watch(
+  [projectId, withDelineante],
+  ([id, on]) => {
+    if (on) void delineante.loadProject(id)
+  },
+  { immediate: true }
+)
 // Tras cambiar la carpeta, el archivo personal es el de la ruta nueva.
 watch(
   () => project.value?.path,
@@ -80,6 +94,7 @@ async function relocate(path?: string): Promise<void> {
 onMounted(() => {
   ui.pageTitle = t('Ajustes del proyecto')
   void load()
+  if (!delineante.config) void delineante.load()
 })
 onBeforeUnmount(() => (ui.pageTitle = null))
 
@@ -614,6 +629,11 @@ const select = 'h-8 rounded-item border border-border bg-surface px-2 text-sm di
           <p v-if="specsError" class="text-sm text-danger" role="alert">{{ specsError }}</p>
         </form>
       </section>
+    </template>
+
+    <template v-if="withDelineante">
+      <TemplatesSection :project-id="projectId" />
+      <ChecksSection :project-id="projectId" />
     </template>
   </div>
 </template>
