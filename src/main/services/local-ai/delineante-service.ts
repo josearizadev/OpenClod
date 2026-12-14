@@ -337,7 +337,8 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
     const accepted = job.files.filter((f) => f.decision === 'accepted').length
     job.status =
       accepted === job.files.length ? 'accepted' : accepted === 0 ? 'rejected' : 'partial'
-    job.endedAt = now().toISOString()
+    // `endedAt` es el final del trabajo, no de la revisión: la duración no cuenta la espera.
+    job.endedAt ??= now().toISOString()
     await snapshots.discard(job.files, null)
     await cleanup(job)
   }

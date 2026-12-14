@@ -7,10 +7,11 @@ import { changeCounts } from '../../lib/transcript/files'
 import EditDiff from '../transcript/tools/EditDiff.vue'
 
 /**
- * Diff de un archivo contra `HEAD`: se calcula en el renderer con el
- * mismo `lineDiff` y el mismo componente que los diffs de la sesión.
+ * Diff de un archivo contra `HEAD` o, con `base="copy"`, contra la copia que guardó el Delineante
+ * antes de tocarlo: se calcula en el renderer con el mismo `lineDiff` y el mismo componente que
+ * los diffs de la sesión.
  */
-const props = defineProps<{ diff: FileDiff }>()
+const props = defineProps<{ diff: FileDiff; base?: 'head' | 'copy' }>()
 
 const call = computed<ToolCallView | null>(() => {
   const d = props.diff
@@ -31,16 +32,21 @@ const label = computed(() => {
   if (d.kind !== 'text') return ''
   if (d.before === null) return t('Archivo nuevo')
   if (d.after === null) return t('Archivo borrado')
-  return t('Cambios respecto a HEAD')
+  return props.base === 'copy' ? t('Cambios del Delineante') : t('Cambios respecto a HEAD')
 })
 
 const NOTICE: Partial<Record<FileDiff['kind'], string>> = {
-  unchanged: t('Sin cambios respecto a HEAD.'),
+  unchanged:
+    props.base === 'copy' ? t('Igual que antes del encargo.') : t('Sin cambios respecto a HEAD.'),
+  'no-copy': t('Ya no hay copia de antes del encargo: el archivo se aceptó.'),
   'not-repo': t('Esta carpeta no es un repositorio Git.'),
   binary: t('Archivo binario: no se puede comparar.'),
   'too-large': t('Archivo demasiado grande para compararlo.'),
   secret: t('Diff desactivado: puede contener secretos.'),
-  outside: t('El archivo está fuera de la carpeta de la sesión.')
+  outside:
+    props.base === 'copy'
+      ? t('El archivo está fuera de la carpeta del proyecto.')
+      : t('El archivo está fuera de la carpeta de la sesión.')
 }
 </script>
 

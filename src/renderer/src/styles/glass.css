@@ -50,6 +50,13 @@
   box-shadow: none;
 }
 
+/* Panel derecho superpuesto (ventanas estrechas): `--bg` es transparente, así que lleva su propio
+   cristal para que no se vea el contenido de debajo. */
+:root[data-skin='glass'] .right-panel-overlay {
+  background-color: var(--surface);
+  backdrop-filter: blur(24px) saturate(1.8);
+}
+
 /* ── Tarjetas (`.spot`): tinte, canto especular, borde de 1 px claro y sombra ─────────────
    El reflejo que sigue al ratón son dos capas de fondo blancas (núcleo y halo) centradas en
    --x/--y (useSpotlight). */

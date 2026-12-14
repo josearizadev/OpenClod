@@ -878,7 +878,7 @@ async function setFavorite(value: boolean): Promise<void> {
           :files="files"
           :session-id="id"
           :cwd="transcript.payload?.cwd ?? live?.cwd"
-          :class="overlay ? 'absolute inset-y-0 right-0 z-20 shadow-float' : ''"
+          :class="overlay ? 'right-panel-overlay absolute inset-y-0 right-0 z-20 shadow-float' : ''"
           @close="filesOpen = false"
         />
       </Expand>

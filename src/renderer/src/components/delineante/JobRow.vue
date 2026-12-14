@@ -34,7 +34,9 @@ const files = computed(() =>
       <span class="flex min-w-0 flex-1 flex-col">
         <span class="truncate text-sm">{{ job.title }}</span>
         <span class="flex min-w-0 items-center gap-1.5 text-xs text-muted">
-          <span :class="tone">{{ statusLabel(job.status) }}</span>
+          <span class="shrink-0 whitespace-nowrap" :class="tone">{{
+            statusLabel(job.status)
+          }}</span>
           <template v-if="job.template">
             <span aria-hidden="true">·</span>
             <span class="truncate font-mono">{{ job.template }}</span>

@@ -7,6 +7,7 @@ import { useDelineanteStore } from '../../stores/delineante'
 import { useProjectsStore } from '../../stores/projects'
 import IconButton from '../ui/IconButton.vue'
 import DelineanteAvatar from './DelineanteAvatar.vue'
+import JobDetail from './JobDetail.vue'
 import JobRow from './JobRow.vue'
 import JobRunning from './JobRunning.vue'
 
@@ -24,6 +25,9 @@ const model = computed(() => delineante.connection?.model ?? null)
 const unconfigured = computed(() => delineante.status?.state === 'unconfigured')
 const project = computed(() => projects.active)
 const computer = computed(() => project.value?.kind === 'computer')
+
+// Nombre y modelo: la configuración solo se lee al abrir Ajustes o aquí.
+if (!delineante.config) void delineante.load()
 
 const filter = ref<HistoryFilter>('all')
 const groups = computed(() => groupJobs(delineante.jobs, delineante.status, filter.value))
@@ -135,7 +139,14 @@ const sectionTitle = 'px-2 pt-3 pb-1 text-xs font-medium text-muted'
       <IconButton :icon="X" :label="t('Cerrar el panel del Delineante')" @click="emit('close')" />
     </header>
 
-    <div class="min-h-0 flex-1 overflow-y-auto p-2">
+    <JobDetail
+      v-if="delineante.openJobId && delineante.jobsProject"
+      :project-id="delineante.jobsProject"
+      :job-id="delineante.openJobId"
+      @back="delineante.openJobId = null"
+    />
+
+    <div v-else class="min-h-0 flex-1 overflow-y-auto p-2">
       <div
         v-if="unconfigured"
         class="mb-2 flex flex-col items-start gap-2 rounded-item bg-surface p-3 text-sm"
@@ -231,9 +242,9 @@ const sectionTitle = 'px-2 pt-3 pb-1 text-xs font-medium text-muted'
         </section>
 
         <section :aria-label="t('Historial')">
-          <div class="flex items-center gap-2 px-2 pt-3 pb-1">
+          <div class="flex flex-col gap-1 px-2 pt-3 pb-1">
             <h3 class="text-xs font-medium text-muted">{{ t('Historial') }}</h3>
-            <div class="ml-auto flex flex-wrap gap-0.5" role="radiogroup" :aria-label="t('Filtro')">
+            <div class="flex flex-wrap gap-0.5" role="radiogroup" :aria-label="t('Filtro')">
               <button
                 v-for="f in HISTORY_FILTERS"
                 :key="f.id"
