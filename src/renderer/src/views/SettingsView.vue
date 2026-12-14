@@ -5,6 +5,7 @@ import { computed, onMounted, ref } from 'vue'
 import type { TerminalShells } from '../../../shared/terminal'
 import type { Language } from '../../../shared/i18n'
 import type { NotificationSettings, ShellMenuStatus, SystemInfo } from '../../../shared/types'
+import LocalAiSection from '../components/settings/LocalAiSection.vue'
 import SettingRow from '../components/settings/SettingRow.vue'
 import SettingSwitch from '../components/settings/SettingSwitch.vue'
 import SkinPicker from '../components/ui/SkinPicker.vue'
@@ -253,6 +254,8 @@ const section =
         {{ t('OpenClod solo lee esta carpeta; las sesiones las escribe Claude Code.') }}
       </p>
     </section>
+
+    <LocalAiSection />
 
     <section aria-labelledby="ajustes-terminal">
       <h2 id="ajustes-terminal" :class="sectionTitle">{{ t('Terminal') }}</h2>

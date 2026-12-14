@@ -189,6 +189,101 @@ export const en = {
   'Un encargo termina y espera tu revisión.': 'A job finishes and awaits your review.',
 
   // --- Ajustes: IA local ---
+  '. (todo el proyecto)': '. (whole project)',
+  'Archivos por encargo': 'Files per job',
+  Avanzado: 'Advanced',
+  'Añadir carpeta a {name}': 'Add folder to {name}',
+  'Buscar servidores': 'Find servers',
+  'Cada lectura, búsqueda o edición cuenta como un paso.':
+    'Each read, search or edit counts as one step.',
+  'Carpetas permitidas': 'Allowed folders',
+  'Clave (opcional)': 'Key (optional)',
+  'Clave guardada': 'Key saved',
+  Clave: 'Key',
+  'Con aviso': 'With a warning',
+  'Confirma que el código del proyecto puede salir de este equipo.':
+    "Confirm that the project's code may leave this computer.",
+  'Contexto (tokens)': 'Context (tokens)',
+  Correcto: 'Passed',
+  'Crear perfil': 'Create profile',
+  Dirección: 'Address',
+  Duplicar: 'Duplicate',
+  'Dónde puede escribir en los encargos sin plantilla o con una que no fije las suyas. Puede leer todo el proyecto.':
+    "Where it may write in jobs without a template, or with one that doesn't set its own. It can read the whole project.",
+  'Editar perfil de conexión': 'Edit connection profile',
+  'El Delineante hace encargos acotados (tests, CRUD, documentación) con un modelo de tu equipo. Escribe @local en el chat para encargarle algo.':
+    'The Drafter does well-scoped jobs (tests, CRUD, docs) with a model on your computer. Type @local in the chat to give it a job.',
+  'El contexto va de 4096 a 1048576 tokens.': 'Context goes from 4096 to 1048576 tokens.',
+  'El servidor no responde o no tiene modelos: puedes escribirlo a mano.':
+    "The server isn't answering or has no models: you can type it in.",
+  'El tiempo máximo cuenta mientras el servidor no envía nada.':
+    'The time limit counts while the server sends nothing.',
+  'El tiempo máximo va de 10 a 1800 segundos.': 'The time limit goes from 10 to 1800 seconds.',
+  'Elige de la lista o escribe su nombre': 'Pick from the list or type its name',
+  'Elige o escribe un modelo.': 'Pick or type a model.',
+  'Entiendo que el código saldrá de este equipo': 'I understand the code will leave this computer',
+  'Es el que usa el Delineante: se quedará sin perfil hasta que elijas otro.':
+    'The Drafter uses it: it will have no profile until you choose another.',
+  'Escribe una carpeta del proyecto, relativa y sin «..» (p. ej. src/api).':
+    'Enter a relative folder inside the project, without “..” (e.g. src/api).',
+  'Esta dirección no es de este equipo: el código del proyecto que lea el Delineante saldrá hacia ese servidor.':
+    "This address isn't on this computer: the project code the Drafter reads will be sent to that server.",
+  'Este equipo no permite guardar claves cifradas, así que no se guardará ninguna. Los servidores locales no suelen necesitarla.':
+    "This computer can't store encrypted keys, so none will be saved. Local servers usually don't need one.",
+  Falla: 'Failed',
+  'Guardar y probar': 'Save and test',
+  'IA local': 'Local AI',
+  'La clave guardada se quitará al guardar.': 'The saved key will be removed when you save.',
+  'La dirección no es válida: por ejemplo, http://localhost:1234.':
+    "The address isn't valid: for example, http://localhost:1234.",
+  'La temperatura va de 0 a 2.': 'Temperature goes from 0 to 2.',
+  'Las instrucciones pasan de 8000 caracteres.': 'The instructions are over 8000 characters.',
+  'Llamada a herramienta': 'Tool call',
+  'Los archivos van de 1 a 200.': 'Files go from 1 to 200.',
+  'Los pasos van de 5 a 200.': 'Steps go from 5 to 200.',
+  'Los reintentos van de 0 a 3.': 'Retries go from 0 to 3.',
+  'Los tokens de salida van de 256 a 65536.': 'Output tokens go from 256 to 65536.',
+  'No hay ningún servidor en los puertos de LM Studio (1234), Ollama (11434), llama.cpp (8080) ni vLLM (8000). Arráncalo o crea un perfil a mano.':
+    'No server on the LM Studio (1234), Ollama (11434), llama.cpp (8080) or vLLM (8000) ports. Start it or create a profile by hand.',
+  'Normas para todos los encargos, en Markdown: convenciones, estilo, qué no tocar. Cada proyecto añade las de sus plantillas.':
+    'Rules for every job, in Markdown: conventions, style, what not to touch. Each project adds those of its templates.',
+  'Nuevo perfil de conexión': 'New connection profile',
+  Nuevo: 'New',
+  'Pasos por encargo': 'Steps per job',
+  'Perfil de conexión': 'Connection profile',
+  'Perfiles de conexión': 'Connection profiles',
+  'Pidiendo los modelos al servidor…': 'Asking the server for its models…',
+  'Ponle un nombre al perfil.': 'Give the profile a name.',
+  'Ponle un nombre de 1 a 40 caracteres.': 'Give it a name of 1 to 40 characters.',
+  'Por ejemplo: usa TypeScript estricto y sigue el estilo de los archivos vecinos.':
+    'For example: use strict TypeScript and follow the style of nearby files.',
+  'Probando el perfil… La primera respuesta puede tardar si el modelo se está cargando.':
+    'Testing the profile… The first reply may take a while if the model is loading.',
+  'Probar perfil': 'Test profile',
+  Reintentos: 'Retries',
+  'Respuesta corta': 'Short reply',
+  'Revisa los datos del Delineante.': "Check the Drafter's settings.",
+  'Revisa los datos del perfil.': "Check the profile's settings.",
+  'Se borra también su clave guardada.': 'Its saved key is deleted too.',
+  'Servidor accesible': 'Server reachable',
+  'Servidor fuera de este equipo': 'Server outside this computer',
+  'Sin carpetas: no podrá escribir en ninguna.': "No folders: it won't be able to write anywhere.",
+  'Sin perfil: el Delineante no puede trabajar.': "No profile: the Drafter can't work.",
+  'Sin perfiles todavía. Pulsa Buscar servidores o Nuevo.':
+    'No profiles yet. Click Find servers or New.',
+  'Solo si el servidor la pide': 'Only if the server asks for one',
+  Temperatura: 'Temperature',
+  'Tiempo máximo (s)': 'Time limit (s)',
+  'Tokens de salida': 'Output tokens',
+  'Un servidor local compatible con la API de OpenAI y el modelo que usará.':
+    'A local server compatible with the OpenAI API, and the model to use.',
+  'Veces que vuelve a intentarlo si fallan las comprobaciones.':
+    'Times it tries again if the checks fail.',
+  'Volver a pedir los modelos': 'Ask for the models again',
+  '{name} (copia)': '{name} (copy)',
+  '{n} modelos en el servidor.': '{n} models on the server.',
+  '{n} modelos': '{n} models',
+  '¿Eliminar el perfil «{name}»?': 'Delete the profile “{name}”?',
   'No se pudo eliminar el perfil: {error}': "Couldn't delete the profile: {error}",
   'No se pudo buscar: {error}': "Couldn't search: {error}",
   'No se pudo probar el perfil: {error}': "Couldn't test the profile: {error}",
