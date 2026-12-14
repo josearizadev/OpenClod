@@ -1,19 +1,26 @@
 <script setup lang="ts">
 import { t } from '../i18n'
-import { Check, Circle, CircleCheck, CircleDashed, CircleDot, ClipboardList } from 'lucide-vue-next'
-import { computed, onBeforeUnmount, watch, type Component } from 'vue'
-import { useRoute } from 'vue-router'
-import type { SpecStage, StageKey, StageState } from '../../../shared/spec'
+import { ClipboardList, FileText, MessageSquare, TriangleAlert } from 'lucide-vue-next'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import type { SpecTask } from '../../../shared/spec'
+import SpecDocDialog from '../components/spec/SpecDocDialog.vue'
+import SpecStages from '../components/spec/SpecStages.vue'
+import SpecTaskRow from '../components/spec/SpecTaskRow.vue'
+import MotionList from '../components/ui/MotionList.vue'
+import { relativeTime } from '../lib/dates'
 import { progressOf } from '../lib/spec-links'
 import { useFoldersStore } from '../stores/folders'
 import { useSpecStore } from '../stores/spec'
 import { useUiStore } from '../stores/ui'
 
 /**
- * Vista de la spec de una carpeta SDD: etapas, progreso y tareas, leídas de sus `.md` y
- * actualizadas al cambiar. Solo lectura.
+ * Vista de la spec de una carpeta SDD: etapas, progreso, chat de planificación y tareas por
+ * bloque, leídas de sus `.md` y actualizadas al cambiar. Solo lectura: los documentos se abren
+ * en la vista previa de archivos.
  */
 const route = useRoute()
+const router = useRouter()
 const folders = useFoldersStore()
 const spec = useSpecStore()
 const ui = useUiStore()
@@ -36,35 +43,17 @@ watch(
 )
 onBeforeUnmount(() => (ui.pageTitle = null))
 
-const STAGE_NAMES: Record<StageKey, string> = {
-  requirements: t('Requisitos'),
-  design: t('Diseño'),
-  tasks: t('Tareas'),
-  implementation: t('Implementación')
-}
-/** «Estado: …» concuerda con cualquier etapa; el icono lo resume a la vista. */
-const STATES: Record<StageState, { label: string; icon: Component; tone: string }> = {
-  pending: { label: t('Estado: pendiente'), icon: Circle, tone: 'text-muted' },
-  draft: { label: t('Estado: borrador'), icon: CircleDashed, tone: 'text-text' },
-  written: { label: t('Estado: redactado'), icon: CircleDot, tone: 'text-text' },
-  approved: { label: t('Estado: aprobado'), icon: CircleCheck, tone: 'text-accent-text' },
-  'in-progress': { label: t('Estado: en curso'), icon: CircleDot, tone: 'text-accent-text' },
-  done: { label: t('Estado: hecho'), icon: CircleCheck, tone: 'text-accent-text' }
-}
-
-function stageTitle(stage: SpecStage): string {
-  const state = STATES[stage.state].label
-  return stage.label ? `${state} · ${stage.label}` : state
-}
-
 const progress = computed(() => (view.value ? progressOf(view.value.tasks) : null))
 const chats = computed(() => spec.chatsOf(folderId.value))
+/** Chat de planificación: el más reciente de la carpeta. */
+const planChat = computed(() => chats.value.plan[0] ?? null)
+const now = ref(new Date())
 
 /** Tareas por bloque, en el orden del archivo; las de antes del primer bloque van sin título. */
 const groups = computed(() => {
   const current = view.value
   if (!current) return []
-  const out: { title: string | null; tasks: typeof current.tasks }[] = []
+  const out: { title: string | null; tasks: SpecTask[] }[] = []
   for (const task of current.tasks) {
     const title = task.block >= 0 ? (current.blocks[task.block] ?? null) : null
     const last = out[out.length - 1]
@@ -74,9 +63,20 @@ const groups = computed(() => {
   return out
 })
 
-function taskState(n: string, done: boolean): 'done' | 'in-progress' | 'pending' {
-  if (done) return 'done'
-  return chats.value.byTask.has(n) ? 'in-progress' : 'pending'
+/** Ruta de `tasks.md` si existe. */
+const tasksFile = computed(() => view.value?.stages.find((s) => s.key === 'tasks')?.file ?? null)
+
+// --- Documentos ---------------------------------------------------------------
+const doc = ref<string | null>(null)
+/** Sube con cada lectura de la spec: el documento abierto se relee. */
+const docVersion = ref(0)
+watch(view, () => {
+  docVersion.value += 1
+  now.value = new Date()
+})
+
+function openSession(sessionId: string): void {
+  void router.push(`/sesion/${sessionId}`)
 }
 </script>
 
@@ -95,45 +95,45 @@ function taskState(n: string, done: boolean): 'done' | 'in-progress' | 'pending'
             class="mt-1 shrink-0 text-muted"
             aria-hidden="true"
           />
-          <div class="min-w-0">
+          <div class="min-w-0 flex-1">
             <h2 class="font-serif text-2xl leading-tight">{{ view?.title ?? folder.name }}</h2>
-            <p class="mt-1 truncate font-mono text-xs text-muted">{{ folder.spec.dir }}</p>
+            <p class="mt-1 truncate font-mono text-xs text-muted" :title="folder.spec.dir">
+              {{ folder.spec.dir }}
+            </p>
           </div>
         </header>
 
-        <p v-if="!view" class="text-sm text-muted" role="status">{{ t('Cargando…') }}</p>
+        <!-- Cargando: esqueleto con la forma de la vista. -->
+        <div v-if="!view" class="flex flex-col gap-4" aria-busy="true" role="status">
+          <span class="sr-only">{{ t('Cargando…') }}</span>
+          <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div v-for="i in 4" :key="i" class="h-14 animate-pulse rounded-item bg-surface-hover" />
+          </div>
+          <div class="h-2 animate-pulse rounded-full bg-surface-hover" />
+          <div v-for="i in 4" :key="i" class="h-8 animate-pulse rounded-item bg-surface-hover" />
+        </div>
+
         <div
           v-else-if="view.missing"
-          class="rounded-item border border-border p-4 text-sm"
+          class="flex flex-col gap-3 rounded-item border border-warning p-4 text-sm"
           role="alert"
         >
-          <p class="font-medium">{{ t('Spec no encontrada') }}</p>
-          <p class="mt-1 text-muted">
+          <p class="flex items-center gap-2 font-medium">
+            <TriangleAlert
+              :size="16"
+              :stroke-width="1.75"
+              class="text-warning"
+              aria-hidden="true"
+            />
+            {{ t('Spec no encontrada') }}
+          </p>
+          <p class="text-muted">
             {{ t('La carpeta de la spec no existe o no se puede leer. Sus sesiones siguen aquí.') }}
           </p>
         </div>
+
         <template v-else>
-          <ol class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
-            <li
-              v-for="(stage, i) in view.stages"
-              :key="stage.key"
-              class="flex items-center gap-1.5"
-              :title="stageTitle(stage)"
-            >
-              <span v-if="i > 0" class="text-border" aria-hidden="true">──</span>
-              <component
-                :is="STATES[stage.state].icon"
-                :size="16"
-                :stroke-width="1.75"
-                class="shrink-0"
-                :class="STATES[stage.state].tone"
-                :aria-label="STATES[stage.state].label"
-              />
-              <span class="font-medium" :class="stage.state === 'pending' ? 'text-muted' : ''">
-                {{ STAGE_NAMES[stage.key] }}
-              </span>
-            </li>
-          </ol>
+          <SpecStages :stages="view.stages" :progress="progress" @open="doc = $event" />
 
           <div v-if="progress && progress.total > 0" class="flex items-center gap-3">
             <div
@@ -154,50 +154,71 @@ function taskState(n: string, done: boolean): 'done' | 'in-progress' | 'pending'
             </span>
           </div>
 
-          <p v-if="view.tasksUnreadable" class="text-sm text-warning">
-            {{ t('tasks.md no tiene tareas reconocibles.') }}
-          </p>
+          <button
+            v-if="planChat"
+            type="button"
+            class="flex min-h-10 items-center gap-2 rounded-item border border-border px-3 py-2 text-left text-sm transition-colors duration-150 hover:bg-surface-hover"
+            @click="openSession(planChat.sessionId)"
+          >
+            <MessageSquare
+              :size="16"
+              :stroke-width="1.75"
+              class="shrink-0 text-muted"
+              aria-hidden="true"
+            />
+            <span class="font-medium">{{ t('Chat de planificación') }}</span>
+            <span class="min-w-0 flex-1 truncate text-muted" :title="planChat.title">
+              · {{ planChat.title }}
+            </span>
+            <span v-if="planChat.updatedAt" class="shrink-0 text-xs text-muted">
+              {{ relativeTime(planChat.updatedAt, now) }}
+            </span>
+          </button>
+
+          <div
+            v-if="view.tasksUnreadable"
+            class="flex flex-wrap items-center gap-3 rounded-item border border-warning px-3 py-2 text-sm"
+            role="alert"
+          >
+            <span class="min-w-0 flex-1">
+              {{ t('tasks.md no tiene tareas reconocibles.') }}
+              <span class="text-muted">{{
+                t('Cada tarea es una casilla sin sangría con su número: «- [ ] **1. Título**».')
+              }}</span>
+            </span>
+            <button
+              v-if="tasksFile"
+              type="button"
+              class="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-item border border-border px-3 transition-colors duration-150 hover:bg-surface-hover"
+              @click="doc = tasksFile"
+            >
+              <FileText :size="14" :stroke-width="1.75" aria-hidden="true" />
+              {{ t('Abrir tasks.md') }}
+            </button>
+          </div>
           <p v-else-if="view.tasks.length === 0" class="text-sm text-muted">
-            {{ t('Aún no hay tareas.') }}
+            {{
+              tasksFile
+                ? t('Aún no hay tareas.')
+                : t('Aún no hay tareas: aparecerán cuando se escriba tasks.md.')
+            }}
           </p>
 
-          <section v-for="(group, gi) in groups" :key="gi" class="flex flex-col gap-1">
-            <h3 v-if="group.title" class="mb-1 text-sm font-medium text-muted">
+          <section v-for="(group, gi) in groups" :key="gi" class="flex flex-col">
+            <h3 v-if="group.title" class="mb-1 px-2 text-sm font-medium text-muted">
               {{ group.title }}
             </h3>
             <ul class="flex flex-col">
-              <li
-                v-for="task in group.tasks"
-                :key="task.n"
-                class="flex items-center gap-2 rounded-item px-2 py-1.5 text-sm"
-              >
-                <Check
-                  v-if="taskState(task.n, task.done) === 'done'"
-                  :size="16"
-                  :stroke-width="2"
-                  class="shrink-0 text-accent-text"
-                  :aria-label="t('hecha')"
-                />
-                <CircleDot
-                  v-else-if="taskState(task.n, task.done) === 'in-progress'"
-                  :size="16"
-                  :stroke-width="1.75"
-                  class="shrink-0 text-accent-text"
-                  :aria-label="t('en curso')"
-                />
-                <Circle
-                  v-else
-                  :size="16"
-                  :stroke-width="1.75"
-                  class="shrink-0 text-muted"
-                  :aria-label="t('pendiente')"
-                />
-                <span class="w-8 shrink-0 text-muted tabular-nums">{{ task.n }}</span>
-                <span class="min-w-0" :class="task.done ? 'text-muted' : ''">{{ task.title }}</span>
-              </li>
+              <MotionList>
+                <li v-for="task in group.tasks" :key="task.n">
+                  <SpecTaskRow :task="task" :chats="chats.byTask.get(task.n)?.length ?? 0" />
+                </li>
+              </MotionList>
             </ul>
           </section>
         </template>
+
+        <SpecDocDialog v-model="doc" :project-id="folder.projectId" :version="docVersion" />
       </template>
     </div>
   </div>
