@@ -188,6 +188,12 @@ export const en = {
   'Encargos del Delineante': 'Drafter jobs',
   'Un encargo termina y espera tu revisión.': 'A job finishes and awaits your review.',
 
+  // --- Ajustes: IA local ---
+  'No se pudo eliminar el perfil: {error}': "Couldn't delete the profile: {error}",
+  'No se pudo buscar: {error}': "Couldn't search: {error}",
+  'No se pudo probar el perfil: {error}': "Couldn't test the profile: {error}",
+  'No se pudo restaurar: {error}': "Couldn't restore: {error}",
+
   // --- Main: errores ---
   'El archivo está fuera de la carpeta': 'The file is outside the folder',
   'El archivo ya no existe': 'The file no longer exists',

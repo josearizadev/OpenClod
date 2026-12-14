@@ -36,6 +36,7 @@ import { useTabsStore } from './stores/tabs'
 import { useUiStore } from './stores/ui'
 import { useUpdateStore } from './stores/update'
 import { useSpecStore } from './stores/spec'
+import { useDelineanteStore } from './stores/delineante'
 import { useUsageStore } from './stores/usage'
 
 const route = useRoute()
@@ -74,6 +75,8 @@ const usage = useUsageStore()
 const update = useUpdateStore()
 const spec = useSpecStore()
 let unsubscribeSpec: (() => void) | null = null
+const delineante = useDelineanteStore()
+let unsubscribeDelineante: (() => void) | null = null
 
 /** Cerrar con sesiones trabajando o esperando permiso pide confirmación. */
 const closing = ref<CloseRequest | null>(null)
@@ -219,6 +222,7 @@ onMounted(() => {
   void chat.init().then((off) => (unsubscribeChat = off))
   void update.init().then((off) => (unsubscribeUpdate = off))
   unsubscribeSpec = spec.init()
+  unsubscribeDelineante = delineante.init()
 })
 onBeforeUnmount(() => {
   unsubscribe?.()
@@ -227,6 +231,7 @@ onBeforeUnmount(() => {
   unsubscribeLimits?.()
   unsubscribeUpdate?.()
   unsubscribeSpec?.()
+  unsubscribeDelineante?.()
   unsubscribeNavigate?.()
   unsubscribeCommand?.()
   unsubscribeOpened?.()
