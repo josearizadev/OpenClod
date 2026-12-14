@@ -497,6 +497,8 @@ export const eventContract = {
 
 export type InvokeChannel = keyof typeof invokeContract
 export type InvokeInput<C extends InvokeChannel> = z.input<(typeof invokeContract)[C]['input']>
+/** Entrada ya validada por zod en el main (con los valores por defecto aplicados). */
+export type InvokeParsed<C extends InvokeChannel> = z.output<(typeof invokeContract)[C]['input']>
 export type InvokeOutput<C extends InvokeChannel> = z.output<(typeof invokeContract)[C]['output']>
 
 export type EventChannel = keyof typeof eventContract

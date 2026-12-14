@@ -1,0 +1,923 @@
+import { randomUUID } from 'node:crypto'
+import { readFile, stat } from 'node:fs/promises'
+import type { FileDiff } from '../../../shared/files'
+import { TEXT_PREVIEW_MAX } from '../../../shared/files'
+import type { Locale } from '../../../shared/i18n'
+import {
+  ACTIVE_JOB_STATUSES,
+  type AgentProfile,
+  type CheckCommand,
+  type ConnectionProfile,
+  type CreateJobInput,
+  type DelineanteStatus,
+  type Job,
+  type JobFile,
+  type JobOutcomeReason,
+  type JobPhase,
+  type JobRound,
+  type JobStatus,
+  type JobStep,
+  type JobStepEvent,
+  type JobSummary,
+  type JobTemplate
+} from '../../../shared/local-ai'
+import type { State } from '../../../shared/types'
+import { t } from '../../i18n'
+import type { AppStore } from '../app-store'
+import type { Logger } from '../logger'
+import {
+  resumeConversation,
+  runAgent,
+  startConversation,
+  type AgentOptions,
+  type AgentResult
+} from './agent-loop'
+import {
+  confirmedChecks,
+  feedback as checksFeedback,
+  needsRetry,
+  reference,
+  runChecks,
+  type CheckError,
+  type CheckReference,
+  type Runner
+} from './checks'
+import { agentOf, DelineanteError, projectDelineante } from './config'
+import { isActive, isClosed, toSummary, type JobStore, type ListFilter } from './job-store'
+import type { ChatMessage, Endpoint } from './openai-client'
+import { createGuard, type PathGuard } from './path-guard'
+import {
+  buildJobMessage,
+  buildSystemPrompt,
+  estimateTokens,
+  readMentions,
+  type JobMessage
+} from './prompt'
+import type { ServerState } from './server-status'
+import { createSnapshots, type Snapshots } from './snapshots'
+
+/**
+ * Cola y ciclo de los encargos del Delineante. Hay una sola cola para toda la app y un solo encargo
+ * en marcha: `queued → preparing → working → checking → review`. Con cambios, el encargo siempre
+ * acaba en revisión (con el motivo si se paró o falló); sin cambios se cierra. Aceptar y Rechazar
+ * van por archivos, y Corregir vuelve a poner el encargo el primero de la cola.
+ */
+
+/** Intervalo mínimo entre dos `delineante:step`. */
+const STEP_INTERVAL_MS = 100
+
+export interface DelineanteEvents {
+  'delineante:changed': JobSummary
+  'delineante:step': JobStepEvent
+  'delineante:status': DelineanteStatus
+}
+
+export interface DelineanteDeps {
+  store: Pick<AppStore, 'get'>
+  jobs: JobStore
+  claudeDir: () => string
+  /** Clave descifrada del perfil, o `null`. */
+  apiKey: (connectionId: string) => string | null
+  /** Contexto del proyecto ya compuesto (los `.md` activos). */
+  projectContext: (projectId: string) => Promise<string>
+  /** Archivos del proyecto, relativos y con `/`. */
+  listFiles: (root: string) => Promise<string[]>
+  locale: () => Locale
+  emit: <C extends keyof DelineanteEvents>(channel: C, payload: DelineanteEvents[C]) => void
+  notify: (job: JobSummary, agentName: string) => void
+  /** Estado del servidor del Delineante (sondeo). */
+  serverState: () => ServerState
+  /** El servidor ha fallado: conviene volver a sondearlo. */
+  onServerError?: () => void
+  isIncognito: (sessionId: string) => boolean
+  log: Pick<Logger, 'info' | 'warn' | 'error'>
+  /** Bucle del agente; se sustituye en los tests. */
+  agent?: (conversation: readonly ChatMessage[], options: AgentOptions) => Promise<AgentResult>
+  /** Ejecutor de comandos de comprobación; se sustituye en los tests. */
+  runner?: Runner
+  now?: () => Date
+  newId?: () => string
+  stepIntervalMs?: number
+}
+
+export type CreateResult = JobSummary | { overlap: string[] }
+export type RejectResult = JobSummary | { conflicts: string[]; job: JobSummary }
+
+export interface DelineanteService {
+  /** Al arrancar: encargos interrumpidos y recuento de pendientes. */
+  init(): Promise<void>
+  create(input: CreateJobInput): Promise<CreateResult>
+  list(projectId: string, filter?: ListFilter): Promise<JobSummary[]>
+  get(projectId: string, jobId: string): Promise<Job>
+  diff(projectId: string, jobId: string, path: string): Promise<FileDiff>
+  stop(jobId: string): Promise<void>
+  dequeue(jobId: string): Promise<void>
+  reorder(projectId: string, jobIds: readonly string[]): void
+  accept(projectId: string, jobId: string, paths?: readonly string[]): Promise<JobSummary>
+  reject(
+    projectId: string,
+    jobId: string,
+    paths?: readonly string[],
+    force?: boolean
+  ): Promise<RejectResult>
+  correct(projectId: string, jobId: string, feedback: string): Promise<JobSummary>
+  status(): DelineanteStatus
+  /** Cambió el estado del servidor o el perfil: recalcula la píldora. */
+  refreshStatus(): void
+  /** Hay un encargo en marcha (para el diálogo de salida). */
+  running(): boolean
+  /** Para el encargo en marcha sin esperar: al volver a abrir, queda `interrupted`. */
+  dispose(): void
+  /** Termina cuando la cola está vacía y no hay nada en marcha (tests). */
+  idle(): Promise<void>
+}
+
+interface QueueEntry {
+  projectId: string
+  jobId: string
+}
+
+interface Running {
+  job: Job
+  controller: AbortController
+  phase: JobPhase
+  round: JobRound
+  lastStep: JobStep | null
+  startedMs: number
+}
+
+interface Texts {
+  correction: (feedback: string) => string
+  cuts: (names: string) => string
+}
+
+const TEXTS: Record<Locale, Texts> = {
+  es: {
+    correction: (feedback) =>
+      `El usuario ha revisado tus cambios y pide esta corrección:\n\n${feedback}\n\nAplícala con las herramientas y, al terminar, contesta con un resumen breve de lo que has cambiado.`,
+    cuts: (names) => `Recortado para que quepa en el contexto: ${names}`
+  },
+  en: {
+    correction: (feedback) =>
+      `The user has reviewed your changes and asks for this correction:\n\n${feedback}\n\nApply it with the tools and reply with a short summary of what you changed when you are done.`,
+    cuts: (names) => `Cut to fit in the context: ${names}`
+  }
+}
+
+function titleOf(request: string): string {
+  const line = request.trim().split(/\r?\n/)[0]!.trim()
+  return line.length > 80 ? `${line.slice(0, 79)}…` : line
+}
+
+const hasNul = (data: Buffer): boolean => data.subarray(0, 8192).includes(0)
+
+/** Contenido actual para el diff: `null` si no existe. */
+async function currentText(abs: string): Promise<string | null | 'binary' | 'too-large'> {
+  let info
+  try {
+    info = await stat(abs)
+  } catch {
+    return null
+  }
+  if (!info.isFile()) return 'binary'
+  if (info.size > TEXT_PREVIEW_MAX) return 'too-large'
+  const data = await readFile(abs)
+  return hasNul(data) ? 'binary' : data.toString('utf8')
+}
+
+const lf = (text: string | null): string | null =>
+  text === null ? null : text.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n')
+
+export function createDelineanteService(deps: DelineanteDeps): DelineanteService {
+  const agentFn = deps.agent ?? runAgent
+  const now = deps.now ?? ((): Date => new Date())
+  const newId = deps.newId ?? randomUUID
+  const stepInterval = deps.stepIntervalMs ?? STEP_INTERVAL_MS
+
+  const queue: QueueEntry[] = []
+  /** Adjuntos de texto hasta que el encargo empieza (no se guardan en disco). */
+  const attachmentTexts = new Map<string, { name: string; text: string }[]>()
+  /** Texto de «Corregir» hasta que empieza la ronda. */
+  const corrections = new Map<string, string>()
+  /** Encargos pendientes de revisión en toda la app. */
+  const reviewIds = new Set<string>()
+  let current: Running | null = null
+  let pumping: Promise<void> | null = null
+  let disposed = false
+  let lastStatus = ''
+  /** Operaciones del usuario en fila, para no pisar un encargo con dos a la vez. */
+  let lock: Promise<unknown> = Promise.resolve()
+
+  function exclusive<T>(fn: () => Promise<T>): Promise<T> {
+    const next = lock.then(fn, fn)
+    lock = next.catch(() => undefined)
+    return next
+  }
+
+  /* ── Estado y eventos ── */
+
+  function status(): DelineanteStatus {
+    const state = deps.store.get()
+    const agent = agentOf(state)
+    const configured =
+      !!agent?.connectionId && state.localAi.connections.some((c) => c.id === agent.connectionId)
+    const counts = { queued: queue.length, review: reviewIds.size }
+    if (current) return { state: 'working', ...counts }
+    if (reviewIds.size > 0) return { state: 'review', ...counts }
+    if (!configured) return { state: 'unconfigured', ...counts }
+    const server = deps.serverState()
+    return { state: server === 'online' ? 'idle' : server, ...counts }
+  }
+
+  function emitStatus(): void {
+    const next = status()
+    const key = JSON.stringify(next)
+    if (key === lastStatus) return
+    lastStatus = key
+    deps.emit('delineante:status', next)
+  }
+
+  async function persist(job: Job): Promise<void> {
+    await deps.jobs.update(job)
+    if (job.status === 'review') reviewIds.add(job.id)
+    else reviewIds.delete(job.id)
+    deps.emit('delineante:changed', toSummary(job))
+    emitStatus()
+  }
+
+  let stepTimer: ReturnType<typeof setTimeout> | null = null
+  let lastStepAt = 0
+
+  function stepPayload(run: Running): JobStepEvent {
+    const { round, job } = run
+    const sameKind = job.rounds.filter((r) => r.kind === round.kind).length
+    const agent = agentOf(deps.store.get())
+    return {
+      jobId: job.id,
+      projectId: job.projectId,
+      phase: run.phase,
+      round: {
+        kind: round.kind,
+        n: round.kind === 'initial' ? 0 : sameKind,
+        retries: agent?.retries ?? 0
+      },
+      step: run.lastStep,
+      files: job.files.length,
+      elapsedMs: Date.now() - run.startedMs
+    }
+  }
+
+  /** `delineante:step` agrupado: como mucho uno cada `stepInterval`, y el último siempre llega. */
+  function emitStep(): void {
+    if (!current || stepTimer) return
+    const wait = lastStepAt + stepInterval - Date.now()
+    if (wait > 0) {
+      stepTimer = setTimeout(() => {
+        stepTimer = null
+        emitStep()
+      }, wait)
+      return
+    }
+    lastStepAt = Date.now()
+    deps.emit('delineante:step', stepPayload(current))
+  }
+
+  /* ── Ayudantes ── */
+
+  function projectOf(state: State, projectId: string): State['projects'][number] {
+    const project = state.projects.find((p) => p.id === projectId)
+    if (!project) throw new DelineanteError('NOT_FOUND', t('El proyecto ya no existe'))
+    return project
+  }
+
+  /** Carpeta del proyecto, que tiene que existir. */
+  async function rootOf(projectId: string): Promise<string> {
+    const project = projectOf(deps.store.get(), projectId)
+    try {
+      if ((await stat(project.path)).isDirectory()) return project.path
+    } catch {
+      // Abajo.
+    }
+    throw new DelineanteError('NOT_FOUND', t('La carpeta del proyecto ya no existe.'))
+  }
+
+  async function load(projectId: string, jobId: string): Promise<Job> {
+    if (current?.job.id === jobId && current.job.projectId === projectId) return current.job
+    const job = await deps.jobs.get(projectId, jobId)
+    if (!job) throw new DelineanteError('NOT_FOUND', t('El encargo ya no existe.'))
+    return job
+  }
+
+  function inReview(job: Job): void {
+    if (job.status !== 'review') {
+      throw new DelineanteError('INVALID_ARGS', t('El encargo no está pendiente de revisión.'))
+    }
+  }
+
+  /** Guardián para deshacer y comparar: todo el proyecto, nunca fuera de él. */
+  const wholeGuard = (root: string): PathGuard =>
+    createGuard({ root, allowedDirs: ['.'], claudeDir: deps.claudeDir() })
+
+  const snapshotsOf = (job: Job, root: string): Snapshots =>
+    createSnapshots({ dir: deps.jobs.dirOf(job.projectId, job.id), root })
+
+  async function cleanup(job: Job): Promise<void> {
+    await deps.jobs.removeExtra(job.projectId, job.id, 'conversation')
+    await deps.jobs.removeExtra(job.projectId, job.id, 'reference')
+  }
+
+  /** Con todos los archivos decididos, el encargo se cierra. */
+  async function closeIfDecided(job: Job, snapshots: Snapshots): Promise<void> {
+    if (job.files.some((f) => !f.decision)) return
+    const accepted = job.files.filter((f) => f.decision === 'accepted').length
+    job.status =
+      accepted === job.files.length ? 'accepted' : accepted === 0 ? 'rejected' : 'partial'
+    job.endedAt = now().toISOString()
+    await snapshots.discard(job.files, null)
+    await cleanup(job)
+  }
+
+  const undecided = (job: Job, paths?: readonly string[]): JobFile[] =>
+    job.files.filter((f) => !f.decision && (!paths || paths.includes(f.path)))
+
+  /* ── Ciclo de un encargo ── */
+
+  interface Prepared {
+    root: string
+    agent: AgentProfile
+    connection: ConnectionProfile
+    template: JobTemplate | null
+    allowedDirs: string[]
+    checks: CheckCommand[]
+  }
+
+  async function prepare(job: Job): Promise<Prepared | string> {
+    const state = deps.store.get()
+    const agent = agentOf(state)
+    const connection = state.localAi.connections.find((c) => c.id === job.connectionId)
+    if (!agent || !connection) return t('El perfil de conexión ya no existe.')
+    let root: string
+    try {
+      root = await rootOf(job.projectId)
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error)
+    }
+    const prefs = projectDelineante(state, job.projectId)
+    const template = job.template
+      ? (prefs.templates?.find((tpl) => tpl.name === job.template) ?? null)
+      : null
+    const runChecks = template ? template.runChecks : true
+    return {
+      root,
+      agent,
+      connection,
+      template,
+      allowedDirs: [...(template?.allowedDirs ?? agent.allowedDirs)],
+      checks: runChecks ? (confirmedChecks(prefs) ?? []) : []
+    }
+  }
+
+  async function firstConversation(
+    job: Job,
+    ctx: Prepared,
+    guard: PathGuard,
+    attachments: { name: string; text: string }[]
+  ): Promise<{ messages: ChatMessage[]; message: JobMessage }> {
+    const locale = deps.locale()
+    const system = buildSystemPrompt({
+      locale,
+      agentName: ctx.agent.name,
+      agentInstructions: ctx.agent.instructions,
+      template: ctx.template
+        ? { name: ctx.template.name, instructions: ctx.template.instructions }
+        : null,
+      allowedDirs: ctx.allowedDirs
+    })
+    const [files, mentions, projectContext] = await Promise.all([
+      deps.listFiles(ctx.root).catch(() => [] as string[]),
+      readMentions(guard, job.mentions),
+      deps.projectContext(job.projectId).catch(() => '')
+    ])
+    const message = buildJobMessage({
+      locale,
+      request: job.request,
+      projectContext,
+      files,
+      allowedDirs: ctx.allowedDirs,
+      mentions,
+      attachments,
+      contextTokens: ctx.connection.contextTokens,
+      systemTokens: estimateTokens(system)
+    })
+    return { messages: startConversation(system, message.text), message }
+  }
+
+  function finishRound(
+    job: Job,
+    result: AgentResult,
+    round: JobRound
+  ): { status: AgentResult['status']; outcome?: AgentResult['outcome'] } {
+    if (result.summary) job.summary = result.summary
+    if (result.usage) {
+      job.usage = {
+        promptTokens: (job.usage?.promptTokens ?? 0) + result.usage.promptTokens,
+        completionTokens: (job.usage?.completionTokens ?? 0) + result.usage.completionTokens
+      }
+    }
+    // Los pasos ya se han ido añadiendo con `onStep`; si el agente no los avisó, se toman de aquí.
+    if (round.steps.length === 0 && result.steps.length > 0) round.steps.push(...result.steps)
+    return { status: result.status, ...(result.outcome ? { outcome: result.outcome } : {}) }
+  }
+
+  async function finish(
+    job: Job,
+    status: JobStatus,
+    outcome?: { reason: JobOutcomeReason; detail?: string }
+  ): Promise<void> {
+    job.status = status
+    if (outcome) job.outcome = outcome
+    else delete job.outcome
+    job.endedAt = now().toISOString()
+    await persist(job)
+    if (isClosed(status)) await cleanup(job)
+    const agent = agentOf(deps.store.get())
+    deps.log.info(
+      'delineante',
+      `Encargo ${job.id}: ${status}${outcome ? ` (${outcome.reason})` : ''} · ${job.files.length} archivos`
+    )
+    if (!disposed && (status === 'review' || status === 'failed')) {
+      deps.notify(toSummary(job), agent?.name ?? t('Delineante'))
+    }
+  }
+
+  /**
+   * Acaba con cambios en revisión y, sin cambios, cerrado con `closed`. Si la app se está cerrando,
+   * queda como interrumpido.
+   */
+  const end = (
+    job: Job,
+    closed: JobStatus,
+    outcome?: { reason: JobOutcomeReason; detail?: string }
+  ): Promise<void> => {
+    if (disposed) {
+      return job.files.length > 0
+        ? finish(job, 'review', { reason: 'interrupted' })
+        : finish(job, 'interrupted')
+    }
+    return finish(job, job.files.length > 0 ? 'review' : closed, outcome)
+  }
+
+  async function work(run: Running): Promise<void> {
+    const { job, controller } = run
+    const signal = controller.signal
+    const correction = corrections.get(job.id)
+    corrections.delete(job.id)
+    const attachments = attachmentTexts.get(job.id) ?? []
+    attachmentTexts.delete(job.id)
+
+    const ctx = await prepare(job)
+    if (typeof ctx === 'string') return end(job, 'failed', { reason: 'server', detail: ctx })
+    const locale = deps.locale()
+    const guard = createGuard({
+      root: ctx.root,
+      allowedDirs: ctx.allowedDirs,
+      claudeDir: deps.claudeDir()
+    })
+    const snapshots = snapshotsOf(job, ctx.root)
+    const endpoint: Endpoint = {
+      baseUrl: ctx.connection.baseUrl,
+      apiKey: ctx.connection.hasKey ? deps.apiKey(ctx.connection.id) : null
+    }
+
+    // Referencia previa: solo lee, así que va a la vez que el agente.
+    const refController = new AbortController()
+    const stopRef = (): void => refController.abort()
+    signal.addEventListener('abort', stopRef, { once: true })
+    let referenceDone: Promise<CheckReference | null>
+    let conversation: ChatMessage[]
+
+    const initial = job.rounds.length === 0
+    if (initial) {
+      run.round = { kind: 'initial', steps: [], checks: [] }
+      job.rounds.push(run.round)
+      const withReference = ctx.checks.some((c) => c.kind === 'types' || c.kind === 'lint')
+      referenceDone = withReference
+        ? reference(ctx.checks, ctx.root, {
+            signal: refController.signal,
+            ...(deps.runner ? { runner: deps.runner } : {})
+          }).catch(() => null)
+        : Promise.resolve(null)
+      const first = await firstConversation(job, ctx, guard, attachments)
+      conversation = first.messages
+      if (first.message.cuts.length > 0) {
+        const names = first.message.cuts.map((c) => c.name).join(', ')
+        run.round.steps.push({
+          at: now().toISOString(),
+          tool: 'message',
+          ok: true,
+          note: TEXTS[locale].cuts(names)
+        })
+      }
+    } else {
+      const text = TEXTS[locale].correction(correction ?? '')
+      run.round = { kind: 'correction', feedback: correction ?? '', steps: [], checks: [] }
+      job.rounds.push(run.round)
+      const saved = await deps.jobs.readExtra<ChatMessage[]>(job.projectId, job.id, 'conversation')
+      conversation = Array.isArray(saved)
+        ? resumeConversation(saved, text)
+        : resumeConversation((await firstConversation(job, ctx, guard, [])).messages, text)
+      const savedRef = await deps.jobs.readExtra<[string, CheckError[]][]>(
+        job.projectId,
+        job.id,
+        'reference'
+      )
+      referenceDone = Promise.resolve(Array.isArray(savedRef) ? new Map(savedRef) : null)
+    }
+    await persist(job)
+
+    let retriesLeft = ctx.agent.retries
+    try {
+      for (;;) {
+        if (signal.aborted) return await end(job, 'stopped', { reason: 'stopped' })
+        setPhase(run, 'working')
+        await persist(job)
+        let files = job.files.length
+        const result = await agentFn(conversation, {
+          endpoint,
+          connection: ctx.connection,
+          maxSteps: ctx.agent.maxSteps,
+          tools: {
+            guard,
+            snapshots,
+            files: job.files,
+            maxFiles: ctx.agent.maxFiles,
+            listFiles: () => deps.listFiles(ctx.root)
+          },
+          signal,
+          onStep: (step) => {
+            run.round.steps.push(step)
+            run.lastStep = step
+            emitStep()
+            if (job.files.length !== files) {
+              files = job.files.length
+              void persist(job).catch((error: unknown) => deps.log.error('delineante', error))
+            }
+          }
+        })
+        await snapshots.afterHash(job.files)
+        conversation = result.messages
+        await deps.jobs.writeExtra(job.projectId, job.id, 'conversation', conversation)
+        const outcome = finishRound(job, result, run.round)
+
+        if (outcome.status === 'stopped') return await end(job, 'stopped', { reason: 'stopped' })
+        if (outcome.status === 'failed') {
+          if (outcome.outcome?.reason === 'server' || outcome.outcome?.reason === 'timeout') {
+            deps.onServerError?.()
+          }
+          return await end(job, 'failed', outcome.outcome)
+        }
+        // Sin cambios no hay nada que comprobar ni revisar.
+        if (job.files.length === 0) return await finish(job, 'failed')
+        if (ctx.checks.length === 0) return await finish(job, 'review')
+
+        setPhase(run, 'checking')
+        await persist(job)
+        const ref = await referenceDone
+        if (initial && ref && job.rounds.length === 1) {
+          await deps.jobs.writeExtra(job.projectId, job.id, 'reference', [...ref.entries()])
+        }
+        const runs = await runChecks(ctx.checks, ctx.root, {
+          ...(ref ? { reference: ref } : {}),
+          signal,
+          ...(deps.runner ? { runner: deps.runner } : {})
+        })
+        run.round.checks = runs.map((r) => r.result)
+        if (signal.aborted) return await end(job, 'stopped', { reason: 'stopped' })
+        if (!needsRetry(runs)) return await finish(job, 'review')
+        if (retriesLeft <= 0) return await finish(job, 'review', { reason: 'checks' })
+        retriesLeft--
+        const text = checksFeedback(
+          runs,
+          job.files.map((f) => f.path),
+          locale
+        )
+        run.round = { kind: 'retry', feedback: text, steps: [], checks: [] }
+        job.rounds.push(run.round)
+        conversation = resumeConversation(conversation, text)
+      }
+    } finally {
+      signal.removeEventListener('abort', stopRef)
+      refController.abort()
+    }
+  }
+
+  function setPhase(run: Running, phase: JobPhase): void {
+    run.phase = phase
+    run.job.status = phase
+    emitStep()
+  }
+
+  async function runJob(job: Job): Promise<void> {
+    const run: Running = {
+      job,
+      controller: new AbortController(),
+      phase: 'preparing',
+      round: job.rounds.at(-1) ?? { kind: 'initial', steps: [], checks: [] },
+      lastStep: null,
+      startedMs: Date.now()
+    }
+    current = run
+    job.status = 'preparing'
+    job.startedAt ??= now().toISOString()
+    delete job.endedAt
+    delete job.outcome
+    deps.log.info('delineante', `Encargo ${job.id}: empieza`)
+    try {
+      await persist(job)
+      await work(run)
+    } catch (error) {
+      deps.log.error('delineante', error)
+      if (!disposed) {
+        await end(job, 'failed', {
+          reason: 'server',
+          detail: t('Error interno del Delineante.')
+        }).catch((e: unknown) => deps.log.error('delineante', e))
+      }
+    } finally {
+      if (stepTimer) clearTimeout(stepTimer)
+      stepTimer = null
+      current = null
+      emitStatus()
+    }
+  }
+
+  /** Arranca el siguiente de la cola si no hay ninguno en marcha. */
+  function pump(): void {
+    if (pumping || disposed) return
+    pumping = (async () => {
+      while (!disposed && queue.length > 0) {
+        const next = queue.shift()!
+        emitStatus()
+        const job = await deps.jobs.get(next.projectId, next.jobId)
+        if (!job || job.status !== 'queued') continue
+        await runJob(job)
+      }
+    })()
+      .catch((error: unknown) => deps.log.error('delineante', error))
+      .finally(() => {
+        pumping = null
+      })
+  }
+
+  /** Quita un encargo de la cola: una corrección vuelve a revisión; uno nuevo se cierra. */
+  const dequeue = (jobId: string): Promise<void> =>
+    exclusive(async () => {
+      const index = queue.findIndex((e) => e.jobId === jobId)
+      if (index < 0) return
+      const [entry] = queue.splice(index, 1)
+      attachmentTexts.delete(jobId)
+      corrections.delete(jobId)
+      const job = await deps.jobs.get(entry!.projectId, jobId)
+      if (!job || job.status !== 'queued') return emitStatus()
+      // Una corrección quitada de la cola vuelve a revisión tal como estaba.
+      if (job.files.length > 0) {
+        job.status = 'review'
+        await persist(job)
+      } else {
+        job.status = 'stopped'
+        job.outcome = { reason: 'stopped' }
+        job.endedAt = now().toISOString()
+        await persist(job)
+      }
+    })
+
+  /* ── API ── */
+
+  return {
+    async init() {
+      const changed = await deps.jobs.recover(now())
+      if (changed.length > 0) {
+        deps.log.info('delineante', `${changed.length} encargos interrumpidos al cerrar la app`)
+      }
+      for (const projectId of await deps.jobs.projects()) {
+        for (const s of await deps.jobs.list(projectId, { status: ['review'] })) {
+          reviewIds.add(s.id)
+        }
+      }
+      emitStatus()
+    },
+
+    create: (input) =>
+      exclusive(async () => {
+        const state = deps.store.get()
+        const project = projectOf(state, input.projectId)
+        if (project.kind === 'computer') {
+          throw new DelineanteError(
+            'FORBIDDEN',
+            t('El Delineante no trabaja en «Mi PC»: abre la carpeta de un proyecto.')
+          )
+        }
+        const sessionId = input.sessionId ?? null
+        if (sessionId && deps.isIncognito(sessionId)) {
+          throw new DelineanteError(
+            'FORBIDDEN',
+            t('Las sesiones de incógnito no pueden hacer encargos.')
+          )
+        }
+        const agent = agentOf(state)
+        const connection = agent?.connectionId
+          ? state.localAi.connections.find((c) => c.id === agent.connectionId)
+          : undefined
+        if (!agent || !connection) {
+          throw new DelineanteError(
+            'NO_CONNECTION',
+            t('Configura la IA local para hacer encargos al Delineante.')
+          )
+        }
+        const template = input.template ?? null
+        if (template) {
+          const templates = projectDelineante(state, input.projectId).templates ?? []
+          if (!templates.some((tpl) => tpl.name === template)) {
+            throw new DelineanteError(
+              'NOT_FOUND',
+              t('La plantilla «{name}» no existe.', { name: template })
+            )
+          }
+        }
+        await rootOf(input.projectId)
+
+        const mentions = [...new Set(input.mentions)]
+        if (!input.force && mentions.length > 0) {
+          const pending = await deps.jobs.list(input.projectId, {
+            status: ['review', ...ACTIVE_JOB_STATUSES]
+          })
+          const busy = new Set<string>()
+          for (const s of pending) {
+            for (const f of s.files) if (!f.decision) busy.add(f.path)
+            if (isActive(s.status)) for (const m of s.mentions) busy.add(m)
+          }
+          const overlap = mentions.filter((m) => busy.has(m))
+          if (overlap.length > 0) return { overlap }
+        }
+
+        const job: Job = {
+          id: newId(),
+          projectId: input.projectId,
+          sessionId,
+          agentId: agent.id,
+          connectionId: connection.id,
+          model: connection.model,
+          template,
+          request: input.request.trim(),
+          mentions,
+          attachments: input.attachments.map((a) => ({ name: a.name, chars: a.text.length })),
+          title: titleOf(input.request),
+          status: 'queued',
+          createdAt: now().toISOString(),
+          rounds: [],
+          files: [],
+          summary: null,
+          usage: null
+        }
+        await deps.jobs.create(job)
+        if (input.attachments.length > 0) attachmentTexts.set(job.id, input.attachments)
+        queue.push({ projectId: job.projectId, jobId: job.id })
+        deps.log.info('delineante', `Encargo ${job.id}: en cola`)
+        deps.emit('delineante:changed', toSummary(job))
+        emitStatus()
+        pump()
+        return toSummary(job)
+      }),
+
+    list: (projectId, filter) => deps.jobs.list(projectId, filter),
+
+    get: (projectId, jobId) => load(projectId, jobId),
+
+    async diff(projectId, jobId, path) {
+      const job = await load(projectId, jobId)
+      const file = job.files.find((f) => f.path === path)
+      if (!file) throw new DelineanteError('NOT_FOUND', t('El encargo no ha tocado ese archivo.'))
+      const root = await rootOf(projectId)
+      const checked = await wholeGuard(root).write(path)
+      if (!checked.ok) return { kind: 'outside', path }
+      let before: string | null = null
+      if (file.snapshot !== 'absent') {
+        const original = await snapshotsOf(job, root).original(file)
+        if (!original) return { kind: 'no-copy', path }
+        if (hasNul(original)) return { kind: 'binary', path }
+        before = original.toString('utf8')
+      }
+      const after = await currentText(checked.abs)
+      if (after === 'binary' || after === 'too-large') return { kind: after, path }
+      if (lf(before) === lf(after)) return { kind: 'unchanged', path }
+      return { kind: 'text', path, before: lf(before), after: lf(after) }
+    },
+
+    async stop(jobId) {
+      if (current?.job.id === jobId) {
+        current.controller.abort()
+        return
+      }
+      await dequeue(jobId)
+    },
+
+    dequeue,
+
+    reorder(projectId, jobIds) {
+      const slots = queue.flatMap((e, i) => (e.projectId === projectId ? [i] : []))
+      const mine = slots.map((i) => queue[i]!)
+      const ordered = [
+        ...jobIds.flatMap((id) => mine.filter((e) => e.jobId === id)),
+        ...mine.filter((e) => !jobIds.includes(e.jobId))
+      ]
+      slots.forEach((slot, i) => (queue[slot] = ordered[i]!))
+    },
+
+    accept: (projectId, jobId, paths) =>
+      exclusive(async () => {
+        const job = await load(projectId, jobId)
+        inReview(job)
+        const root = await rootOf(projectId)
+        const snapshots = snapshotsOf(job, root)
+        const targets = undecided(job, paths)
+        await snapshots.discard(
+          job.files,
+          targets.map((f) => f.path)
+        )
+        for (const f of targets) f.decision = 'accepted'
+        await closeIfDecided(job, snapshots)
+        await persist(job)
+        deps.log.info('delineante', `Encargo ${job.id}: ${targets.length} archivos aceptados`)
+        return toSummary(job)
+      }),
+
+    reject: (projectId, jobId, paths, force = false) =>
+      exclusive(async () => {
+        const job = await load(projectId, jobId)
+        inReview(job)
+        const root = await rootOf(projectId)
+        const guard = wholeGuard(root)
+        const snapshots = snapshotsOf(job, root)
+        const allowed: string[] = []
+        const blocked: string[] = []
+        for (const f of undecided(job, paths)) {
+          if ((await guard.write(f.path)).ok) allowed.push(f.path)
+          else blocked.push(f.path)
+        }
+        const result = await snapshots.restore(job.files, allowed, force)
+        for (const f of job.files) if (result.restored.includes(f.path)) f.decision = 'rejected'
+        await snapshots.discard(job.files, result.restored)
+        await closeIfDecided(job, snapshots)
+        await persist(job)
+        deps.log.info(
+          'delineante',
+          `Encargo ${job.id}: ${result.restored.length} restaurados, ${result.conflicts.length} con conflicto`
+        )
+        const failed = [...blocked, ...result.failed]
+        if (result.conflicts.length > 0) {
+          return { conflicts: result.conflicts, job: toSummary(job) }
+        }
+        if (failed.length > 0 && result.restored.length === 0) {
+          throw new DelineanteError(
+            'INTERNAL',
+            t('No se pudieron restaurar: {files}', { files: failed.join(', ') })
+          )
+        }
+        return toSummary(job)
+      }),
+
+    correct: (projectId, jobId, feedback) =>
+      exclusive(async () => {
+        const job = await load(projectId, jobId)
+        inReview(job)
+        await rootOf(projectId)
+        job.status = 'queued'
+        corrections.set(job.id, feedback.trim())
+        queue.unshift({ projectId, jobId })
+        await persist(job)
+        pump()
+        return toSummary(job)
+      }),
+
+    status,
+
+    refreshStatus: emitStatus,
+
+    running: () => current !== null,
+
+    dispose() {
+      disposed = true
+      current?.controller.abort()
+      if (stepTimer) clearTimeout(stepTimer)
+      stepTimer = null
+    },
+
+    async idle() {
+      for (;;) {
+        await lock
+        if (!pumping) return
+        await pumping
+      }
+    }
+  }
+}

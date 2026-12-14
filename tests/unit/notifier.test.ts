@@ -1,7 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ChatEvent, ChatEventBody, TaskView } from '../../src/shared/chat'
+import type { JobSummary } from '../../src/shared/local-ai'
 import { DEFAULT_NOTIFICATIONS, type NotificationSettings } from '../../src/shared/types'
-import { createNotifier, formatDuration } from '../../src/main/services/notifier'
+import {
+  createNotifier,
+  formatDuration,
+  type AppNotification
+} from '../../src/main/services/notifier'
 
 interface Harness {
   show: ReturnType<typeof vi.fn>
@@ -119,6 +124,44 @@ describe('createNotifier', () => {
     expect(fresh.show).toHaveBeenLastCalledWith(
       expect.objectContaining({ title: 'Sesión nueva', sessionId: null })
     )
+  })
+
+  it('encargo del Delineante: listo, en rojo o sin cambios; con su interruptor', () => {
+    const { state } = setup()
+    const show = vi.fn<(n: AppNotification) => void>()
+    const notifier = createNotifier({
+      settings: () => state.settings,
+      focused: () => state.focused,
+      titleOf: () => null,
+      show
+    })
+    const job = {
+      id: 'j1',
+      sessionId: 's1',
+      title: 'Crea Producto.ts',
+      status: 'review',
+      startedAt: '2026-12-14T10:00:00Z',
+      endedAt: '2026-12-14T10:00:42Z',
+      files: [{ path: 'a' }, { path: 'b' }]
+    } as unknown as JobSummary
+    notifier.onJobDone(job, 'Delineante')
+    expect(show).toHaveBeenLastCalledWith({
+      kind: 'delineante',
+      title: 'Delineante · Crea Producto.ts',
+      body: 'Listo para revisar · 2 archivos · 42 s',
+      sessionId: 's1'
+    })
+    notifier.onJobDone({ ...job, outcome: { reason: 'checks' } }, 'Delineante')
+    expect(show.mock.lastCall![0].body).toContain('comprobaciones en rojo')
+    notifier.onJobDone({ ...job, status: 'failed', files: [] }, 'Delineante')
+    expect(show.mock.lastCall![0].body).toContain('sin cambios')
+    const calls = show.mock.calls.length
+    state.settings = { ...state.settings, delineante: false }
+    notifier.onJobDone(job, 'Delineante')
+    state.settings = { ...state.settings, delineante: true }
+    state.focused = true
+    notifier.onJobDone(job, 'Delineante')
+    expect(show.mock.calls.length).toBe(calls)
   })
 
   it('formatDuration', () => {

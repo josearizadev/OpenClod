@@ -161,6 +161,29 @@ export const en = {
     'The server answered with error {status}: {detail}',
   'La respuesta del servidor está cortada o no es válida.':
     "The server's response is cut off or not valid.",
+  'La dirección no es de este equipo: confirma que el código del proyecto puede salir de él.':
+    "The address isn't on this computer: confirm that the project's code may leave it.",
+  'Como mucho, {n} perfiles de conexión.': 'At most {n} connection profiles.',
+  'El perfil de conexión ya no existe.': 'The connection profile no longer exists.',
+  'Ya hay una plantilla llamada «{name}».': 'There is already a template called “{name}”.',
+  'La carpeta del proyecto ya no existe.': "The project's folder no longer exists.",
+  'El encargo ya no existe.': 'The job no longer exists.',
+  'El encargo no está pendiente de revisión.': "The job isn't waiting for review.",
+  Delineante: 'Drafter',
+  'Error interno del Delineante.': 'Internal error in the Drafter.',
+  'El Delineante no trabaja en «Mi PC»: abre la carpeta de un proyecto.':
+    "The Drafter doesn't work on “My PC”: open a project folder.",
+  'Las sesiones de incógnito no pueden hacer encargos.': "Incognito sessions can't create jobs.",
+  'Configura la IA local para hacer encargos al Delineante.':
+    'Set up local AI to give jobs to the Drafter.',
+  'La plantilla «{name}» no existe.': 'The template “{name}” does not exist.',
+  'El encargo no ha tocado ese archivo.': "The job didn't touch that file.",
+  'No se pudieron restaurar: {files}': "Couldn't restore: {files}",
+  'Encargo terminado sin cambios': 'Job finished without changes',
+  'Listo para revisar, con comprobaciones en rojo': 'Ready for review, with failing checks',
+  'Parado o fallido: los cambios esperan revisión': 'Stopped or failed: the changes await review',
+  'Listo para revisar · 1 archivo': 'Ready for review · 1 file',
+  'Listo para revisar · {n} archivos': 'Ready for review · {n} files',
 
   // --- Main: errores ---
   'El archivo está fuera de la carpeta': 'The file is outside the folder',

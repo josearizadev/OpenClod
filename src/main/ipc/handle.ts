@@ -3,8 +3,8 @@ import { z } from 'zod'
 import {
   invokeContract,
   type InvokeChannel,
-  type InvokeInput,
-  type InvokeOutput
+  type InvokeOutput,
+  type InvokeParsed
 } from '../../shared/ipc-contract'
 import { err, ok, type ErrorCode, type Result } from '../../shared/result'
 import { logger } from '../services/logger'
@@ -29,7 +29,7 @@ export class IpcError extends Error {
 }
 
 export type Handler<C extends InvokeChannel> = (
-  input: InvokeInput<C>,
+  input: InvokeParsed<C>,
   event: IpcMainInvokeEvent
 ) => InvokeOutput<C> | Promise<InvokeOutput<C>>
 
@@ -52,7 +52,7 @@ export function handle<C extends InvokeChannel>(channel: C, fn: Handler<C>): voi
     const parsed = invokeContract[channel].input.safeParse(raw)
     if (!parsed.success) return err('INVALID_ARGS', z.prettifyError(parsed.error))
     try {
-      return ok(await fn(parsed.data as InvokeInput<C>, event))
+      return ok(await fn(parsed.data as InvokeParsed<C>, event))
     } catch (error) {
       if (error instanceof IpcError) return err(error.code, error.message)
       logger.error(`ipc ${channel}`, error)

@@ -336,3 +336,157 @@ export interface ProfileTestResult {
   /** Ningún paso ha fallado. */
   ok: boolean
 }
+
+/* ── IPC ── */
+
+/** Fase de un encargo en marcha. */
+export type JobPhase = 'preparing' | 'working' | 'checking'
+
+/** Paso de un encargo en marcha (`delineante:step`), como mucho uno cada 100 ms. */
+export interface JobStepEvent {
+  jobId: string
+  projectId: string
+  phase: JobPhase
+  /** Ronda en curso: `n` = número de reintento o de corrección (0 en la inicial). */
+  round: { kind: JobRound['kind']; n: number; retries: number }
+  /** Último paso, o `null` si aún no hay. */
+  step: JobStep | null
+  /** Archivos tocados hasta ahora. */
+  files: number
+  elapsedMs: number
+}
+
+/** Ruta relativa al proyecto, con `/` y sin `..`. */
+export const JobPathSchema = z
+  .string()
+  .min(1)
+  .max(1024)
+  .refine((path) => isSafeRelativeDir(path), {
+    message: 'Ruta no válida: relativa, con «/» y sin «..».'
+  })
+
+const IdSchema = z.string().uuid()
+const ProjectRef = { projectId: IdSchema }
+
+export const REQUEST_MAX = 20_000
+export const MENTIONS_MAX = 20
+export const ATTACHMENTS_MAX_CHARS = 200 * 1024
+export const FEEDBACK_MAX = 5000
+
+/** Conexión a guardar: `hasKey` lo pone el main. */
+export const SaveConnectionInputSchema = ConnectionProfileSchema.omit({ hasKey: true })
+
+export const SetKeyInputSchema = z
+  .object({ id: IdSchema, key: z.string().min(1).max(500).nullable() })
+  .strict()
+
+export const ModelsInputSchema = z
+  .object({
+    baseUrl: z.url({ protocol: /^https?$/ }).max(300),
+    kind: ServerKindSchema,
+    connectionId: IdSchema.optional()
+  })
+  .strict()
+
+export const ProjectRefInputSchema = z.object(ProjectRef).strict()
+
+export const SaveTemplatesInputSchema = z
+  .object({ ...ProjectRef, templates: z.array(JobTemplateSchema).max(30) })
+  .strict()
+  .refine(({ templates }) => new Set(templates.map((tpl) => tpl.name)).size === templates.length, {
+    message: 'Hay dos plantillas con el mismo nombre.'
+  })
+
+export const RestoreTemplateInputSchema = z
+  .object({ ...ProjectRef, builtin: BuiltinTemplateSchema })
+  .strict()
+
+export const SaveChecksInputSchema = z
+  .object({ ...ProjectRef, checks: z.array(CheckCommandSchema).max(10), confirm: z.boolean() })
+  .strict()
+
+export const JobAttachmentSchema = z
+  .object({ name: z.string().min(1).max(260), text: z.string().max(ATTACHMENTS_MAX_CHARS) })
+  .strict()
+
+export const CreateJobInputSchema = z
+  .object({
+    ...ProjectRef,
+    sessionId: z.string().min(1).max(100).nullable().optional(),
+    template: JobTemplateSchema.shape.name.nullable().optional(),
+    request: z.string().trim().min(1).max(REQUEST_MAX),
+    mentions: z.array(JobPathSchema).max(MENTIONS_MAX),
+    attachments: z.array(JobAttachmentSchema).max(20),
+    /** Crear aunque toque archivos de otro encargo pendiente. */
+    force: z.boolean().optional()
+  })
+  .strict()
+  .refine(
+    ({ attachments }) =>
+      attachments.reduce((sum, a) => sum + a.text.length, 0) <= ATTACHMENTS_MAX_CHARS,
+    { message: 'Los adjuntos pasan de 200 KB.' }
+  )
+export type CreateJobInput = z.infer<typeof CreateJobInputSchema>
+
+export const ListJobsInputSchema = z
+  .object({
+    ...ProjectRef,
+    status: z.array(JobStatusSchema).max(11).optional(),
+    sessionId: z.string().min(1).max(100).optional(),
+    limit: z.number().int().min(1).max(500).optional()
+  })
+  .strict()
+
+export const JobRefInputSchema = z.object({ ...ProjectRef, jobId: IdSchema }).strict()
+
+export const JobIdInputSchema = z.object({ jobId: IdSchema }).strict()
+
+export const JobDiffInputSchema = z
+  .object({ ...ProjectRef, jobId: IdSchema, path: JobPathSchema })
+  .strict()
+
+export const ReorderJobsInputSchema = z
+  .object({ ...ProjectRef, jobIds: z.array(IdSchema).max(500) })
+  .strict()
+
+export const AcceptJobInputSchema = z
+  .object({ ...ProjectRef, jobId: IdSchema, paths: z.array(JobPathSchema).max(200).optional() })
+  .strict()
+
+export const RejectJobInputSchema = z
+  .object({
+    ...ProjectRef,
+    jobId: IdSchema,
+    paths: z.array(JobPathSchema).max(200).optional(),
+    /** Restaurar también los que han cambiado después del Delineante. */
+    force: z.boolean().optional()
+  })
+  .strict()
+
+export const CorrectJobInputSchema = z
+  .object({
+    ...ProjectRef,
+    jobId: IdSchema,
+    feedback: z.string().trim().min(1).max(FEEDBACK_MAX)
+  })
+  .strict()
+
+/** Configuración del Delineante en un proyecto (`delineante:projectConfig`). */
+export interface DelineanteProjectConfig {
+  templates: JobTemplate[]
+  checks: CheckCommand[]
+  /** Los comandos habilitados coinciden con los que confirmó el usuario. */
+  checksConfirmed: boolean
+  /** Comandos que propone `package.json` si aún no hay ninguno. */
+  suggested: CheckCommand[]
+}
+
+/** Perfiles de IA local para Ajustes (`localAi:get`). */
+export interface LocalAiConfig {
+  connections: ConnectionProfile[]
+  /** El Delineante (primer perfil de agente). */
+  agent: AgentProfile
+  presets: ServerPreset[]
+  /** Se pueden guardar claves cifradas. */
+  safeStorage: boolean
+}

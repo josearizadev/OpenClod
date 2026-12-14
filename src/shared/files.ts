@@ -65,7 +65,8 @@ export type FilePreview =
 export type FileDiff =
   | { kind: 'text'; path: string; before: string | null; after: string | null }
   | {
-      kind: 'binary' | 'too-large' | 'secret' | 'outside' | 'not-repo' | 'unchanged'
+      /** `no-copy`: la copia de antes del Delineante ya se borró (archivo aceptado). */
+      kind: 'binary' | 'too-large' | 'secret' | 'outside' | 'not-repo' | 'unchanged' | 'no-copy'
       path: string
     }
 

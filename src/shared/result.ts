@@ -2,7 +2,16 @@
  * Respuesta de toda llamada IPC. El renderer nunca recibe excepciones:
  * Electron pierde el tipo y el mensaje al serializarlas.
  */
-export type ErrorCode = 'FORBIDDEN' | 'INVALID_ARGS' | 'INVALID_CWD' | 'NOT_FOUND' | 'INTERNAL'
+export type ErrorCode =
+  | 'FORBIDDEN'
+  | 'INVALID_ARGS'
+  | 'INVALID_CWD'
+  | 'NOT_FOUND'
+  | 'INTERNAL'
+  /** El Delineante no tiene perfil de conexión. */
+  | 'NO_CONNECTION'
+  /** El sistema no permite guardar claves cifradas. */
+  | 'NO_SAFE_STORAGE'
 
 export interface AppError {
   code: ErrorCode

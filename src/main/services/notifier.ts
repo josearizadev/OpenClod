@@ -1,4 +1,5 @@
 import type { ChatEvent, TaskView } from '../../shared/chat'
+import type { JobSummary } from '../../shared/local-ai'
 import type { NotificationSettings } from '../../shared/types'
 import { mainLocale, t } from '../i18n'
 import { localeTag } from '../../shared/i18n'
@@ -8,7 +9,7 @@ import { localeTag } from '../../shared/i18n'
  * emite `ChatService` y decide qué avisar; mostrar la notificación lo hace quien lo crea.
  */
 
-export type NotificationKind = 'turnEnd' | 'permission' | 'tasks' | 'limit'
+export type NotificationKind = 'turnEnd' | 'permission' | 'tasks' | 'limit' | 'delineante'
 
 export interface AppNotification {
   kind: NotificationKind
@@ -30,6 +31,8 @@ export interface NotifierOptions {
 
 export interface Notifier {
   onChatEvent(event: ChatEvent): void
+  /** Un encargo del Delineante ha terminado y espera revisión (o ha fallado sin cambios). */
+  onJobDone(job: JobSummary, agentName: string): void
 }
 
 const MIN_GAP_MS = 5000
@@ -61,10 +64,14 @@ export function createNotifier(options: NotifierOptions): Notifier {
   const tasks = new Map<string, Map<string, TaskView['status']>>()
   const last = new Map<string, number>()
 
-  function emit(chatId: string, kind: NotificationKind, body: string): void {
+  function allowed(kind: NotificationKind): boolean {
     const settings = options.settings()
-    if (!settings.enabled || !settings[kind]) return
-    if (options.focused() && !settings.whenFocused) return
+    if (!settings.enabled || !settings[kind]) return false
+    return !options.focused() || settings.whenFocused
+  }
+
+  function emit(chatId: string, kind: NotificationKind, body: string): void {
+    if (!allowed(kind)) return
     const sessionId = sessions.get(chatId) ?? null
     const key = `${sessionId ?? chatId}:${kind}`
     const previous = last.get(key)
@@ -75,6 +82,26 @@ export function createNotifier(options: NotifierOptions): Notifier {
   }
 
   return {
+    onJobDone(job, agentName) {
+      if (!allowed('delineante')) return
+      const title = `${agentName} · ${clip(job.title, 60)}`
+      const elapsed =
+        job.startedAt && job.endedAt ? Date.parse(job.endedAt) - Date.parse(job.startedAt) : NaN
+      const duration = Number.isFinite(elapsed) ? formatDuration(elapsed) : null
+      let body: string
+      if (job.status !== 'review') body = t('Encargo terminado sin cambios')
+      else if (job.outcome?.reason === 'checks')
+        body = t('Listo para revisar, con comprobaciones en rojo')
+      else if (job.outcome) body = t('Parado o fallido: los cambios esperan revisión')
+      else
+        body =
+          job.files.length === 1
+            ? t('Listo para revisar · 1 archivo')
+            : t('Listo para revisar · {n} archivos', { n: job.files.length })
+      if (duration) body = `${body} · ${duration}`
+      options.show({ kind: 'delineante', title, body, sessionId: job.sessionId })
+    },
+
     onChatEvent(event) {
       switch (event.kind) {
         case 'session':

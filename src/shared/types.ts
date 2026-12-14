@@ -56,6 +56,8 @@ export const NotificationSettingsSchema = z
     permission: z.boolean(),
     tasks: z.boolean(),
     limit: z.boolean(),
+    /** Un encargo del Delineante queda listo para revisar; sin campo (v1.16), activado. */
+    delineante: z.boolean().default(true),
     /** Notificar también con la ventana enfocada. */
     whenFocused: z.boolean()
   })
@@ -68,6 +70,7 @@ export const DEFAULT_NOTIFICATIONS: NotificationSettings = {
   permission: true,
   tasks: true,
   limit: true,
+  delineante: true,
   whenFocused: false
 }
 
