@@ -1367,5 +1367,8 @@ export const en = {
   '3. Si algo contradice la spec, actualiza primero la spec y avisa al usuario antes de seguir con el código.':
     '3. If something contradicts the spec, update the spec first and let the user know before going on with the code.',
   '4. Al terminar y comprobar la tarea, marca su casilla en `{dir}/tasks.md` (`- [x]`) sin cambiar su número ni su título.':
-    '4. When the task is done and checked, tick its box in `{dir}/tasks.md` (`- [x]`) without changing its number or title.'
+    '4. When the task is done and checked, tick its box in `{dir}/tasks.md` (`- [x]`) without changing its number or title.',
+
+  // --- Modo SDD: interfaz ---
+  'Carpeta SDD «{name}» creada': 'SDD folder “{name}” created'
 } satisfies Record<string, string>

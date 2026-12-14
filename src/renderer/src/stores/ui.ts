@@ -1,5 +1,6 @@
 import type { SearchScope } from '../../../shared/search'
 import type { Language } from '../../../shared/i18n'
+import type { SddRole } from '../../../shared/spec'
 import { defineStore } from 'pinia'
 import { ref, watch } from 'vue'
 import {
@@ -298,6 +299,11 @@ export const useUiStore = defineStore('ui', () => {
   const pageTitle = ref<string | null>(null)
   /** Fantasma activado en «Nueva sesión»: la próxima sesión será de incógnito. */
   const incognitoNext = ref(false)
+  /**
+   * Modo SDD de la próxima sesión: planificar (chip «SDD») o una tarea de la spec. Se manda al
+   * empezarla y se limpia; también al cambiar de proyecto o, el de una tarea, de carpeta destino.
+   */
+  const nextSdd = ref<SddRole | null>(null)
 
   return {
     theme,
@@ -331,6 +337,7 @@ export const useUiStore = defineStore('ui', () => {
     isSectionFolded,
     toggleSection,
     pageTitle,
-    incognitoNext
+    incognitoNext,
+    nextSdd
   }
 })

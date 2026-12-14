@@ -275,8 +275,15 @@ export const useFoldersStore = defineStore('folders', () => {
   })
   watch(
     () => projects.activeId,
-    () => (nextFolderId.value = null)
+    () => {
+      nextFolderId.value = null
+      ui.nextSdd = null
+    }
   )
+  // La tarea SDD pendiente es de la carpeta destino: sin ella no queda enlace.
+  watch(nextFolderId, () => {
+    if (ui.nextSdd?.role === 'task') ui.nextSdd = null
+  })
 
   function newSessionIn(folderId: string): void {
     nextFolderId.value = folderId

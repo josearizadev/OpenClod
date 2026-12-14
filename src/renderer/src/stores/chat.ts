@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import type { LimitWindow } from '../../../shared/usage'
+import type { SddRole } from '../../../shared/spec'
 import { computed, reactive, ref, shallowRef, toRaw } from 'vue'
 import { cleanQuote, QUOTES_MAX, type Quote, type QuoteAuthor } from '../lib/quotes'
 import type {
@@ -292,10 +293,13 @@ export const useChatStore = defineStore('chat', () => {
     incognito?: boolean
     folderId?: string
     context?: boolean
+    sdd?: SddRole
   }): Promise<{ ok: true; chatId: string } | { ok: false; error: ChatStartError }> {
-    const { attachments, ...rest } = args
+    const { attachments, sdd, ...rest } = args
     const result = await window.api.chat.start({
       ...rest,
+      // Copia: un objeto reactivo no se puede clonar para el IPC.
+      ...(sdd ? { sdd: { ...sdd } } : {}),
       ...(attachments?.length ? { attachments: plain(attachments) } : {})
     })
     if (!result.ok) return { ok: false, error: result.error }

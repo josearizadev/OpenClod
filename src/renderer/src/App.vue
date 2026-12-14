@@ -34,6 +34,7 @@ import { useSessionsStore } from './stores/sessions'
 import { useTabsStore } from './stores/tabs'
 import { useUiStore } from './stores/ui'
 import { useUpdateStore } from './stores/update'
+import { useSpecStore } from './stores/spec'
 import { useUsageStore } from './stores/usage'
 
 const route = useRoute()
@@ -70,6 +71,8 @@ let unsubscribeLimits: (() => void) | null = null
 let unsubscribeUpdate: (() => void) | null = null
 const usage = useUsageStore()
 const update = useUpdateStore()
+const spec = useSpecStore()
+let unsubscribeSpec: (() => void) | null = null
 
 /** Cerrar con sesiones trabajando o esperando permiso pide confirmación. */
 const closing = ref<CloseRequest | null>(null)
@@ -213,6 +216,7 @@ onMounted(() => {
   void projects.load().then(() => tabs.refreshTitles())
   void chat.init().then((off) => (unsubscribeChat = off))
   void update.init().then((off) => (unsubscribeUpdate = off))
+  unsubscribeSpec = spec.init()
 })
 onBeforeUnmount(() => {
   unsubscribe?.()
@@ -220,6 +224,7 @@ onBeforeUnmount(() => {
   unsubscribeClose?.()
   unsubscribeLimits?.()
   unsubscribeUpdate?.()
+  unsubscribeSpec?.()
   unsubscribeNavigate?.()
   unsubscribeCommand?.()
   unsubscribeOpened?.()
