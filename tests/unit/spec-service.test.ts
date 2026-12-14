@@ -9,6 +9,8 @@ import {
   SPEC_FILE_MAX,
   SpecError,
   createSpecService,
+  isIgnoredSpecPath,
+  type SpecEvent,
   type SpecFs
 } from '../../src/main/services/spec-service'
 
@@ -21,6 +23,27 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 })
 
+/** Watcher falso: guarda qué vigila y deja disparar eventos a mano. */
+class FakeWatcher {
+  closed = false
+  private listeners: ((event: string, path: string) => void)[] = []
+  constructor(
+    readonly paths: string[],
+    readonly depth: number
+  ) {}
+  on(event: string, listener: (...args: never[]) => void): this {
+    if (event === 'all') this.listeners.push(listener as (event: string, path: string) => void)
+    return this
+  }
+  fire(event: string, path: string): void {
+    for (const listener of this.listeners) listener(event, path)
+  }
+  close(): Promise<void> {
+    this.closed = true
+    return Promise.resolve()
+  }
+}
+
 /** Proyecto temporal con las specs de los fixtures en `docs/specs`. */
 function setup(): {
   root: string
@@ -30,6 +53,12 @@ function setup(): {
   projects: ReturnType<typeof createProjectsService>
   service: ReturnType<typeof createSpecService>
   reads: string[]
+  events: SpecEvent[]
+  watchers: FakeWatcher[]
+  /** El watcher abierto ahora (falla si no hay ninguno). */
+  live: () => FakeWatcher
+  /** Espera a que el servicio acabe lo que tiene en fila (también lo que encola al acabar). */
+  idle: () => Promise<void>
 } {
   const root = mkdtempSync(join(tmpdir(), 'openclod-spec-'))
   dirs.push(root)
@@ -61,9 +90,33 @@ function setup(): {
     },
     readdir: (p) => readdir(p, { withFileTypes: true })
   }
-  const service = createSpecService({ store, projects, fs, log: quiet })
-  return { root, path, specs, store, projects, service, reads }
+  const events: SpecEvent[] = []
+  const watchers: FakeWatcher[] = []
+  const service = createSpecService({
+    store,
+    projects,
+    fs,
+    log: quiet,
+    windowMs: 30,
+    emit: (event) => events.push(event),
+    createWatcher: (paths, options) => {
+      const w = new FakeWatcher(paths, options.depth)
+      watchers.push(w)
+      return w
+    }
+  })
+  const live = (): FakeWatcher => {
+    const open = watchers.filter((w) => !w.closed)
+    expect(open).toHaveLength(1)
+    return open[0] as FakeWatcher
+  }
+  const idle = async (): Promise<void> => {
+    for (let i = 0; i < 5; i++) await service.whenIdle()
+  }
+  return { root, path, specs, store, projects, service, reads, events, watchers, live, idle }
 }
+
+const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
 
 async function rejection(promise: Promise<unknown>): Promise<SpecError> {
   const error = await promise.then(
@@ -215,5 +268,140 @@ describe('spec-service: carpetas SDD', () => {
     const plain = await service.relink(b.id, null)
     expect(plain.spec).toBeUndefined()
     expect((await rejection(service.relink('no-existe', null))).code).toBe('NOT_FOUND')
+  })
+})
+
+describe('spec-service: vigilancia', () => {
+  it('sin carpetas SDD ni planificación no vigila nada', async () => {
+    const { service, watchers } = setup()
+    await service.refresh()
+    expect(watchers).toEqual([])
+  })
+
+  it('una ráfaga de cambios en la spec → un solo `spec:changed`', async () => {
+    const { specs, service, events, live } = setup()
+    const folder = await service.createFolder(PROJECT_ID, 'docs/specs/07-exportar-notas')
+    const dir = await realpath(join(specs, '07-exportar-notas'))
+    expect(live().paths).toEqual([dir])
+    expect(live().depth).toBe(0)
+    for (let i = 0; i < 5; i++) live().fire('change', join(dir, 'tasks.md'))
+    live().fire('add', join(dir, 'notas.txt'))
+    live().fire('change', join(specs, '08-menu-contextual', 'tasks.md'))
+    await wait(80)
+    expect(events).toEqual([{ channel: 'spec:changed', payload: { folderId: folder.id } }])
+    // Borrar la carpeta de la spec también avisa.
+    live().fire('unlinkDir', dir)
+    await wait(80)
+    expect(events).toHaveLength(2)
+  })
+
+  it('solo pasan los `.md` y las carpetas', () => {
+    const file = { isFile: () => true }
+    expect(isIgnoredSpecPath('x/tasks.md', file)).toBe(false)
+    expect(isIgnoredSpecPath('x/TASKS.MD', file)).toBe(false)
+    expect(isIgnoredSpecPath('x/foto.png', file)).toBe(true)
+    expect(isIgnoredSpecPath('x/v1.2', { isFile: () => false })).toBe(false)
+    expect(isIgnoredSpecPath('x/v1.2')).toBe(false)
+  })
+
+  it('el proyecto activo manda: al cambiar, deja de vigilar sus specs', async () => {
+    const { store, service, watchers } = setup()
+    await service.createFolder(PROJECT_ID, 'docs/specs/07-exportar-notas')
+    expect(watchers.filter((w) => !w.closed)).toHaveLength(1)
+    store.set({ activeProjectId: null })
+    await service.refresh()
+    expect(watchers.filter((w) => !w.closed)).toEqual([])
+  })
+
+  it('con planificación viva, una spec nueva crea su carpeta SDD y mueve la sesión', async () => {
+    const { specs, store, service, events, live, idle } = setup()
+    await service.planStarted(PROJECT_ID, 'plan-1')
+    const root = await realpath(specs)
+    expect(live().paths).toEqual([root])
+    // Las specs que ya estaban no cuentan.
+    live().fire('addDir', join(root, '07-exportar-notas'))
+    await idle()
+    expect(store.get().sessionFolders).toEqual([])
+
+    mkdirSync(join(specs, '12-nueva'))
+    writeFileSync(
+      join(specs, '12-nueva', 'requirements.md'),
+      '# Fase 12 — Cosa nueva · Requisitos\n'
+    )
+    live().fire('addDir', join(root, '12-nueva'))
+    await idle()
+    const [folder] = store.get().sessionFolders
+    expect(folder).toMatchObject({ name: 'Cosa nueva', spec: { dir: 'docs/specs/12-nueva' } })
+    expect(store.get().sessionMeta['plan-1']?.folderId).toBe(folder?.id)
+    expect(events).toEqual([
+      {
+        channel: 'spec:created',
+        payload: { folder, sessionId: 'plan-1', undo: true, moved: true }
+      }
+    ])
+    // Ahora vigila también la spec nueva.
+    expect(live().paths).toContain(await realpath(join(specs, '12-nueva')))
+
+    // Segunda spec de la misma sesión: otra carpeta, la sesión se queda en la primera.
+    mkdirSync(join(specs, '13-otra'))
+    live().fire('addDir', join(root, '13-otra'))
+    await idle()
+    expect(store.get().sessionFolders).toHaveLength(2)
+    expect(store.get().sessionMeta['plan-1']?.folderId).toBe(folder?.id)
+    expect(events[1]).toMatchObject({
+      channel: 'spec:created',
+      payload: { sessionId: 'plan-1', moved: false, folder: { name: 'Otra' } }
+    })
+
+    // Al terminar la planificación ya no se vigila la carpeta de specs.
+    await service.planEnded('plan-1')
+    expect(live().paths).not.toContain(root)
+    mkdirSync(join(specs, '14-tarde'))
+    await service.refresh()
+    expect(store.get().sessionFolders).toHaveLength(2)
+  })
+
+  it('sin planificación viva una carpeta nueva no crea nada', async () => {
+    const { specs, store, service, live, idle } = setup()
+    await service.createFolder(PROJECT_ID, 'docs/specs/07-exportar-notas')
+    mkdirSync(join(specs, '12-nueva'))
+    live().fire('addDir', join(await realpath(specs), '12-nueva'))
+    await idle()
+    expect(store.get().sessionFolders).toHaveLength(1)
+  })
+
+  it('una spec que aparece justo antes de cerrar la planificación también cuenta', async () => {
+    const { specs, store, service } = setup()
+    await service.planStarted(PROJECT_ID, 'plan-1')
+    mkdirSync(join(specs, '12-sin-evento'))
+    await service.planEnded('plan-1')
+    expect(store.get().sessionFolders.map((f) => f.spec?.dir)).toEqual(['docs/specs/12-sin-evento'])
+  })
+
+  it('sin carpeta de specs vigila la superior hasta que aparece', async () => {
+    const { path, specs, store, service, live, idle } = setup()
+    rmSync(specs, { recursive: true })
+    await service.planStarted(PROJECT_ID, 'plan-1')
+    const docs = await realpath(join(path, 'docs'))
+    expect(live().paths).toEqual([docs])
+    // Claude crea `docs/specs/01-primera` de una vez: solo llega el `addDir` de `specs`.
+    mkdirSync(join(specs, '01-primera'), { recursive: true })
+    live().fire('addDir', join(docs, 'specs'))
+    await idle()
+    expect([...live().paths].sort()).toEqual(
+      [await realpath(specs), await realpath(join(specs, '01-primera'))].sort()
+    )
+    expect(store.get().sessionFolders.map((f) => f.spec?.dir)).toEqual(['docs/specs/01-primera'])
+    expect(store.get().sessionMeta['plan-1']?.folderId).toBe(store.get().sessionFolders[0]?.id)
+  })
+
+  it('dispose cierra la vigilancia y no avisa de cambios pendientes', async () => {
+    const { specs, service, events, live, watchers } = setup()
+    await service.createFolder(PROJECT_ID, 'docs/specs/07-exportar-notas')
+    live().fire('change', join(await realpath(join(specs, '07-exportar-notas')), 'tasks.md'))
+    service.dispose()
+    await wait(60)
+    expect(events).toEqual([])
+    expect(watchers.every((w) => w.closed)).toBe(true)
   })
 })

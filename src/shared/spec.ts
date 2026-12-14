@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import type { SessionFolder } from './types'
 
 /**
  * Modo SDD: una spec es una carpeta con `requirements.md`, `design.md` y `tasks.md` dentro de la
@@ -79,4 +80,19 @@ export interface SpecView {
   tasksUnreadable: boolean
   /** La carpeta no existe o no se puede leer. */
   missing: boolean
+}
+
+/** Algún `.md` de la spec de la carpeta SDD cambió, se creó o se borró. */
+export interface SpecChangedEvent {
+  folderId: string
+}
+
+/** Se creó sola una carpeta SDD porque una sesión de planificación escribió una spec nueva. */
+export interface SpecCreatedEvent {
+  folder: SessionFolder
+  /** Conversación de la sesión de planificación. */
+  sessionId: string
+  undo: true
+  /** La sesión se movió a la carpeta (no lo hace si ya estaba en la de otra spec suya). */
+  moved: boolean
 }
