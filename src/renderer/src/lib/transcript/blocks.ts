@@ -5,6 +5,7 @@ import {
   type QueuedMessage
 } from '../../../../shared/chat'
 import type { TranscriptItem, TranscriptSegment } from '../../../../shared/sessions'
+import type { JobSummary } from '../../../../shared/local-ai'
 import type { Viewer } from '../../../../shared/types'
 import { t } from '../../i18n'
 
@@ -70,6 +71,8 @@ export type Block = BlockBase &
     | { kind: 'duration'; ms: number }
     | { kind: 'internal'; label: string; text?: string }
     | { kind: 'separator'; variant: 'date' | 'resumed'; date?: string }
+    /** Encargo al Delineante hecho desde esta sesión: no es parte de la conversación con Claude. */
+    | { kind: 'job'; job: JobSummary }
   )
 
 export type BlockKind = Block['kind']
@@ -95,6 +98,8 @@ export interface BuildOptions {
    * cambia los filtros guardados.
    */
   reveal?: ReadonlySet<string>
+  /** Encargos al Delineante de la sesión: una línea cada uno, por fecha. */
+  jobs?: readonly JobSummary[]
 }
 
 /**
@@ -366,7 +371,40 @@ export function buildBlocks(items: readonly TranscriptItem[], options: BuildOpti
     })
   }
 
-  return withSeparators(out, options.segments ?? [])
+  return withSeparators(withJobs(out, options.jobs ?? []), options.segments ?? [])
+}
+
+function time(iso: string | undefined): number | null {
+  const ms = iso ? Date.parse(iso) : NaN
+  return Number.isNaN(ms) ? null : ms
+}
+
+/**
+ * Mete cada encargo delante del primer bloque posterior a él; los bloques sin fecha no cuentan y
+ * lo que no tiene ninguno detrás va al final.
+ */
+function withJobs(blocks: Raw[], jobs: readonly JobSummary[]): Raw[] {
+  if (jobs.length === 0) return blocks
+  const pending = [...jobs].sort((a, b) => (time(a.createdAt) ?? 0) - (time(b.createdAt) ?? 0))
+  const line = (job: JobSummary, near: Raw | undefined): Raw => ({
+    key: `job:${job.id}`,
+    line: near?.line ?? 0,
+    segment: near?.segment ?? 0,
+    timestamp: job.createdAt,
+    kind: 'job',
+    job
+  })
+  const out: Raw[] = []
+  let next = 0
+  for (const block of blocks) {
+    const at = time(block.timestamp)
+    while (at !== null && next < pending.length && (time(pending[next]!.createdAt) ?? 0) < at) {
+      out.push(line(pending[next++]!, block))
+    }
+    out.push(block)
+  }
+  while (next < pending.length) out.push(line(pending[next++]!, blocks[blocks.length - 1]))
+  return out
 }
 
 /** Separadores de fecha y «Reanudada aquí» sobre lo que queda tras los filtros. */

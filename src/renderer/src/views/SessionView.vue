@@ -52,6 +52,7 @@ import { activityLabel } from '../lib/chat-activity'
 import { findInItems, hitId, type FindHit } from '../lib/transcript/find'
 import { useShortcut } from '../composables/useShortcut'
 import { useChatStore } from '../stores/chat'
+import { useDelineanteStore } from '../stores/delineante'
 import { useFilesStore } from '../stores/files'
 import { useSessionsStore } from '../stores/sessions'
 import { useTranscriptStore } from '../stores/transcript'
@@ -372,6 +373,13 @@ function closeFind(): void {
 }
 useShortcut('ctrl+f', openFind)
 
+/**
+ * Encargos al Delineante hechos desde esta sesión: salen de los del proyecto que ya tiene el store,
+ * que se ponen al día con cada cambio. No están en el `.jsonl`.
+ */
+const delineante = useDelineanteStore()
+const sessionJobs = computed(() => delineante.jobs.filter((j) => j.sessionId === id.value))
+
 const blocks = computed(() => {
   const p = transcript.payload
   const state = live.value
@@ -382,6 +390,7 @@ const blocks = computed(() => {
     ...(p ? { segments: p.segments } : {}),
     filters: ui.viewer,
     ...(reveal.value.size > 0 ? { reveal: reveal.value } : {}),
+    ...(sessionJobs.value.length > 0 ? { jobs: sessionJobs.value } : {}),
     ...(state || pending.length > 0
       ? {
           live: {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { GripVertical, X } from 'lucide-vue-next'
+import { GripVertical, Plus, X } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { t } from '../../i18n'
 import { HISTORY_FILTERS, groupJobs, moveBefore, type HistoryFilter } from '../../lib/delineante'
@@ -7,6 +7,7 @@ import { useDelineanteStore } from '../../stores/delineante'
 import { useProjectsStore } from '../../stores/projects'
 import IconButton from '../ui/IconButton.vue'
 import DelineanteAvatar from './DelineanteAvatar.vue'
+import JobComposer from './JobComposer.vue'
 import JobDetail from './JobDetail.vue'
 import JobRow from './JobRow.vue'
 import JobRunning from './JobRunning.vue'
@@ -25,6 +26,15 @@ const model = computed(() => delineante.connection?.model ?? null)
 const unconfigured = computed(() => delineante.status?.state === 'unconfigured')
 const project = computed(() => projects.active)
 const computer = computed(() => project.value?.kind === 'computer')
+
+/** «Nuevo encargo» abierto arriba de la lista. */
+const composing = ref(false)
+watch(project, () => (composing.value = false))
+
+function newJob(): void {
+  delineante.openJobId = null
+  composing.value = !composing.value
+}
 
 // Nombre y modelo: la configuración solo se lee al abrir Ajustes o aquí.
 if (!delineante.config) void delineante.load()
@@ -136,6 +146,14 @@ const sectionTitle = 'px-2 pt-3 pb-1 text-xs font-medium text-muted'
           {{ model }}
         </p>
       </div>
+      <IconButton
+        :icon="Plus"
+        :label="t('Nuevo encargo')"
+        :aria-pressed="composing"
+        :disabled="!project || computer"
+        :class="composing ? 'bg-surface-hover text-text' : ''"
+        @click="newJob"
+      />
       <IconButton :icon="X" :label="t('Cerrar el panel del Delineante')" @click="emit('close')" />
     </header>
 
@@ -147,6 +165,7 @@ const sectionTitle = 'px-2 pt-3 pb-1 text-xs font-medium text-muted'
     />
 
     <div v-else class="min-h-0 flex-1 overflow-y-auto p-2">
+      <JobComposer v-if="composing && project && !computer" @close="composing = false" />
       <div
         v-if="unconfigured"
         class="mb-2 flex flex-col items-start gap-2 rounded-item bg-surface p-3 text-sm"

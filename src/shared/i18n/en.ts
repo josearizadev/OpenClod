@@ -307,6 +307,12 @@ export const en = {
   'Otro encargo pendiente ya toca {files}. Si encargas este, los cambios de los dos se mezclan en esos archivos.':
     "Another pending job already touches {files}. If you send this one, both jobs' changes mix in those files.",
   'Encargar igualmente': 'Send anyway',
+  'Abrir el encargo en el panel del Delineante': 'Open the job in the Drafter panel',
+  'Nuevo encargo': 'New job',
+  'Cancelar el encargo nuevo': 'Cancel the new job',
+  'Describe el encargo. Empieza por {names} para usar esa plantilla.':
+    'Describe the job. Start with {names} to use that template.',
+  'Describe el encargo…': 'Describe the job…',
 
   // --- Ajustes: IA local ---
   'Activar {name}': 'Turn on {name}',

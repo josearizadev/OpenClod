@@ -3,6 +3,7 @@ import { t } from '../../i18n'
 import { Compass } from 'lucide-vue-next'
 import type { Block } from '../../lib/transcript/blocks'
 import UserMessage from '../chat/UserMessage.vue'
+import JobChatLine from '../delineante/JobChatLine.vue'
 import MarkdownContent from './MarkdownContent.vue'
 import MessageActions from './MessageActions.vue'
 import NoticeRow from './NoticeRow.vue'
@@ -63,6 +64,8 @@ defineProps<{
   <ToolGroup v-else-if="block.kind === 'tools'" :block="block" :cwd="cwd" :session-id="sessionId" />
 
   <SeparatorRow v-else-if="block.kind === 'separator'" :block="block" />
+
+  <JobChatLine v-else-if="block.kind === 'job'" :job="block.job" />
 
   <NoticeRow v-else :block="block" />
 </template>

@@ -46,7 +46,8 @@ const ESTIMATES: Record<BlockKind, number> = {
   notice: 32,
   duration: 32,
   internal: 32,
-  separator: 40
+  separator: 40,
+  job: 44
 }
 
 const virtualizer = useVirtualizer(

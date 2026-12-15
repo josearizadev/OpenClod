@@ -11,6 +11,7 @@ import {
   thinkingStepOf,
   type Block
 } from '../../src/renderer/src/lib/transcript/blocks'
+import type { JobSummary } from '../../src/shared/local-ai'
 import type { TranscriptItem, TranscriptSegment } from '../../src/shared/sessions'
 
 const FIXTURES = join(__dirname, '../fixtures/claude')
@@ -482,5 +483,81 @@ describe('salto a un mensaje', () => {
       expect(group?.kind).toBe('tools')
     }
     expect(blockOfUuid(blocks, 'no-existe')).toBeNull()
+  })
+})
+
+describe('encargos del Delineante en el transcript', () => {
+  const job = (id: string, createdAt: string): JobSummary => ({
+    id,
+    projectId: '11111111-1111-4111-8111-111111111111',
+    sessionId: 's1',
+    agentId: 'a',
+    connectionId: 'c',
+    model: 'm',
+    template: null,
+    request: 'Haz algo',
+    mentions: [],
+    attachments: [],
+    title: `Encargo ${id}`,
+    status: 'queued',
+    createdAt,
+    files: [],
+    usage: null,
+    rounds: 0,
+    checks: []
+  })
+  const at = (h: number): string => `2026-12-15T${String(h).padStart(2, '0')}:00:00.000Z`
+  const synthetic: TranscriptItem[] = [
+    {
+      kind: 'user-prompt',
+      text: 'Uno',
+      images: 0,
+      line: 1,
+      uuid: 'u1',
+      timestamp: at(9),
+      sidechain: false
+    },
+    {
+      kind: 'assistant-text',
+      text: 'Hola',
+      line: 2,
+      uuid: 'a1',
+      timestamp: at(10),
+      sidechain: false
+    },
+    { kind: 'assistant-text', text: 'Sin fecha', line: 3, uuid: 'a2', sidechain: false },
+    {
+      kind: 'user-prompt',
+      text: 'Dos',
+      images: 0,
+      line: 4,
+      uuid: 'u2',
+      timestamp: at(12),
+      sidechain: false
+    }
+  ]
+
+  it('mezcla cada encargo por fecha y deja al final los más nuevos', () => {
+    const blocks = buildBlocks(synthetic, {
+      jobs: [job('tarde', at(13)), job('medio', at(11)), job('pronto', at(8))]
+    }).filter((b) => b.kind !== 'separator')
+    expect(blocks.map((b) => (b.kind === 'job' ? b.job.id : b.kind))).toEqual([
+      'pronto',
+      'user',
+      'assistant',
+      'assistant',
+      'medio',
+      'user',
+      'tarde'
+    ])
+    expect(blocks[0]?.key).toBe('job:pronto')
+  })
+
+  it('se ven con cualquier filtro y sin encargos no cambia nada', () => {
+    const filters = { tools: false, thinking: false, internal: false }
+    const plain = buildBlocks(synthetic, { filters })
+    expect(buildBlocks(synthetic, { filters, jobs: [] })).toEqual(plain)
+    const withJob = buildBlocks(synthetic, { filters, jobs: [job('x', at(11))] })
+    expect(withJob.filter((b) => b.kind === 'job')).toHaveLength(1)
   })
 })
