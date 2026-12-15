@@ -4,6 +4,7 @@ import type { Locale } from '../../shared/i18n'
 import type { ConnectionProfile, DelineanteProjectConfig } from '../../shared/local-ai'
 import type { AppStore } from '../services/app-store'
 import { logger } from '../services/logger'
+import { resolveAttachments } from '../services/local-ai/attachments'
 import { suggest } from '../services/local-ai/checks'
 import {
   checksConfirmed,
@@ -55,6 +56,8 @@ export interface DelineanteIpcDeps {
   service: DelineanteService
   secrets: Secrets
   locale: () => Locale
+  /** Carpeta de Claude Code: de ahí no se adjunta nada. */
+  claudeDir: () => string
   /** Carpeta real del proyecto; lanza si ya no existe. */
   projectRoot: (projectId: string) => Promise<string>
   /** Cambió un perfil o el Delineante: vuelve a sondear el servidor. */
@@ -221,7 +224,11 @@ export function registerDelineanteIpc(deps: DelineanteIpcDeps): void {
 
   /* ── Encargos ── */
 
-  handle('delineante:create', (input) => guarded(() => service.create(input)))
+  handle('delineante:create', (input) =>
+    guarded(async () =>
+      service.create(await resolveAttachments(input, { claudeDir: deps.claudeDir() }))
+    )
+  )
   handle('delineante:list', ({ projectId, ...filter }) => service.list(projectId, filter))
   handle('delineante:get', ({ projectId, jobId }) => guarded(() => service.get(projectId, jobId)))
   handle('delineante:diff', ({ projectId, jobId, path }) =>

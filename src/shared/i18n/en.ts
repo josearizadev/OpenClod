@@ -177,6 +177,11 @@ export const en = {
   'Configura la IA local para hacer encargos al Delineante.':
     'Set up local AI to give jobs to the Drafter.',
   'La plantilla «{name}» no existe.': 'The template “{name}” does not exist.',
+  '«{name}» puede contener secretos: no se adjunta.':
+    '“{name}” may contain secrets: it is not attached.',
+  '«{name}» no es un archivo de texto: el Delineante solo lee texto.':
+    '“{name}” is not a text file: the Drafter only reads text.',
+  'Los adjuntos pasan de 200 KB.': 'The attachments exceed 200 KB.',
   'El encargo no ha tocado ese archivo.': "The job didn't touch that file.",
   'No se pudieron restaurar: {files}': "Couldn't restore: {files}",
   'Encargo terminado sin cambios': 'Job finished without changes',
@@ -285,6 +290,19 @@ export const en = {
     'No jobs yet. Type @local in the chat or click New job.',
   'Sin perfil de conexión: el Delineante no puede trabajar.':
     "No connection profile: the Drafter can't work.",
+
+  // --- Encargos desde el compositor ---
+  Menciones: 'Mentions',
+  'Encargar al Delineante': 'Give a job to the Drafter',
+  'Encargo al Delineante': 'Job for the Drafter',
+  'Encargo al Delineante · {template}': 'Job for the Drafter · {template}',
+  'Sin perfil de conexión.': 'No connection profile.',
+  'No se envía a Claude': "Doesn't go to Claude",
+  'El Delineante no lee imágenes: quítalas para hacer el encargo.':
+    "The Drafter can't read images: remove them to send the job.",
+  'Encargar al Delineante (Enter): no se envía a Claude':
+    "Give to the Drafter (Enter): doesn't go to Claude",
+  Encargar: 'Give job',
 
   // --- Ajustes: IA local ---
   'Activar {name}': 'Turn on {name}',

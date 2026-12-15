@@ -4,8 +4,11 @@ import type {
   JobStatus,
   JobStep,
   JobStepEvent,
-  JobSummary
+  JobSummary,
+  JobTemplate
 } from '../../../shared/local-ai'
+import type { MentionTarget } from '../../../shared/files'
+import { isSafeRelativeDir } from '../../../shared/spec'
 import { t } from '../i18n'
 import { formatDuration } from './dates'
 
@@ -251,4 +254,61 @@ export function moveBefore(ids: readonly string[], id: string, before: string | 
 /** Archivos con decisión pendiente. */
 export function undecidedFiles(job: Pick<JobSummary, 'files'>): string[] {
   return job.files.filter((f) => !f.decision).map((f) => f.path)
+}
+
+/** Un mensaje que es un encargo: la plantilla (si la primera palabra lo es) y la petición. */
+export interface LocalCommand {
+  template: string | null
+  request: string
+}
+
+const LOCAL = /^@local(?:\s+([a-z0-9-]+))?\b/
+
+/**
+ * `@local [plantilla] petición` al principio del texto; `null` si no es un encargo. Con `always`
+ * (el compositor de encargos) todo el texto lo es, aunque no empiece por `@local`.
+ */
+export function parseLocal(
+  text: string,
+  templates: readonly string[],
+  always = false
+): LocalCommand | null {
+  const source = always && !LOCAL.test(text) ? `@local ${text}` : text
+  const match = LOCAL.exec(source)
+  if (!match) return null
+  const word = match[1]
+  if (word && templates.includes(word)) {
+    return { template: word, request: source.slice(match[0].length).trim() }
+  }
+  return { template: null, request: source.slice('@local'.length).trim() }
+}
+
+/**
+ * Rutas mencionadas con `@ruta` o `@"ruta con espacios"`, como las escribe el compositor: relativas,
+ * sin repetir y sin la propia `@local`. Las carpetas pierden la `/` final.
+ */
+export function extractMentions(text: string, max = 20): string[] {
+  const out: string[] = []
+  for (const match of text.matchAll(/(?:^|\s)@(?:"([^"]+)"|([^\s"]+))/g)) {
+    const path = (match[1] ?? match[2] ?? '').replace(/\/+$/, '')
+    if (path === 'local' || out.includes(path) || !isSafeRelativeDir(path)) continue
+    out.push(path)
+    if (out.length === max) break
+  }
+  return out
+}
+
+/** Lo que el compositor necesita para ofrecer encargos: las plantillas y dónde buscar archivos. */
+export interface LocalCompose {
+  templates: readonly Pick<JobTemplate, 'name' | 'description'>[]
+  /** Carpeta del proyecto: las menciones de un encargo son relativas a ella. */
+  target: MentionTarget
+}
+
+/** Un encargo que sale del compositor. Los adjuntos son archivos del disco (el main los lee). */
+export interface Delegation {
+  template: string | null
+  request: string
+  mentions: string[]
+  attachments: { name: string; path: string }[]
 }

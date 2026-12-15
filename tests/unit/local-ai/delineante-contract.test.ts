@@ -70,6 +70,9 @@ describe('canales IPC del Delineante', () => {
     const big = { name: 'a.txt', text: 'x'.repeat(150 * 1024) }
     expect(valid('delineante:create', { ...base, attachments: [big] })).toBe(true)
     expect(valid('delineante:create', { ...base, attachments: [big, big] })).toBe(false)
+    const file = { name: 'notas.md', path: 'C:/notas.md' }
+    expect(valid('delineante:create', { ...base, attachments: [big, file] })).toBe(true)
+    expect(valid('delineante:create', { ...base, attachments: [{ name: 'x' }] })).toBe(false)
   })
 
   it('aceptar, rechazar, corregir y diff solo con ids y rutas relativas', () => {

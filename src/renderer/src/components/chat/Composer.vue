@@ -11,16 +11,24 @@ import {
 import { computed, nextTick, onMounted, ref, toRaw, useTemplateRef, watch } from 'vue'
 import type { ChatAttachment, ChatMode, ChatModel } from '../../../../shared/chat'
 import type { MentionEntry, MentionTarget } from '../../../../shared/files'
-import { attachFiles, attachPaths, type AttachResult } from '../../lib/attachments'
+import { attachFiles, attachPaths, imageCount, type AttachResult } from '../../lib/attachments'
+import {
+  extractMentions,
+  parseLocal,
+  type Delegation,
+  type LocalCompose
+} from '../../lib/delineante'
 import { composeWithQuotes, type Quote } from '../../lib/quotes'
 import type { SlashEntry } from '../../lib/slash-commands'
 import AttachmentChip from './AttachmentChip.vue'
 import QuoteChip from './QuoteChip.vue'
 import ModePicker from './ModePicker.vue'
 import ModelPicker from './ModelPicker.vue'
-import MentionMenu from './MentionMenu.vue'
+import MentionMenu, { type LocalEntry } from './MentionMenu.vue'
 import SlashMenu from './SlashMenu.vue'
 import Expand from '../ui/Expand.vue'
+import DelineanteAvatar from '../delineante/DelineanteAvatar.vue'
+import { useDelineanteStore } from '../../stores/delineante'
 
 /**
  * Compositor del chat: textarea autoexpandible, selectores de modo y
@@ -28,7 +36,8 @@ import Expand from '../ui/Expand.vue'
  * lo encola), `Ctrl+Enter` lo envía ya, `Shift+Enter` salto de línea y `Esc` detiene.
  * Adjuntos: clip, pegar y soltar; se envían con el mensaje. `@ruta` menciona un archivo
  * como en la terminal: va tal cual en el texto y Claude Code lo lee. Las citas («Citar» en el
- * menú contextual) van como bloques `> …` delante del texto.
+ * menú contextual) van como bloques `> …` delante del texto. Un mensaje que empieza por `@local` es
+ * un encargo al Delineante: no va a Claude, sale por `delegate`.
  */
 const props = defineProps<{
   /** Claude está trabajando: aparece detener y enviar encola. */
@@ -47,10 +56,15 @@ const props = defineProps<{
   mentions?: MentionTarget | null
   /** Sesión de incógnito: borde discontinuo a la vista. */
   incognito?: boolean
+  /** Encargos al Delineante con `@local`; sin esto no se ofrecen (incógnito, «Mi PC»). */
+  local?: LocalCompose | null
+  /** Compositor de encargos: todo lo escrito es un encargo, sin `@local` delante. */
+  jobOnly?: boolean
 }>()
 
 const emit = defineEmits<{
   send: [text: string, now: boolean, attachments: ChatAttachment[]]
+  delegate: [delegation: Delegation]
   stop: []
 }>()
 
@@ -61,11 +75,22 @@ const attachments = defineModel<ChatAttachment[]>('attachments', { default: () =
 const quotes = defineModel<Quote[]>('quotes', { default: () => [] })
 const textarea = useTemplateRef<HTMLTextAreaElement>('textarea')
 
-const canSend = computed(
-  () =>
-    !props.disabled &&
-    (text.value.trim() !== '' || attachments.value.length > 0 || quotes.value.length > 0)
+// --- Encargo al Delineante ----------------------------------------------------------
+const delineante = useDelineanteStore()
+const templateNames = computed(() => props.local?.templates.map((tpl) => tpl.name) ?? [])
+/** El texto es un encargo: su plantilla y su petición. */
+const job = computed(() =>
+  props.local ? parseLocal(text.value, templateNames.value, props.jobOnly) : null
 )
+const configured = computed(() => delineante.status?.state !== 'unconfigured')
+/** El Delineante solo lee texto: con imágenes no se puede encargar. */
+const jobImages = computed(() => job.value !== null && imageCount(attachments.value) > 0)
+
+const canSend = computed(() => {
+  if (props.disabled) return false
+  if (job.value) return configured.value && !jobImages.value && job.value.request !== ''
+  return text.value.trim() !== '' || attachments.value.length > 0 || quotes.value.length > 0
+})
 
 // --- Adjuntos ---------------------------------------------------------------------------
 const attachError = ref<string | null>(null)
@@ -153,9 +178,14 @@ function syncCaret(): void {
   caret.value = textarea.value?.selectionStart ?? text.value.length
 }
 
+/** Dónde se buscan los archivos: en un encargo, en la carpeta del proyecto. */
+const mentionTarget = computed(() =>
+  job.value && props.local ? props.local.target : props.mentions
+)
+
 /** `@consulta` (o `@"con espacios`) al principio o tras un espacio, pegada al cursor. */
 const mention = computed<{ start: number; query: string } | null>(() => {
-  if (!props.mentions) return null
+  if (!mentionTarget.value) return null
   const before = text.value.slice(0, caret.value)
   const match = /(?:^|\s)@(?:"([^"]*)|([^\s"]*))$/.exec(before)
   if (!match) return null
@@ -167,7 +197,19 @@ const mentionDismissed = ref<string | null>(null)
 const mentionEntries = computed(() =>
   mention.value && mentionDismissed.value !== text.value ? mentionItems.value : []
 )
-watch(mentionEntries, () => (mentionActive.value = 0))
+/** `@` al principio del mensaje con lo escrito como prefijo de `local`: el Delineante, arriba. */
+const localEntries = computed<LocalEntry[]>(() => {
+  const current = mention.value
+  if (!props.local || props.jobOnly || !current || current.start !== 0) return []
+  if (mentionDismissed.value === text.value) return []
+  if (!'local'.startsWith(current.query.toLowerCase())) return []
+  return [
+    { template: null, description: t('Encargar al Delineante') },
+    ...props.local.templates.map((tpl) => ({ template: tpl.name, description: tpl.description }))
+  ]
+})
+const menuCount = computed(() => localEntries.value.length + mentionEntries.value.length)
+watch([mentionEntries, localEntries], () => (mentionActive.value = 0))
 
 let mentionTicket = 0
 let mentionTimer: number | undefined
@@ -176,7 +218,7 @@ watch(
   (query) => {
     window.clearTimeout(mentionTimer)
     const ticket = ++mentionTicket
-    const target = props.mentions
+    const target = mentionTarget.value
     if (query === null || !target) {
       mentionItems.value = []
       return
@@ -191,8 +233,6 @@ watch(
 
 /** Sustituye la mención por la ruta elegida: un archivo cierra con espacio, una carpeta sigue. */
 function pickMention(entry: MentionEntry): void {
-  const current = mention.value
-  if (!current) return
   const quoted = /\s/.test(entry.path)
   const path = entry.dir ? `${entry.path}/` : entry.path
   const inserted = quoted
@@ -202,6 +242,25 @@ function pickMention(entry: MentionEntry): void {
     : entry.dir
       ? `@${path}`
       : `@${path} `
+  insertMention(inserted)
+}
+
+function pickLocal(entry: LocalEntry): void {
+  insertMention(entry.template ? `@local ${entry.template} ` : '@local ')
+}
+
+/** Elige por posición en el menú: primero las entradas del Delineante y luego los archivos. */
+function pickMenu(index: number): void {
+  const local = localEntries.value
+  const entry = local[index]
+  if (entry) return pickLocal(entry)
+  const file = mentionEntries.value[index - local.length]
+  if (file) pickMention(file)
+}
+
+function insertMention(inserted: string): void {
+  const current = mention.value
+  if (!current) return
   const end = caret.value
   text.value = text.value.slice(0, current.start) + inserted + text.value.slice(end)
   const at = current.start + inserted.length
@@ -218,7 +277,7 @@ function pickMention(entry: MentionEntry): void {
 /** El menú abierto (comandos o archivos): mismas teclas para los dos. */
 function onMenuKey(event: KeyboardEvent): boolean {
   const slash = suggestions.value.length > 0
-  const count = slash ? suggestions.value.length : mentionEntries.value.length
+  const count = slash ? suggestions.value.length : menuCount.value
   if (count === 0) return false
   const index = slash ? active : mentionActive
   if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
@@ -233,8 +292,7 @@ function onMenuKey(event: KeyboardEvent): boolean {
       const choice = suggestions.value[active.value]
       if (choice) pick(choice.name)
     } else {
-      const choice = mentionEntries.value[mentionActive.value]
-      if (choice) pickMention(choice)
+      pickMenu(mentionActive.value)
     }
     return true
   }
@@ -250,7 +308,7 @@ function onMenuKey(event: KeyboardEvent): boolean {
 const menuId = computed(() =>
   suggestions.value.length > 0
     ? { list: 'slash-menu', option: `slash-${active.value}` }
-    : mentionEntries.value.length > 0
+    : menuCount.value > 0
       ? { list: 'mention-menu', option: `mention-${mentionActive.value}` }
       : null
 )
@@ -267,6 +325,7 @@ function onKeydown(event: KeyboardEvent): void {
 function send(now = false): void {
   // Del propio textarea: el `v-model` del padre puede no haberse propagado aún.
   const typed = (textarea.value?.value ?? text.value).trim()
+  if (job.value) return delegate(typed)
   const value =
     quotes.value.length > 0
       ? composeWithQuotes(quotes.value, typed, {
@@ -276,6 +335,32 @@ function send(now = false): void {
       : typed
   if (props.disabled || (value === '' && attachments.value.length === 0)) return
   emit('send', value, now, [...attachments.value])
+  clear()
+}
+
+/** Manda el encargo con sus menciones y sus adjuntos de archivo; nada va a Claude. */
+function delegate(typed: string): void {
+  const parsed = props.local ? parseLocal(typed, templateNames.value, props.jobOnly) : null
+  if (!parsed || !canSend.value || parsed.request === '') return
+  const request =
+    quotes.value.length > 0
+      ? composeWithQuotes(quotes.value, parsed.request, {
+          user: t('Yo escribí:'),
+          assistant: t('Claude escribió:')
+        })
+      : parsed.request
+  emit('delegate', {
+    template: parsed.template,
+    request,
+    mentions: extractMentions(parsed.request),
+    attachments: attachments.value.flatMap((a) =>
+      a.kind === 'file' ? [{ name: a.name, path: a.path }] : []
+    )
+  })
+  clear()
+}
+
+function clear(): void {
   text.value = ''
   caret.value = 0
   attachments.value = []
@@ -320,10 +405,37 @@ defineExpose({ focus, textarea })
       <MentionMenu
         v-if="suggestions.length === 0"
         :entries="mentionEntries"
+        :local="localEntries"
         :active="mentionActive"
         @pick="pickMention"
+        @pick-local="pickLocal"
         @hover="mentionActive = $event"
       />
+      <Expand>
+        <div v-if="job" class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-1 text-sm">
+          <span
+            class="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-delineante-soft py-0.5 pr-2.5 pl-0.5 font-medium text-delineante"
+          >
+            <DelineanteAvatar :size="20" />
+            <span class="truncate">{{
+              job.template
+                ? t('Encargo al Delineante · {template}', { template: job.template })
+                : t('Encargo al Delineante')
+            }}</span>
+          </span>
+          <template v-if="!configured">
+            <span class="text-muted">{{ t('Sin perfil de conexión.') }}</span>
+            <button
+              type="button"
+              class="rounded-item px-1 font-medium text-accent-text hover:text-accent-hover"
+              @click="delineante.openSettings()"
+            >
+              {{ t('Configurar IA local') }}
+            </button>
+          </template>
+          <span v-else class="text-xs text-muted">{{ t('No se envía a Claude') }}</span>
+        </div>
+      </Expand>
       <Expand>
         <ul v-if="quotes.length > 0" class="flex flex-wrap gap-2" :aria-label="t('Citas')">
           <QuoteChip
@@ -345,6 +457,9 @@ defineExpose({ focus, textarea })
         </ul>
       </Expand>
       <p v-if="attachError" class="px-1 text-sm text-danger" role="alert">{{ attachError }}</p>
+      <p v-if="jobImages" class="px-1 text-sm text-danger" role="alert">
+        {{ t('El Delineante no lee imágenes: quítalas para hacer el encargo.') }}
+      </p>
       <!-- `field-sizing: content` crece con el texto (1 → 12 líneas) sin medir en JS. -->
       <textarea
         ref="textarea"
@@ -354,7 +469,7 @@ defineExpose({ focus, textarea })
         :placeholder="placeholder ?? t('Escribe un mensaje…')"
         :aria-label="t('Mensaje')"
         class="field-sizing-content max-h-[18rem] min-h-6 w-full resize-none bg-transparent px-1 text-base leading-6 outline-none placeholder:text-muted disabled:cursor-not-allowed"
-        :aria-autocomplete="commands || mentions ? 'list' : undefined"
+        :aria-autocomplete="commands || mentions || local ? 'list' : undefined"
         :aria-controls="menuId?.list"
         :aria-activedescendant="menuId?.option"
         @keydown="onKeydown"
@@ -392,6 +507,18 @@ defineExpose({ focus, textarea })
         </button>
         <div class="flex items-center">
           <button
+            v-if="job"
+            type="button"
+            :title="t('Encargar al Delineante (Enter): no se envía a Claude')"
+            :disabled="!canSend"
+            class="inline-flex h-8 items-center gap-1.5 rounded-item bg-delineante px-3 text-sm font-medium text-on-delineante transition-opacity duration-150 hover:opacity-90 disabled:opacity-40"
+            @click="send(false)"
+          >
+            <ArrowUp :size="16" :stroke-width="2" aria-hidden="true" />
+            {{ t('Encargar') }}
+          </button>
+          <button
+            v-else
             type="button"
             :aria-label="working ? t('Poner en cola') : t('Enviar')"
             :title="
@@ -405,7 +532,7 @@ defineExpose({ focus, textarea })
             <ArrowUp :size="18" :stroke-width="2" aria-hidden="true" />
           </button>
           <!-- Mientras trabaja: menú con «Enviar ya». -->
-          <DropdownMenuRoot v-if="working">
+          <DropdownMenuRoot v-if="working && !job">
             <DropdownMenuTrigger
               :disabled="!canSend"
               :aria-label="t('Más opciones de envío')"

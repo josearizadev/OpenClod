@@ -412,6 +412,12 @@ export const SaveChecksInputSchema = z
 export const JobAttachmentSchema = z
   .object({ name: z.string().min(1).max(260), text: z.string().max(ATTACHMENTS_MAX_CHARS) })
   .strict()
+export type JobAttachment = z.infer<typeof JobAttachmentSchema>
+
+/** Adjunto del compositor: un archivo del disco, que el main lee antes de crear el encargo. */
+export const JobAttachmentFileSchema = z
+  .object({ name: z.string().min(1).max(260), path: z.string().min(1).max(1024) })
+  .strict()
 
 export const CreateJobInputSchema = z
   .object({
@@ -420,17 +426,22 @@ export const CreateJobInputSchema = z
     template: JobTemplateSchema.shape.name.nullable().optional(),
     request: z.string().trim().min(1).max(REQUEST_MAX),
     mentions: z.array(JobPathSchema).max(MENTIONS_MAX),
-    attachments: z.array(JobAttachmentSchema).max(20),
+    attachments: z.array(z.union([JobAttachmentSchema, JobAttachmentFileSchema])).max(20),
     /** Crear aunque toque archivos de otro encargo pendiente. */
     force: z.boolean().optional()
   })
   .strict()
   .refine(
     ({ attachments }) =>
-      attachments.reduce((sum, a) => sum + a.text.length, 0) <= ATTACHMENTS_MAX_CHARS,
+      attachments.reduce((sum, a) => sum + ('text' in a ? a.text.length : 0), 0) <=
+      ATTACHMENTS_MAX_CHARS,
     { message: 'Los adjuntos pasan de 200 KB.' }
   )
-export type CreateJobInput = z.infer<typeof CreateJobInputSchema>
+export type CreateJobRequest = z.infer<typeof CreateJobInputSchema>
+/** El encargo con el texto de los adjuntos ya leído: lo que recibe el servicio. */
+export type CreateJobInput = Omit<CreateJobRequest, 'attachments'> & {
+  attachments: JobAttachment[]
+}
 
 export const ListJobsInputSchema = z
   .object({

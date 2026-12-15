@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { DelineanteStatus, JobStatus, JobSummary } from '../../src/shared/local-ai'
 import {
+  extractMentions,
   groupJobs,
   jobDuration,
   moveBefore,
+  parseLocal,
   phaseLabel,
   pillView,
   stepLabel,
@@ -146,4 +148,61 @@ it('undecidedFiles: solo los que no tienen decisión', () => {
     }
   ]
   expect(undecidedFiles({ files })).toEqual(['a'])
+})
+
+describe('parseLocal', () => {
+  const templates = ['crud', 'tests', 'mi-plantilla']
+
+  it('reconoce @local con y sin plantilla', () => {
+    expect(parseLocal('@local crud crea Producto.ts', templates)).toEqual({
+      template: 'crud',
+      request: 'crea Producto.ts'
+    })
+    expect(parseLocal('@local mi-plantilla\nhaz esto', templates)).toEqual({
+      template: 'mi-plantilla',
+      request: 'haz esto'
+    })
+    expect(parseLocal('@local crea Producto.ts', templates)).toEqual({
+      template: null,
+      request: 'crea Producto.ts'
+    })
+    expect(parseLocal('@local', templates)).toEqual({ template: null, request: '' })
+    expect(parseLocal('@local crud', templates)).toEqual({ template: 'crud', request: '' })
+  })
+
+  it('solo si @local va al principio y es la palabra entera', () => {
+    expect(parseLocal(' @local crud x', templates)).toBeNull()
+    expect(parseLocal('hola @local crud x', templates)).toBeNull()
+    expect(parseLocal('@localhost x', templates)).toBeNull()
+    expect(parseLocal('@local/x.ts', templates)).toEqual({ template: null, request: '/x.ts' })
+  })
+
+  it('en el compositor de encargos todo el texto es encargo', () => {
+    expect(parseLocal('tests para @src/a.ts', templates, true)).toEqual({
+      template: 'tests',
+      request: 'para @src/a.ts'
+    })
+    expect(parseLocal('arregla esto', templates, true)).toEqual({
+      template: null,
+      request: 'arregla esto'
+    })
+    expect(parseLocal('@local crud x', templates, true)).toEqual({ template: 'crud', request: 'x' })
+  })
+})
+
+describe('extractMentions', () => {
+  it('saca las rutas relativas como las escribe el compositor', () => {
+    expect(
+      extractMentions(
+        '@local crud crea @src/Producto.ts como @src/Cliente.ts y @"docs/con espacio.md" en @src/'
+      )
+    ).toEqual(['src/Producto.ts', 'src/Cliente.ts', 'docs/con espacio.md', 'src'])
+  })
+
+  it('sin repetir, sin rutas raras ni correos', () => {
+    expect(
+      extractMentions('@a.ts @a.ts @../fuera.ts @C:/abs.ts @/etc/passwd yo@correo.es')
+    ).toEqual(['a.ts'])
+    expect(extractMentions('@a @b @c', 2)).toEqual(['a', 'b'])
+  })
 })

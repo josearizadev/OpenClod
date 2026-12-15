@@ -224,7 +224,7 @@ const input = (patch: Partial<CreateJobInput> = {}): CreateJobInput =>
     mentions: ['src/cliente.ts'],
     attachments: [],
     ...patch
-  })
+  }) as CreateJobInput
 
 async function create(patch: Partial<CreateJobInput> = {}): Promise<JobSummary> {
   const out = await service.create(input(patch))

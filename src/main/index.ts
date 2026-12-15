@@ -795,6 +795,7 @@ app.whenReady().then(() => {
     service: delineante,
     secrets,
     locale: mainLocale,
+    claudeDir,
     projectRoot: (projectId) => resolveRoot({ projectId }, rootDeps),
     onProfileChanged: () => {
       delineante.refreshStatus()
