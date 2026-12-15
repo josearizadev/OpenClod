@@ -137,8 +137,24 @@ function shortNote(text: string): string {
 }
 
 const CONTEXT_FULL = /context|n_ctx|too many tokens|too long|exceed/i
+/** Contexto cargado en el servidor, si lo dice el error (LM Studio / llama.cpp). */
+const SERVER_CTX = /n_ctx\\?"?\s*:\s*(\d+)|context size \((\d+) tokens\)/i
 
 type Failure = Extract<ClientResult<ChatResponse>, { ok: false }>
+
+function contextFull(detail: string): { reason: JobOutcomeReason; detail: string } {
+  const match = SERVER_CTX.exec(detail)
+  const n = match?.[1] ?? match?.[2]
+  return {
+    reason: 'server',
+    detail: n
+      ? t(
+          'El encargo no cabe en el contexto que el modelo tiene cargado en el servidor ({n} tokens). Súbelo al cargar el modelo o baja el contexto del perfil para que coincidan.',
+          { n }
+        )
+      : t('El encargo no cabe en el contexto del modelo.')
+  }
+}
 
 /** Motivo de un fallo del servidor para el encargo. */
 function serverOutcome(
@@ -146,6 +162,12 @@ function serverOutcome(
   timeoutS: number
 ): { reason: JobOutcomeReason; detail: string } {
   switch (error.code) {
+    case 'server':
+      if (CONTEXT_FULL.test(error.detail ?? '')) return contextFull(error.detail ?? '')
+      return {
+        reason: 'server',
+        detail: t('El servidor ha devuelto un error: {detail}', { detail: error.detail ?? '' })
+      }
     case 'timeout':
       return {
         reason: 'timeout',
@@ -155,7 +177,7 @@ function serverOutcome(
       return { reason: 'server', detail: t('Servidor no accesible.') }
     case 'http':
       if (error.status === 400 && CONTEXT_FULL.test(error.detail ?? '')) {
-        return { reason: 'server', detail: t('El encargo no cabe en el contexto del modelo.') }
+        return contextFull(error.detail ?? '')
       }
       return {
         reason: 'server',

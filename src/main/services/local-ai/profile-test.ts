@@ -57,6 +57,8 @@ export function clientErrorMessage(error: ClientError): string {
       return t('Prueba cancelada.')
     case 'bad-response':
       return t('Lo que responde no parece un servidor compatible con OpenAI.')
+    case 'server':
+      return t('El servidor ha devuelto un error: {detail}', { detail: error.detail ?? '' })
     case 'http': {
       const status = error.status ?? 0
       if (status === 401 || status === 403) {

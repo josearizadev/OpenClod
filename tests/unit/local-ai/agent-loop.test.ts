@@ -18,6 +18,7 @@ import {
   type AgentOptions
 } from '../../../src/main/services/local-ai/agent-loop'
 import {
+  fixture,
   sendSse,
   sse,
   startFakeServer,
@@ -300,6 +301,18 @@ describe('runAgent', () => {
     ]
     const full = await runAgent(start(), options)
     expect(full.outcome?.detail).toBe('El encargo no cabe en el contexto del modelo.')
+
+    // LM Studio contesta 200 y manda el error dentro del flujo, con el contexto cargado.
+    script = [(_req, res) => sendSse(res, fixture('lmstudio-context-error.sse'))]
+    const loaded = await runAgent(start(), options)
+    expect(loaded.outcome?.reason).toBe('server')
+    expect(loaded.outcome?.detail).toContain('tiene cargado en el servidor (8192 tokens)')
+
+    script = [
+      (_req, res) => sendSse(res, `event: error\ndata: ${JSON.stringify({ error: 'Boom' })}\n\n`)
+    ]
+    const other = await runAgent(start(), options)
+    expect(other.outcome?.detail).toBe('El servidor ha devuelto un error: Boom')
 
     const { options: down } = setup({ endpoint: { baseUrl: 'http://127.0.0.1:1' } })
     const unreachable = await runAgent(start(), down)

@@ -12,7 +12,12 @@ export interface Endpoint {
   apiKey?: string | null
 }
 
-export type ClientErrorCode = 'unreachable' | 'http' | 'timeout' | 'bad-response' | 'aborted'
+/**
+ * `server`: el servidor contesta 200 pero manda un objeto `error` (LM Studio lo hace dentro del
+ * flujo SSE, p. ej. cuando la petición no cabe en el contexto cargado).
+ */
+export type ClientErrorCode =
+  'unreachable' | 'http' | 'server' | 'timeout' | 'bad-response' | 'aborted'
 
 export interface ClientError {
   code: ClientErrorCode
@@ -262,9 +267,11 @@ function applyChunk(
   acc: Accumulator,
   chunk: unknown,
   onText?: (delta: string) => void
-): string | null {
-  if (!isRecord(chunk)) return 'invalid chunk'
-  if (chunk.error !== undefined) return errorDetail(JSON.stringify(chunk)) ?? 'server error'
+): ClientError | null {
+  if (!isRecord(chunk)) return { code: 'bad-response', detail: 'invalid chunk' }
+  if (chunk.error !== undefined) {
+    return { code: 'server', detail: errorDetail(JSON.stringify(chunk)) ?? 'server error' }
+  }
   const usage = readUsage(chunk.usage)
   if (usage) acc.usage = usage
   const choices = Array.isArray(chunk.choices) ? chunk.choices : []
@@ -365,15 +372,16 @@ async function readStream(
   acc: Accumulator,
   touch: () => void,
   onText?: (delta: string) => void
-): Promise<string | null> {
+): Promise<ClientError | null> {
   const reader = body.getReader()
   const decoder = new TextDecoder()
   let buffer = ''
   let data: string[] = []
   let received = 0
   let done = false
+  const bad = (detail: string): ClientError => ({ code: 'bad-response', detail })
 
-  const dispatch = (): string | null => {
+  const dispatch = (): ClientError | null => {
     if (data.length === 0) return null
     const payload = data.join('\n')
     data = []
@@ -385,12 +393,12 @@ async function readStream(
     try {
       chunk = JSON.parse(payload)
     } catch {
-      return 'invalid JSON in stream'
+      return bad('invalid JSON in stream')
     }
     return applyChunk(acc, chunk, onText)
   }
 
-  const line = (raw: string): string | null => {
+  const line = (raw: string): ClientError | null => {
     if (raw === '') return dispatch()
     if (raw.startsWith(':')) return null
     const colon = raw.indexOf(':')
@@ -408,7 +416,7 @@ async function readStream(
       if (ended) break
       touch()
       received += value.byteLength
-      if (received > MAX_RESPONSE_BYTES) return 'response too large'
+      if (received > MAX_RESPONSE_BYTES) return bad('response too large')
       buffer += decoder.decode(value, { stream: true })
       let newline: number
       while (!done && (newline = buffer.indexOf('\n')) >= 0) {
@@ -431,7 +439,7 @@ async function readStream(
   } finally {
     reader.cancel().catch(() => undefined)
   }
-  if (!done && acc.finish === null) return 'stream ended early'
+  if (!done && acc.finish === null) return bad('stream ended early')
   return null
 }
 
@@ -483,12 +491,12 @@ export async function chatStream(
         return { ok: false, code: 'bad-response', detail: 'invalid JSON' }
       }
       const error = applyChunk(acc, json, options.onText)
-      if (error) return { ok: false, code: 'bad-response', detail: error }
+      if (error) return { ok: false, ...error }
       return { ok: true, ...finish(acc) }
     }
     if (!response.body) return { ok: false, code: 'bad-response', detail: 'empty body' }
     const error = await readStream(response.body, acc, guard.touch, options.onText)
-    if (error) return { ok: false, code: 'bad-response', detail: error }
+    if (error) return { ok: false, ...error }
     return { ok: true, ...finish(acc) }
   } catch (error) {
     const reason = guard.reason()

@@ -204,6 +204,15 @@ describe('chatStream', () => {
     expect(result).toMatchObject({ ok: false, code: 'bad-response' })
   })
 
+  it('`event: error` dentro del flujo (LM Studio, contexto lleno) → server con el mensaje', async () => {
+    server.handler = (_req, res) => sendSse(res, fixture('lmstudio-context-error.sse'))
+    const result = await chatStream({ baseUrl: server.baseUrl }, request, { idleTimeoutMs: 1000 })
+    expect(result).toMatchObject({ ok: false, code: 'server' })
+    expect(!result.ok && result.detail).toContain(
+      'exceeds the available context size (8192 tokens)'
+    )
+  })
+
   it('error 500 con el mensaje del servidor', async () => {
     server.handler = (_req, res) => json(res, 500, { error: 'Model crashed' })
     const result = await chatStream({ baseUrl: server.baseUrl }, request, { idleTimeoutMs: 1000 })

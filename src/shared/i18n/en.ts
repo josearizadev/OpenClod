@@ -159,6 +159,9 @@ export const en = {
   'Servidor no accesible.': 'Server not reachable.',
   'El servidor ha respondido con un error {status}: {detail}':
     'The server answered with error {status}: {detail}',
+  'El servidor ha devuelto un error: {detail}': 'The server returned an error: {detail}',
+  'El encargo no cabe en el contexto que el modelo tiene cargado en el servidor ({n} tokens). Súbelo al cargar el modelo o baja el contexto del perfil para que coincidan.':
+    "The job doesn't fit in the context the model has loaded on the server ({n} tokens). Raise it when loading the model, or lower the profile's context so they match.",
   'La respuesta del servidor está cortada o no es válida.':
     "The server's response is cut off or not valid.",
   'La dirección no es de este equipo: confirma que el código del proyecto puede salir de él.':
