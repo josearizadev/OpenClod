@@ -5,6 +5,7 @@ import type {
   BuiltinTemplate,
   CheckCommand,
   ConnectionProfile,
+  CreateJobRequest,
   DelineanteProjectConfig,
   DelineanteStatus,
   DiscoveredServer,
@@ -276,6 +277,27 @@ export const useDelineanteStore = defineStore('delineante', () => {
     void router.push({ path: '/ajustes', query: { seccion: 'ia-local' } })
   }
 
+  /**
+   * Crea el encargo. `{ overlap }` si toca archivos de otro encargo pendiente y no va `force`;
+   * `null` si el main lo rechaza (ya avisado).
+   */
+  async function create(
+    input: CreateJobRequest
+  ): Promise<JobSummary | { overlap: string[] } | null> {
+    const result = await window.api.delineante.create(plain(input))
+    if (!result.ok) {
+      ui.toast(
+        result.error.message,
+        result.error.code === 'NO_CONNECTION'
+          ? { tone: 'danger', action: { label: t('Configurar IA local'), run: openSettings } }
+          : { tone: 'danger' }
+      )
+      return null
+    }
+    if (!('overlap' in result.data)) onChanged(result.data)
+    return result.data
+  }
+
   async function getJob(projectId: string, jobId: string): Promise<Job | null> {
     return unwrap(
       await window.api.delineante.get(projectId, jobId),
@@ -407,6 +429,7 @@ export const useDelineanteStore = defineStore('delineante', () => {
     openPanel,
     togglePanel,
     openSettings,
+    create,
     getJob,
     stop,
     dequeue,

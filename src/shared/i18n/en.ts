@@ -303,6 +303,10 @@ export const en = {
   'Encargar al Delineante (Enter): no se envía a Claude':
     "Give to the Drafter (Enter): doesn't go to Claude",
   Encargar: 'Give job',
+  'Archivos de otro encargo': 'Files from another job',
+  'Otro encargo pendiente ya toca {files}. Si encargas este, los cambios de los dos se mezclan en esos archivos.':
+    "Another pending job already touches {files}. If you send this one, both jobs' changes mix in those files.",
+  'Encargar igualmente': 'Send anyway',
 
   // --- Ajustes: IA local ---
   'Activar {name}': 'Turn on {name}',

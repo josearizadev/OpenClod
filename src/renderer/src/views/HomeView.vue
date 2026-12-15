@@ -20,6 +20,9 @@ import SddChip from '../components/spec/SddChip.vue'
 import type { SddRole } from '../../../shared/spec'
 import type { ComposedContext } from '../../../shared/context'
 import { NEW_DRAFT, useChatStore } from '../stores/chat'
+import { delegationDraft, useDelegate } from '../composables/useDelegate'
+import type { Delegation } from '../lib/delineante'
+import OverlapDialog from '../components/delineante/OverlapDialog.vue'
 import { useFoldersStore } from '../stores/folders'
 import { useProjectsStore } from '../stores/projects'
 import { useUiStore } from '../stores/ui'
@@ -193,6 +196,23 @@ async function send(text: string, _now: boolean, files: ChatAttachment[]): Promi
   pending.value = { text, attachments: files, chatId: result.chatId }
 }
 
+/**
+ * Encargo al Delineante (`@local`): no arranca Claude. Solo en la carpeta del proyecto y fuera de
+ * incógnito; el panel se abre para seguirlo.
+ */
+const delegation = useDelegate({
+  sessionId: () => null,
+  off: () => incognito.value || cwd.value !== projects.active?.path
+})
+
+async function onDelegate(job: Delegation): Promise<void> {
+  error.value = null
+  if (await delegation.delegate(job)) return
+  const back = delegationDraft(job)
+  draft.value = back.text
+  attachments.value = back.attachments
+}
+
 const started = computed(() =>
   pending.value?.chatId ? (chat.sessions.get(pending.value.chatId) ?? null) : null
 )
@@ -246,8 +266,10 @@ watch(
         :mentions="cwd ? { cwd } : null"
         :disabled="!cwd || pending !== null"
         :incognito="incognito"
+        :local="delegation.local.value"
         :placeholder="cwd ? t('¿En qué puedo ayudarte?') : t('Elige antes una carpeta de trabajo')"
         @send="send"
+        @delegate="onDelegate"
       >
         <template #tools>
           <SddChip v-if="!incognito" v-model="sdd" :disabled="pending !== null" />
@@ -293,6 +315,7 @@ watch(
         @plan="onPlan"
         @insert="draft = $event"
       />
+      <OverlapDialog :overlap="delegation.overlap.value" />
     </div>
   </div>
 </template>

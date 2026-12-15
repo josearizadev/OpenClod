@@ -32,6 +32,9 @@ import FindBar from '../components/transcript/FindBar.vue'
 import TranscriptHeader from '../components/transcript/TranscriptHeader.vue'
 import TranscriptList from '../components/transcript/TranscriptList.vue'
 import { provideChatContext } from '../composables/useChatContext'
+import { delegationDraft, useDelegate } from '../composables/useDelegate'
+import type { Delegation } from '../lib/delineante'
+import OverlapDialog from '../components/delineante/OverlapDialog.vue'
 import { provideFoldState } from '../composables/useFoldState'
 import { useTranscriptNav } from '../composables/useTranscriptNav'
 import {
@@ -540,6 +543,19 @@ async function send(text: string, now: boolean, files: ChatAttachment[]): Promis
   }
 }
 
+// --- Encargos al Delineante (`@local`): no van a Claude ni cambian el chat -----------
+
+const delegation = useDelegate({ sessionId: () => id.value, off: () => incognito.value })
+
+async function onDelegate(job: Delegation): Promise<void> {
+  sendError.value = null
+  if (await delegation.delegate(job)) return
+  // El texto y los adjuntos no se pierden.
+  const back = delegationDraft(job)
+  draft.value = back.text
+  attachments.value = back.attachments
+}
+
 // --- Permisos y preguntas ----------------------------------------------------
 
 function respond(
@@ -833,8 +849,10 @@ async function setFavorite(value: boolean): Promise<void> {
             :commands="commands"
             :mentions="{ sessionId: id }"
             :incognito="incognito"
+            :local="delegation.local.value"
             :placeholder="working ? t('Escribe para ponerlo en cola…') : t('Responder…')"
             @send="send"
+            @delegate="onDelegate"
             @stop="stop"
           >
             <template #tools>
@@ -870,6 +888,7 @@ async function setFavorite(value: boolean): Promise<void> {
             @files="filesOpen = true"
             @insert="draft = $event"
           />
+          <OverlapDialog :overlap="delegation.overlap.value" />
         </div>
       </div>
       <Expand axis="x" from="translateX(12px)">
