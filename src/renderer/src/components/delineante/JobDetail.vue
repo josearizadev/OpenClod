@@ -123,6 +123,14 @@ function fileTitle(file: JobFile): string {
   return file.change === 'created' ? t('Creado') : t('Modificado')
 }
 
+function checkCounts(check: { newErrors: number; preexisting: number }): string {
+  const added =
+    check.newErrors === 1 ? t('1 error nuevo') : t('{n} errores nuevos', { n: check.newErrors })
+  const before =
+    check.preexisting === 1 ? t('1 ya estaba') : t('{n} ya estaban', { n: check.preexisting })
+  return `${added} · ${before}`
+}
+
 function roundTitle(round: JobRound, index: number): string {
   const rounds = job.value?.rounds ?? []
   const n = rounds.slice(0, index + 1).filter((r) => r.kind === round.kind).length
@@ -349,12 +357,7 @@ const sectionTitle = 'mb-1 text-xs font-medium text-muted'
                   />
                   <span class="min-w-0 flex-1 truncate">{{ check.name }}</span>
                   <span class="shrink-0 text-xs text-muted tabular-nums">
-                    {{
-                      t('{n} errores nuevos · {m} ya estaban', {
-                        n: check.newErrors,
-                        m: check.preexisting
-                      })
-                    }}
+                    {{ checkCounts(check) }}
                   </span>
                 </summary>
                 <pre

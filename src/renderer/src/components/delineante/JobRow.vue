@@ -39,11 +39,11 @@ const files = computed(() =>
           }}</span>
           <template v-if="job.template">
             <span aria-hidden="true">·</span>
-            <span class="truncate font-mono">{{ job.template }}</span>
+            <span class="max-w-[10ch] shrink-0 truncate font-mono">{{ job.template }}</span>
           </template>
           <template v-if="job.files.length > 0">
             <span aria-hidden="true">·</span>
-            <span class="shrink-0 tabular-nums">{{ files }}</span>
+            <span class="min-w-0 truncate tabular-nums">{{ files }}</span>
           </template>
           <template v-if="duration">
             <span aria-hidden="true">·</span>
