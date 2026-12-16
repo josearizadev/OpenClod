@@ -77,6 +77,14 @@ export const en = {
     'Start llama-server with --jinja so the model can use tools.',
   'Este sistema no permite guardar claves cifradas, así que la clave no se ha guardado.':
     "This system can't store encrypted keys, so the key wasn't saved.",
+  'LM Studio no está instalado en este equipo.': "LM Studio isn't installed on this computer.",
+  'LM Studio no ha arrancado. Ábrelo a mano una vez y pulsa Reintentar.':
+    "LM Studio didn't start. Open it by hand once and press Retry.",
+  'LM Studio ha tardado demasiado en cargar el modelo.':
+    'LM Studio took too long to load the model.',
+  'LM Studio no ha podido cargar el modelo: {detail}':
+    "LM Studio couldn't load the model: {detail}",
+  'El nombre del modelo no es válido.': "The model name isn't valid.",
   'Sin probar': 'Not tested',
   'Servidor accesible · {n} modelos': 'Server reachable · {n} models',
   'El servidor no está encendido o el puerto no es ese.':

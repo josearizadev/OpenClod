@@ -1,0 +1,7 @@
+
+Model: huihui-ai_qwen3-14b-abliterated
+Context Length: 16.384
+Estimated GPU Memory:   10.41 GiB
+Estimated Total Memory: 10.41 GiB
+
+Estimate: This model may be loaded based on your resource guardrails settings.

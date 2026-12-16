@@ -1,0 +1,15 @@
+
+! Cannot find a model matching the provided model key (nope/nada). Please select one from the list below.
+[34m?[39m [1mSelect a model to estimate |[22m [36m[39m
+
+[1m↑↓[22m [2mnavigate[22m[2m • [22m[1m⏎[22m [2mselect[22m[2A[32G[2B[2K[1A[2K[1A[2K[G[34m?[39m [1mSelect a model to estimate |[22m [36m[39m
+[36m❯ qwen/qwen3-coder-30b (17.35 GiB)[39m
+  huihui-ai_qwen3-14b-abliterated (8.38 GiB)
+  text-embedding-nomic-embed-text-v1.5 (80.21 MiB)
+
+[1m↑↓[22m [2mnavigate[22m[2m • [22m[1m⏎[22m [2mselect[22m[5A[32G[5B[2K[1A[2K[1A[2K[1A[2K[1A[2K[1A[2K[G[34m?[39m [1mSelect a model to estimate |[22m [36m[39m
+[36m❯ qwen/qwen3-coder-30b (17.35 GiB)[39m
+  huihui-ai_qwen3-14b-abliterated (8.38 GiB)
+  text-embedding-nomic-embed-text-v1.5 (80.21 MiB)
+
+[1m↑↓[22m [2mnavigate[22m[2m • [22m[1m⏎[22m [2mselect[22m[5A[32G

@@ -1,0 +1,7 @@
+
+Model: qwen/qwen3-coder-30b
+Context Length: 65.536
+Estimated GPU Memory:   21.18 GiB
+Estimated Total Memory: 21.18 GiB
+
+Estimate: This model may be loaded based on your resource guardrails settings.
