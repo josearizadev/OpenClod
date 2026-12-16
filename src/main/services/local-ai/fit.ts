@@ -15,6 +15,11 @@ const GPU_USE = 0.9
 /** Repartido entre gráfica y RAM: como mucho la mitad de la RAM para el modelo. */
 const RAM_USE = 0.5
 
+/** Bytes que puede ocupar un modelo repartido entre la gráfica y la RAM. */
+export function memoryBudget(machine: MachineMemory): number {
+  return (machine.vramBytes === null ? 0 : machine.vramBytes * GPU_USE) + machine.ramBytes * RAM_USE
+}
+
 /**
  * Aplica la regla, en este orden: 64k, 32k o 16k enteros en la gráfica (`good`); 32k o 16k
  * repartidos (`slow`); si no, `none`. Las estimaciones se piden de menor a mayor y se para al
@@ -29,7 +34,7 @@ export async function chooseContext(
   if (maxContext !== null && maxContext < CONTEXT_MIN) return { fit: 'none', contextTokens: null }
 
   const gpu = machine.vramBytes === null ? null : machine.vramBytes * GPU_USE
-  const total = (gpu ?? 0) + machine.ramBytes * RAM_USE
+  const total = memoryBudget(machine)
   const unknown: FitInfo = { fit: 'unknown', contextTokens: cap(CONTEXT_TARGET) }
 
   const low = await estimate(CONTEXT_MIN)

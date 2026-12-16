@@ -119,6 +119,15 @@ export const en = {
     "The model replies but doesn't use tools: try another model or start llama-server with --jinja.",
   'El modelo intenta usar herramientas, pero los argumentos llegan mal formados.':
     'The model tries to use tools, but the arguments arrive malformed.',
+  'Hay que actualizar {server}: esta versión no tiene lo que OpenClod necesita.':
+    "{server} needs an update: this version doesn't have what OpenClod needs.",
+  '{server} no está instalado en este equipo.': "{server} isn't installed on this computer.",
+  'El servidor de este cerebro ya no existe.': "This brain's server no longer exists.",
+  'El modelo {model} ya no está en {server}.': 'The model {model} is no longer in {server}.',
+  'No cabe en este equipo': "It doesn't fit on this computer",
+  'Hay otro modelo ocupando la gráfica ({name}). ¿Lo libero?':
+    'Another model is using the graphics card ({name}). Free it?',
+  'Cargado en {s} s': 'Loaded in {s} s',
   'Falta la ruta del archivo.': 'The file path is missing.',
   'La ruta no es válida.': 'The path is not valid.',
   '{path} puede tener secretos: no se permite.': '{path} may contain secrets: not allowed.',
