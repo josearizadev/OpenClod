@@ -35,6 +35,7 @@ import {
 import {
   confirmedChecks,
   feedback as checksFeedback,
+  feedbackTokens,
   needsRetry,
   reference,
   runChecks,
@@ -392,7 +393,6 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
     const locale = deps.locale()
     const system = buildSystemPrompt({
       locale,
-      agentName: ctx.agent.name,
       agentInstructions: ctx.agent.instructions,
       template: ctx.template
         ? { name: ctx.template.name, instructions: ctx.template.instructions }
@@ -605,7 +605,8 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
         const text = checksFeedback(
           runs,
           job.files.map((f) => f.path),
-          locale
+          locale,
+          feedbackTokens(ctx.connection.contextTokens)
         )
         run.round = { kind: 'retry', feedback: text, steps: [], checks: [] }
         job.rounds.push(run.round)

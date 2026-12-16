@@ -8,9 +8,9 @@ import type { GitRun } from '../../../src/main/services/git'
 import { listProjectFiles } from '../../../src/main/services/file-mentions'
 import { createGuard } from '../../../src/main/services/local-ai/path-guard'
 import { createSnapshots } from '../../../src/main/services/local-ai/snapshots'
-import type { ToolContext } from '../../../src/main/services/local-ai/tools'
 import type { ChatMessage } from '../../../src/main/services/local-ai/openai-client'
 import {
+  conversationTokens,
   pruneConversation,
   resumeConversation,
   runAgent,
@@ -76,13 +76,13 @@ function toolCallsSse(calls: { name: string; args: unknown }[]): string {
 
 let server: FakeServer
 let script: Reply[]
-const bodies: { messages: ChatMessage[] }[] = []
+const bodies: { messages: ChatMessage[]; max_tokens?: number }[] = []
 
 beforeEach(async () => {
   script = []
   bodies.length = 0
   server = await startFakeServer(async (req, res) => {
-    const body = JSON.parse(req.body) as { messages: ChatMessage[] }
+    const body = JSON.parse(req.body) as (typeof bodies)[number]
     bodies.push(body)
     const reply = script.shift() ?? { text: 'Sin guion.' }
     if (typeof reply === 'function') return reply(req, res)
@@ -111,7 +111,7 @@ function setup(overrides: Partial<AgentOptions> = {}): {
   mkdirSync(claude)
   writeFileSync(join(project, 'src/Cliente.ts'), 'export interface Cliente {\n  id: string\n}\n')
   const files: JobFile[] = []
-  const tools: ToolContext = {
+  const tools: AgentOptions['tools'] = {
     guard: createGuard({ root: project, allowedDirs: ['src'], claudeDir: claude }),
     snapshots: createSnapshots({ dir: join(base, 'encargo'), root: project }),
     files,
@@ -306,7 +306,9 @@ describe('runAgent', () => {
     script = [(_req, res) => sendSse(res, fixture('lmstudio-context-error.sse'))]
     const loaded = await runAgent(start(), options)
     expect(loaded.outcome?.reason).toBe('server')
-    expect(loaded.outcome?.detail).toContain('tiene cargado en el servidor (8192 tokens)')
+    expect(loaded.outcome?.detail).toBe(
+      'La memoria de trabajo cargada (8192 tokens) se ha quedado corta.'
+    )
 
     script = [
       (_req, res) => sendSse(res, `event: error\ndata: ${JSON.stringify({ error: 'Boom' })}\n\n`)
@@ -335,7 +337,7 @@ describe('runAgent', () => {
     expect(second.messages).toHaveLength(5)
   })
 
-  it('poda los resultados viejos de lectura al pasar del 75 % del contexto', async () => {
+  it('poda los resultados viejos de lectura al pasar del límite de trabajo', async () => {
     const { project, options } = setup({
       connection: {
         model: 'm',
@@ -349,15 +351,72 @@ describe('runAgent', () => {
     writeFileSync(join(project, 'src/grande.ts'), big)
     script = [
       { calls: [{ name: 'read_file', args: { path: 'src/grande.ts' } }] },
+      {
+        calls: [{ name: 'write_file', args: { path: 'src/largo.ts', content: 'x'.repeat(5000) } }]
+      },
       { calls: [{ name: 'read_file', args: { path: 'src/Cliente.ts' } }] },
       { text: 'Hecho.' }
     ]
     const result = await runAgent(start(), options)
     expect(result.status).toBe('done')
-    // En la tercera petición el resultado de grande.ts ya está omitido; el último, no.
+    // La escritura larga pasa del límite: en la tercera petición la lectura de grande.ts ya está
+    // omitida, y la escritura no se toca.
     const third = bodies[2]!.messages.filter((m) => m.role === 'tool')
     expect(third[0]!.content).toContain('omitido para ahorrar contexto')
-    expect(third[1]!.content).toContain('export interface Cliente')
+    expect(third[1]!.content).toContain('src/largo.ts')
+    const fourth = bodies[3]!.messages.filter((m) => m.role === 'tool')
+    expect(fourth[2]!.content).toContain('export interface Cliente')
+  })
+
+  it('ajusta maxTokens a lo que queda de la memoria de trabajo y poda antes de fallar', async () => {
+    const { options } = setup({
+      connection: {
+        model: 'm',
+        temperature: 0.2,
+        maxOutputTokens: 4096,
+        responseTimeoutS: 10,
+        contextTokens: 8192
+      }
+    })
+    script = [{ text: 'Hecho.' }]
+    const done = await runAgent(startConversation('Eres Paula.', 'x'.repeat(18_000)), options)
+    expect(done.status).toBe('done')
+    const tokens = conversationTokens(bodies[0]!.messages)
+    expect(bodies[0]!.max_tokens).toBe(8192 - tokens - 256)
+    expect(tokens + bodies[0]!.max_tokens!).toBeLessThanOrEqual(8192)
+
+    // Una lectura vieja que no deja sitio para la respuesta se poda y el encargo sigue.
+    const old: ChatMessage[] = [
+      ...startConversation('Eres Paula.', 'Lee y resume.'),
+      {
+        role: 'assistant',
+        content: null,
+        tool_calls: [
+          { id: 'a', type: 'function', function: { name: 'read_file', arguments: '{}' } }
+        ]
+      },
+      { role: 'tool', tool_call_id: 'a', content: 'y'.repeat(26_000) },
+      {
+        role: 'assistant',
+        content: null,
+        tool_calls: [
+          { id: 'b', type: 'function', function: { name: 'list_files', arguments: '{}' } }
+        ]
+      },
+      { role: 'tool', tool_call_id: 'b', content: 'src/Cliente.ts' }
+    ]
+    script = [{ text: 'Resumido.' }]
+    expect((await runAgent(old, options)).status).toBe('done')
+    expect(bodies[1]!.messages[3]!.content).toContain('omitido para ahorrar contexto')
+    expect(bodies[1]!.max_tokens).toBe(4096)
+
+    // Si ni podando queda sitio para responder, termina con el motivo y no pregunta al servidor.
+    const full = await runAgent(startConversation('Eres Paula.', 'x'.repeat(27_000)), options)
+    expect(full.outcome).toEqual({
+      reason: 'server',
+      detail: 'El encargo no cabe en el contexto del modelo.'
+    })
+    expect(bodies).toHaveLength(2)
   })
 })
 

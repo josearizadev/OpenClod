@@ -97,7 +97,11 @@ const write =
   (...files: [path: string, content: string][]): Script =>
   async (options) => {
     for (const [path, content] of files) {
-      const out = await runTool('write_file', { path, content }, options.tools)
+      const out = await runTool(
+        'write_file',
+        { path, content },
+        { ...options.tools, room: () => 100_000 }
+      )
       const step: JobStep = {
         at: new Date().toISOString(),
         tool: 'write_file',

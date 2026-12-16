@@ -20,7 +20,7 @@ export function tokensForChars(chars: number): number {
 }
 
 /** Caracteres que caben en `tokens`. */
-const charsFor = (tokens: number): number => Math.floor(tokens * 3.5)
+export const charsFor = (tokens: number): number => Math.floor(Math.max(0, tokens) * 3.5)
 
 /** Contexto del proyecto en el mensaje del encargo. */
 export const PROJECT_CONTEXT_TOKENS = 4000
@@ -51,7 +51,7 @@ interface Texts {
   attachments: string
   file: (path: string) => string
   attachment: (name: string) => string
-  linesCut: (shown: number, total: number) => string
+  partsCut: (path: string, next: number) => string
   budgetCut: string
   unreadable: (reason: string) => string
   contextCut: string
@@ -87,8 +87,8 @@ const TEXTS: Record<Locale, Texts> = {
     attachments: 'Adjuntos',
     file: (path) => `Archivo ${path}`,
     attachment: (name) => `Adjunto ${name}`,
-    linesCut: (shown, total) =>
-      `[Mostradas ${shown} de ${total} líneas. Usa read_file para el resto.]`,
+    partsCut: (path, next) =>
+      `[Archivo recortado: léelo por partes con read_file(${path}, offset=${next}).]`,
     budgetCut: '[Recortado para que quepa en el contexto. Usa read_file si necesitas más.]',
     unreadable: (reason) => `[No se puede leer: ${reason}]`,
     contextCut: '[Contexto recortado.]'
@@ -122,7 +122,8 @@ const TEXTS: Record<Locale, Texts> = {
     attachments: 'Attachments',
     file: (path) => `File ${path}`,
     attachment: (name) => `Attachment ${name}`,
-    linesCut: (shown, total) => `[Showing ${shown} of ${total} lines. Use read_file for the rest.]`,
+    partsCut: (path, next) =>
+      `[File cut: read it in parts with read_file(${path}, offset=${next}).]`,
     budgetCut: '[Cut to fit in the context. Use read_file if you need more.]',
     unreadable: (reason) => `[Cannot be read: ${reason}]`,
     contextCut: '[Context cut.]'
@@ -133,10 +134,11 @@ const isWholeProject = (dirs: readonly string[]): boolean => dirs.includes('.')
 
 const dirList = (dirs: readonly string[]): string => dirs.map((d) => `${d}/`).join(', ')
 
+/** Nombre con el que se presenta al modelo. */
+export const AGENT_NAME = 'Paula'
+
 export interface SystemPromptInput {
   locale: Locale
-  /** Nombre del Delineante. */
-  agentName: string
   /** Instrucciones del Delineante (Markdown del usuario). */
   agentInstructions: string
   /** Plantilla del encargo, si la hay. */
@@ -148,7 +150,7 @@ export interface SystemPromptInput {
 export function buildSystemPrompt(input: SystemPromptInput): string {
   const tx = TEXTS[input.locale]
   const parts = [
-    tx.identity(input.agentName),
+    tx.identity(AGENT_NAME),
     tx.rules.map((rule) => `- ${rule}`).join('\n'),
     isWholeProject(input.allowedDirs) ? tx.wholeProject : tx.dirs(dirList(input.allowedDirs)),
     tx.finish,
@@ -242,6 +244,12 @@ function cutAt(text: string, chars: number): string {
   return newline > 0 ? slice.slice(0, newline) : slice
 }
 
+/** Primera línea de `body` (numerada desde 1) que no entra en `cut`. */
+function firstMissing(body: string, cut: string): number {
+  const kept = cut.split('\n').length
+  return body[cut.length] === '\n' ? kept + 1 : kept
+}
+
 export function buildJobMessage(input: JobMessageInput): JobMessage {
   const tx = TEXTS[input.locale]
   const cuts: JobMessage['cuts'] = []
@@ -284,21 +292,23 @@ export function buildJobMessage(input: JobMessageInput): JobMessage {
     if (kind === 'mention') {
       const view = numbered(file.text)
       body = view.body
-      if (view.shown < view.total) note = tx.linesCut(view.shown, view.total)
+      if (view.shown < view.total) note = tx.partsCut(file.name, view.shown + 1)
     } else {
       body = file.text.trim()
     }
     const fence = body.includes('```') ? '````' : '```'
     const frame = `### ${heading}\n\n${fence}\n${fence}` + (note ? `\n${note}` : '')
-    const available = room - frame.length - tx.budgetCut.length - 2
+    const reserve = Math.max(tx.budgetCut.length, tx.partsCut(file.name, 999_999).length) + 2
+    const available = room - frame.length - reserve
     if (available < 200) {
       cuts.push({ kind, name: file.name })
       return null
     }
     if (body.length > available) {
       cuts.push({ kind, name: file.name })
-      body = cutAt(body, available)
-      note = tx.budgetCut
+      const cut = cutAt(body, available)
+      note = kind === 'mention' ? tx.partsCut(file.name, firstMissing(body, cut)) : tx.budgetCut
+      body = cut
     }
     const text = `### ${heading}\n\n${fence}\n${body}\n${fence}` + (note ? `\n${note}` : '')
     room -= text.length + 2

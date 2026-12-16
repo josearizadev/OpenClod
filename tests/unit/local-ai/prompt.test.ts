@@ -48,7 +48,6 @@ describe('buildSystemPrompt', () => {
       for (const template of defaultTemplates(locale)) {
         const system = buildSystemPrompt({
           locale,
-          agentName: 'Delineante',
           agentInstructions: '',
           template,
           allowedDirs: ['src', 'tests']
@@ -62,11 +61,11 @@ describe('buildSystemPrompt', () => {
   it('idioma, carpetas e instrucciones del Delineante y de la plantilla', () => {
     const es = buildSystemPrompt({
       locale: 'es',
-      agentName: 'Delineante',
       agentInstructions: 'Usa punto y coma.',
       template: { name: 'crud', instructions: 'Calca el patrón.' },
       allowedDirs: ['src', 'tests']
     })
+    expect(es).toContain('Eres Paula,')
     expect(es).toContain('Contesta siempre en español.')
     expect(es).toContain('src/, tests/')
     expect(es).toContain('Usa punto y coma.')
@@ -75,13 +74,12 @@ describe('buildSystemPrompt', () => {
 
     const en = buildSystemPrompt({
       locale: 'en',
-      agentName: 'Drafter',
       agentInstructions: '  ',
       template: null,
       allowedDirs: ['.']
     })
     expect(en).toContain('Always answer in English.')
-    expect(en).toContain('You are Drafter')
+    expect(en).toContain('You are Paula')
     expect(en).toContain('anywhere in the project')
     expect(en).not.toContain('## ')
   })
@@ -145,7 +143,26 @@ describe('buildJobMessage', () => {
     expect(message.text).toContain('… y 50 más')
     expect(message.text).toContain('linea 400')
     expect(message.text).not.toContain('linea 401')
-    expect(message.text).toContain('[Mostradas 400 de 500 líneas.')
+    expect(message.text).toContain(
+      '[Archivo recortado: léelo por partes con read_file(src/largo.ts, offset=401).]'
+    )
+  })
+
+  it('un mencionado de 46 KB entra recortado, con la nota de leerlo por partes', () => {
+    const text = Array.from(
+      { length: 1200 },
+      (_, i) => `- [ ] Tarea ${i + 1}: repasar el texto de la sección`
+    ).join('\n')
+    expect(text.length).toBeGreaterThan(46_000)
+    const message = buildJobMessage(
+      input({ contextTokens: 32_768, mentions: [{ name: 'docs/tasks.md', text }] })
+    )
+    expect(message.text).toContain('Tarea 400:')
+    expect(message.text).not.toContain('Tarea 401:')
+    expect(message.text).toContain(
+      '[Archivo recortado: léelo por partes con read_file(docs/tasks.md, offset=401).]'
+    )
+    expect(message.tokens).toBeLessThanOrEqual(32_768 * 0.6)
   })
 
   it('contexto del proyecto recortado a 4 000 tokens', () => {
@@ -183,7 +200,12 @@ describe('buildJobMessage', () => {
       })
     )
     expect(tight.cuts.map((c) => c.kind)).toEqual(['mention', 'attachment'])
-    expect(tight.text).toContain('[Recortado para que quepa en el contexto.')
+    // El mencionado sigue donde se cortó: la primera línea que falta.
+    const next = /read_file\(src\/a\.ts, offset=(\d+)\)/.exec(tight.text)
+    expect(next).not.toBeNull()
+    const missing = Number(next![1])
+    expect(tight.text).toContain(`const v${missing - 2} =`)
+    expect(tight.text).not.toContain(`const v${missing - 1} =`)
     expect(tight.tokens).toBeLessThanOrEqual(4096 * 0.6)
   })
 

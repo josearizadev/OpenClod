@@ -7,6 +7,7 @@ import {
   confirmedChecks,
   confirmHash,
   feedback,
+  feedbackTokens,
   newErrors,
   parseErrors,
   run,
@@ -355,6 +356,12 @@ describe('feedback', () => {
     expect(text.split('\n').find((l) => l.startsWith('- '))).toContain('src/a599.ts')
     const shown = text.split('\n').filter((l) => l.startsWith('- ')).length
     expect(text).toContain(`… y ${600 - shown} más`)
+
+    // Con poca memoria de trabajo, el tope baja al 15 %.
+    expect(feedbackTokens(32_768)).toBe(3000)
+    expect(feedbackTokens(8192)).toBe(1228)
+    const small = feedback([runOf(check('types'), many)], [], 'es', feedbackTokens(8192))
+    expect(estimateTokens(small)).toBeLessThanOrEqual(1228)
   })
 
   it('omite los comandos sin errores nuevos', () => {

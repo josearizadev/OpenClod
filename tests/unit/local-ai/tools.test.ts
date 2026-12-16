@@ -22,7 +22,7 @@ afterEach(() => {
 /** Sin Git: el listado recorre la carpeta. */
 const noGit: GitRun = async () => ({ ok: false, missing: true, message: '' })
 
-function setup(options: { allowedDirs?: string[]; maxFiles?: number } = {}): {
+function setup(options: { allowedDirs?: string[]; maxFiles?: number; room?: number } = {}): {
   project: string
   job: string
   ctx: ToolContext
@@ -56,7 +56,8 @@ function setup(options: { allowedDirs?: string[]; maxFiles?: number } = {}): {
     snapshots: createSnapshots({ dir: job, root: project }),
     files: [] as JobFile[],
     maxFiles: options.maxFiles ?? 20,
-    listFiles: () => listProjectFiles(project, claude, noGit)
+    listFiles: () => listProjectFiles(project, claude, noGit),
+    room: () => options.room ?? 100_000
   }
   return { project, job, ctx }
 }
@@ -136,7 +137,7 @@ describe('runTool', () => {
     const result = await runTool('read_file', { path: 'src/models/Cliente.ts' }, ctx)
     expect(result).toMatchObject({ ok: true, target: 'src/models/Cliente.ts' })
     expect(result.content).toBe(
-      '     1\texport interface Cliente {\n     2\t  id: string\n     3\t  nombre: string\n     4\t}'
+      '[Líneas 1–4 de 4]\n     1\texport interface Cliente {\n     2\t  id: string\n     3\t  nombre: string\n     4\t}'
     )
     writeFileSync(
       join(project, 'docs/largo.md'),
@@ -144,10 +145,57 @@ describe('runTool', () => {
     )
     const first = await runTool('read_file', { path: 'docs/largo.md' }, ctx)
     expect(first.content).toContain('   400\tl400')
-    expect(first.content).toContain('offset=401')
+    expect(first.content).toContain('[Líneas 1–400 de 500]')
+    expect(first.content).toContain('Para seguir: read_file(docs/largo.md, offset=401)')
     const tail = await runTool('read_file', { path: 'docs/largo.md', offset: '499', limit: 5 }, ctx)
-    expect(tail.content).toBe('   499\tl499\n   500\tl500')
+    expect(tail.content).toBe('[Líneas 499–500 de 500]\n   499\tl499\n   500\tl500')
     expect((await runTool('read_file', { path: 'docs/largo.md', offset: 900 }, ctx)).ok).toBe(false)
+  })
+
+  it('read_file por partes según la memoria libre', async () => {
+    const { project, ctx } = setup({ room: 4000 })
+    // Unas 1 200 líneas y 46 KB, como un tasks.md largo.
+    const text = Array.from(
+      { length: 1200 },
+      (_, i) => `- [ ] Tarea ${i + 1}: repasar el texto de la sección`
+    ).join('\n')
+    expect(text.length).toBeGreaterThan(46_000)
+    writeFileSync(join(project, 'docs/tasks.md'), text)
+
+    const first = await runTool('read_file', { path: 'docs/tasks.md', limit: 2000 }, ctx)
+    expect(first.ok).toBe(true)
+    const header = /^\[Líneas 1–(\d+) de 1200\]\n/.exec(first.content)
+    expect(header).not.toBeNull()
+    const to = Number(header![1])
+    expect(to).toBeGreaterThan(50)
+    expect(to).toBeLessThan(400)
+    // Cabe en el 60 % de la memoria libre.
+    expect(first.content.length).toBeLessThanOrEqual(4000 * 0.6 * 3.5)
+    expect(first.content).toContain(`Para seguir: read_file(docs/tasks.md, offset=${to + 1})`)
+
+    const next = await runTool('read_file', { path: 'docs/tasks.md', offset: to + 1 }, ctx)
+    expect(next.content.startsWith(`[Líneas ${to + 1}–`)).toBe(true)
+    expect(next.content).toContain(`Tarea ${to + 1}:`)
+    expect(next.content).not.toContain(`Tarea ${to}:`)
+
+    const { project: other, ctx: full } = setup({ room: 0 })
+    writeFileSync(join(other, 'docs/tasks.md'), text)
+    const none = await runTool('read_file', { path: 'docs/tasks.md' }, full)
+    expect(none.ok).toBe(true)
+    expect(none.content).toContain('No queda memoria de trabajo para leer docs/tasks.md')
+  })
+
+  it('list_files y search se recortan a la memoria libre con «… y N más»', async () => {
+    const { project, ctx } = setup({ room: 100 })
+    for (let i = 0; i < 50; i++) {
+      writeFileSync(join(project, 'tests', `t${i}.ts`), 'export const marca = 1\n')
+    }
+    const listed = (await runTool('list_files', { dir: 'tests' }, ctx)).content.split('\n')
+    expect(listed.length).toBeLessThan(50)
+    expect(listed.at(-1)).toBe(`… y ${51 - listed.length} más: afina el patrón.`)
+    const found = (await runTool('search', { pattern: 'marca' }, ctx)).content.split('\n')
+    expect(found.length).toBeLessThan(50)
+    expect(found.at(-1)).toBe(`… y ${51 - found.length} más: afina el patrón.`)
   })
 
   it('read_file rechaza `.env` y permite `.env.example`', async () => {

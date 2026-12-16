@@ -7,6 +7,7 @@ import { t } from '../../i18n'
 import { isSecretName } from '../file-access'
 import type { ToolDefinition } from './openai-client'
 import { MAX_FILE_BYTES, type PathGuard } from './path-guard'
+import { charsFor } from './prompt'
 import { sha256, type Snapshots } from './snapshots'
 
 /**
@@ -30,6 +31,11 @@ const READ_LINES_MAX = 2000
 const LINE_MAX_CHARS = 2000
 const SEARCH_LINE_CHARS = 200
 const SEARCH_BATCH = 32
+/** Parte de la memoria libre que puede ocupar una lectura, y un listado o una búsqueda. */
+const READ_ROOM = 0.6
+const LIST_ROOM = 0.3
+/** Caracteres reservados para la cabecera y la nota de cómo seguir. */
+const READ_FRAME_CHARS = 120
 
 const PathArg = z.string().min(1).max(500)
 
@@ -90,7 +96,8 @@ export const TOOL_DEFINITIONS: ToolDefinition[] = [
     type: 'function',
     function: {
       name: 'read_file',
-      description: 'Read a text file with numbered lines.',
+      description:
+        'Read a text file with numbered lines. Long files come in parts: use offset to continue.',
       parameters: {
         type: 'object',
         properties: {
@@ -146,6 +153,8 @@ export interface ToolContext {
   maxFiles: number
   /** Archivos del proyecto, relativos y con `/`. */
   listFiles(): Promise<string[]>
+  /** Tokens libres en la memoria de trabajo para el resultado. */
+  room(): number
 }
 
 export interface ToolOutcome {
@@ -197,6 +206,20 @@ function lines(text: string): string[] {
 
 const countLines = (text: string): number => lines(text).length
 
+/** Las primeras filas de `rows` que caben en `chars`, contando el salto de cada una. */
+function fitting(rows: readonly string[], chars: number): string[] {
+  const kept: string[] = []
+  let used = 0
+  for (const row of rows) {
+    used += row.length + 1
+    if (used > chars) break
+    kept.push(row)
+  }
+  return kept
+}
+
+const moreLine = (n: number): string => t('… y {n} más: afina el patrón.', { n })
+
 /* ── Herramientas ── */
 
 function globMatcher(glob: string): (path: string) => boolean {
@@ -223,12 +246,10 @@ async function listFiles(
   )
   const target = prefix + glob
   if (found.length === 0) return { ok: true, content: t('Ningún archivo coincide.'), target }
-  const shown = found.slice(0, LIST_MAX).join('\n')
-  const more =
-    found.length > LIST_MAX
-      ? `\n${t('… y {n} más: afina el patrón.', { n: found.length - LIST_MAX })}`
-      : ''
-  return { ok: true, content: shown + more, target }
+  const shown = fitting(found.slice(0, LIST_MAX), charsFor(ctx.room() * LIST_ROOM))
+  const rest = found.length - shown.length
+  const content = [...shown, ...(rest > 0 ? [moreLine(rest)] : [])].join('\n')
+  return { ok: true, content, target }
 }
 
 function searchRegex(pattern: string): RegExp {
@@ -272,8 +293,14 @@ async function search(
   }
   const target = args.pattern
   if (results.length === 0) return { ok: true, content: t('Sin coincidencias.'), target }
-  const note = truncated ? `\n${t('(se para en {n} coincidencias)', { n: SEARCH_MAX })}` : ''
-  return { ok: true, content: results.join('\n') + note, target }
+  const shown = fitting(results, charsFor(ctx.room() * LIST_ROOM))
+  const rest = results.length - shown.length
+  const content = [
+    ...shown,
+    ...(rest > 0 ? [moreLine(rest)] : []),
+    ...(truncated ? [t('(se para en {n} coincidencias)', { n: SEARCH_MAX })] : [])
+  ].join('\n')
+  return { ok: true, content, target }
 }
 
 async function readTool(
@@ -289,21 +316,28 @@ async function readTool(
   if (start >= all.length) {
     return fail(t('{path} tiene {n} líneas.', { path: checked.rel, n: all.length }), target)
   }
-  const end = Math.min(all.length, start + (args.limit ?? READ_LINES))
-  const body = all
-    .slice(start, end)
+  // Lo pedido, recortado a lo que cabe en la memoria libre.
+  const wanted = all
+    .slice(start, start + (args.limit ?? READ_LINES))
     .map((line, i) => `${String(start + i + 1).padStart(6)}\t${line.slice(0, LINE_MAX_CHARS)}`)
-    .join('\n')
-  const note =
+  const rows = fitting(wanted, charsFor(ctx.room() * READ_ROOM) - READ_FRAME_CHARS)
+  if (rows.length === 0) {
+    return {
+      ok: true,
+      content: t(
+        'No queda memoria de trabajo para leer {path} ahora. Sigue con lo que ya tienes y vuelve a leerlo después: los resultados viejos se irán liberando.',
+        { path: target }
+      ),
+      target
+    }
+  }
+  const end = start + rows.length
+  const header = t('[Líneas {from}–{to} de {n}]', { from: start + 1, to: end, n: all.length })
+  const next =
     end < all.length
-      ? `\n${t('[Líneas {from}–{to} de {n}. Usa offset={next} para seguir.]', {
-          from: start + 1,
-          to: end,
-          n: all.length,
-          next: end + 1
-        })}`
-      : ''
-  return { ok: true, content: body + note, target }
+      ? [t('Para seguir: read_file({path}, offset={next})', { path: target, next: end + 1 })]
+      : []
+  return { ok: true, content: [header, ...rows, ...next].join('\n'), target }
 }
 
 /** Comprueba el tope de archivos, guarda la copia y escribe. */

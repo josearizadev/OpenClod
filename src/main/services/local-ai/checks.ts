@@ -24,6 +24,8 @@ export const OUTPUT_MAX = 2 * 1024 * 1024
 export const STORED_OUTPUT_MAX = 8 * 1024
 /** Tope del resumen de errores que vuelve al modelo. */
 export const FEEDBACK_TOKENS = 3000
+/** Parte de la memoria de trabajo que puede ocupar ese resumen. */
+const FEEDBACK_SHARE = 0.15
 /** Espera tras matar el árbol antes de dar el comando por terminado. */
 const KILL_GRACE_MS = 2000
 
@@ -491,10 +493,15 @@ const isListed = (run: CheckRun): boolean =>
   run.check.kind !== 'tests' && run.fresh.every((e) => e.file !== null && e.code !== 'FAIL')
 
 /**
- * Resumen de los errores nuevos para la siguiente ronda (≤ 3 000 tokens): primero los de archivos
+ * Resumen de los errores nuevos para la siguiente ronda (≤ `maxTokens`): primero los de archivos
  * del encargo, después el resto, luego la salida resumida de los tests y de lo que no se reconoce
  * y, si no cabe todo, «… y N más».
  */
+/** Tope del resumen de errores para una memoria de trabajo de `contextTokens`. */
+export function feedbackTokens(contextTokens: number): number {
+  return Math.min(FEEDBACK_TOKENS, Math.floor(contextTokens * FEEDBACK_SHARE))
+}
+
 export function feedback(
   runs: readonly CheckRun[],
   jobFiles: readonly string[],

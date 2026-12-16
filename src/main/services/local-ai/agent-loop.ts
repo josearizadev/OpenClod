@@ -19,7 +19,7 @@ import { isToolName, runTool, TOOL_DEFINITIONS, type ToolContext } from './tools
  * nunca lanza. La conversación se devuelve para reanudarla en reintentos y correcciones.
  */
 
-/** Por encima de esta parte del contexto se omiten resultados viejos de lectura. */
+/** Parte del contexto (menos media respuesta) a partir de la cual se omiten lecturas viejas. */
 export const PRUNE_AT = 0.75
 /** Misma llamada seguida: a la tercera se avisa al modelo, a la quinta se para. */
 const REPEAT_WARN = 3
@@ -27,6 +27,10 @@ const REPEAT_FAIL = 5
 /** Pausa antes de reintentar si el servidor no está accesible. */
 const RETRY_DELAY_MS = 2000
 const NOTE_MAX = 200
+/** Margen entre la conversación y la respuesta para no rozar el contexto cargado. */
+const CONTEXT_MARGIN = 256
+/** Por debajo de esto, la respuesta no da para nada útil. */
+const MIN_REPLY_TOKENS = 512
 const PRUNABLE = new Set(['read_file', 'search'])
 
 export interface AgentConnection {
@@ -41,7 +45,8 @@ export interface AgentOptions {
   endpoint: Endpoint
   connection: AgentConnection
   maxSteps: number
-  tools: ToolContext
+  /** El bucle añade `room`, que depende de la conversación. */
+  tools: Omit<ToolContext, 'room'>
   /** Parar: aborta la respuesta en curso y corta entre herramientas. */
   signal?: AbortSignal
   onStep?: (step: JobStep) => void
@@ -148,10 +153,7 @@ function contextFull(detail: string): { reason: JobOutcomeReason; detail: string
   return {
     reason: 'server',
     detail: n
-      ? t(
-          'El encargo no cabe en el contexto que el modelo tiene cargado en el servidor ({n} tokens). Súbelo al cargar el modelo o baja el contexto del perfil para que coincidan.',
-          { n }
-        )
+      ? t('La memoria de trabajo cargada ({n} tokens) se ha quedado corta.', { n })
       : t('El encargo no cabe en el contexto del modelo.')
   }
 }
@@ -224,6 +226,13 @@ export async function runAgent(
   }
   let lastKey = ''
   let repeats = 0
+  // Hasta aquí pueden llegar los resultados de las herramientas. Se poda con el mismo límite: si
+  // una lectura ya no cabe, en la vuelta siguiente se liberan las viejas.
+  const limit = connection.contextTokens * PRUNE_AT - connection.maxOutputTokens / 2
+  const tools: ToolContext = {
+    ...options.tools,
+    room: () => Math.max(0, Math.floor(limit - conversationTokens(messages)))
+  }
 
   const record = (step: Omit<JobStep, 'at'>): void => {
     const full: JobStep = { at: now().toISOString(), ...step }
@@ -245,8 +254,12 @@ export async function runAgent(
 
   for (let step = 1; step <= options.maxSteps; step++) {
     if (signal?.aborted) return stopped()
-    pruneConversation(messages, connection.contextTokens * PRUNE_AT)
-    if (conversationTokens(messages) > connection.contextTokens) {
+    pruneConversation(messages, limit)
+    const maxTokens = Math.min(
+      connection.maxOutputTokens,
+      connection.contextTokens - conversationTokens(messages) - CONTEXT_MARGIN
+    )
+    if (maxTokens < MIN_REPLY_TOKENS) {
       const detail = t('El encargo no cabe en el contexto del modelo.')
       record({ tool: 'error', ok: false, note: detail })
       return result('failed', { reason: 'server', detail })
@@ -257,7 +270,7 @@ export async function runAgent(
       messages,
       tools: TOOL_DEFINITIONS,
       temperature: connection.temperature,
-      maxTokens: connection.maxOutputTokens
+      maxTokens
     }
     const chatOptions = { idleTimeoutMs: connection.responseTimeoutS * 1000, signal }
     let response = await chat(options.endpoint, request, chatOptions)
@@ -340,7 +353,7 @@ export async function runAgent(
         )
         record({ tool: 'error', target: call.name, ok: false, note: shortNote(content) })
       } else {
-        const outcome = await runTool(call.name, call.args, options.tools)
+        const outcome = await runTool(call.name, call.args, tools)
         content = outcome.content
         record({
           tool: isToolName(call.name) ? call.name : 'error',

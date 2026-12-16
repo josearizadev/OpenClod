@@ -148,8 +148,10 @@ export const en = {
   '(se para en {n} coincidencias)': '(stopped at {n} matches)',
   '(archivo vacío)': '(empty file)',
   '{path} tiene {n} líneas.': '{path} has {n} lines.',
-  '[Líneas {from}–{to} de {n}. Usa offset={next} para seguir.]':
-    '[Lines {from}–{to} of {n}. Use offset={next} to continue.]',
+  '[Líneas {from}–{to} de {n}]': '[Lines {from}–{to} of {n}]',
+  'Para seguir: read_file({path}, offset={next})': 'To continue: read_file({path}, offset={next})',
+  'No queda memoria de trabajo para leer {path} ahora. Sigue con lo que ya tienes y vuelve a leerlo después: los resultados viejos se irán liberando.':
+    "There's no working memory left to read {path} now. Carry on with what you have and read it again later: old results will be freed.",
   'Este encargo ya ha tocado el máximo de {n} archivos; no puede tocar más.':
     'This job has already touched the maximum of {n} files; it cannot touch more.',
   '{path} reemplazado ({n} líneas).': '{path} replaced ({n} lines).',
@@ -184,8 +186,8 @@ export const en = {
   'El servidor ha respondido con un error {status}: {detail}':
     'The server answered with error {status}: {detail}',
   'El servidor ha devuelto un error: {detail}': 'The server returned an error: {detail}',
-  'El encargo no cabe en el contexto que el modelo tiene cargado en el servidor ({n} tokens). Súbelo al cargar el modelo o baja el contexto del perfil para que coincidan.':
-    "The job doesn't fit in the context the model has loaded on the server ({n} tokens). Raise it when loading the model, or lower the profile's context so they match.",
+  'La memoria de trabajo cargada ({n} tokens) se ha quedado corta.':
+    'The loaded working memory ({n} tokens) has fallen short.',
   'La respuesta del servidor está cortada o no es válida.':
     "The server's response is cut off or not valid.",
   'La dirección no es de este equipo: confirma que el código del proyecto puede salir de él.':
