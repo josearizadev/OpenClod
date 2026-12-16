@@ -174,6 +174,196 @@ export type LocalAiState = z.infer<typeof LocalAiStateSchema>
 
 export const DEFAULT_LOCAL_AI: LocalAiState = { connections: [], agents: [] }
 
+/* ── Paula y sus cerebros (v2) ── */
+
+/** Servidores que OpenClod sabe manejar; `other` = compatible con OpenAI, sin gestión. */
+export const ServerKindV2Schema = z.enum(['lmstudio', 'ollama', 'other'])
+export type ServerKindV2 = z.infer<typeof ServerKindV2Schema>
+
+/** Servidores que OpenClod enciende, carga y libera. */
+export const ManagedServerIdSchema = z.enum(['lmstudio', 'ollama'])
+export type ManagedServerId = z.infer<typeof ManagedServerIdSchema>
+
+/** `lmstudio`, `ollama` o el uuid de un servidor «otro». */
+export const ServerIdSchema = z.union([ManagedServerIdSchema, z.string().uuid()])
+export type ServerId = z.infer<typeof ServerIdSchema>
+
+/** Dirección de serie de cada servidor gestionado. */
+export const DEFAULT_SERVER_URL: Record<ManagedServerId, string> = {
+  lmstudio: 'http://127.0.0.1:1234',
+  ollama: 'http://127.0.0.1:11434'
+}
+
+/** Sin `/v1` final; se normaliza al guardar. */
+export const BaseUrlSchema = z.url({ protocol: /^https?$/ }).max(300)
+
+export const ManagedServerSchema = z
+  .object({
+    /** Sin campo = la de serie (`DEFAULT_SERVER_URL`). */
+    baseUrl: BaseUrlSchema.optional(),
+    /** La clave se guarda cifrada aparte, por servidor; aquí solo si la hay. */
+    hasKey: z.boolean(),
+    /** El usuario aceptó que la dirección no es de este equipo. */
+    remoteConfirmed: z.boolean().optional()
+  })
+  .strict()
+export type ManagedServer = z.infer<typeof ManagedServerSchema>
+
+export const OtherServerSchema = z
+  .object({
+    id: z.string().uuid(),
+    /** «llama.cpp», «vLLM»… */
+    name: z.string().trim().min(1).max(40),
+    baseUrl: BaseUrlSchema,
+    /** Estos servidores no informan de su memoria de trabajo: se escribe a mano. */
+    contextTokens: z.number().int().min(4096).max(1_048_576),
+    hasKey: z.boolean(),
+    remoteConfirmed: z.boolean().optional()
+  })
+  .strict()
+export type OtherServer = z.infer<typeof OtherServerSchema>
+
+/** Valores por defecto de un cerebro nuevo. */
+export const DEFAULT_BRAIN = {
+  temperature: 0.2,
+  maxOutputTokens: 8192,
+  responseTimeoutS: 300
+} as const
+
+export const BrainSchema = z
+  .object({
+    /** Al convertir desde perfiles de conexión, el id del perfil del que viene. */
+    id: z.string().uuid(),
+    nickname: z.string().trim().min(1).max(30),
+    tag: z.string().trim().max(30),
+    server: ServerIdSchema,
+    /** Clave del modelo en su servidor (`qwen/qwen3-coder-30b`, `qwen3:14b`). */
+    model: z.string().min(1).max(200),
+    temperature: z.number().min(0).max(2),
+    maxOutputTokens: z.number().int().min(256).max(65_536),
+    /** Tiempo máximo sin recibir datos del servidor. */
+    responseTimeoutS: z.number().int().min(10).max(1800),
+    /** Resultado de la prueba de herramientas; sin campo = no hizo falta probar. */
+    tools: z.enum(['ok', 'failed']).optional()
+  })
+  .strict()
+export type Brain = z.infer<typeof BrainSchema>
+
+/** Valores por defecto de los ajustes de Paula. */
+export const DEFAULT_PAULA = {
+  instructions: '',
+  allowedDirs: ['src', 'tests'],
+  maxSteps: 40,
+  maxFiles: 20,
+  retries: 2
+} as const
+
+export const PaulaSettingsSchema = z
+  .object({
+    /** Markdown del usuario. */
+    instructions: z.string().max(8000),
+    allowedDirs: z.array(RelDirSchema).max(50),
+    maxSteps: z.number().int().min(5).max(200),
+    maxFiles: z.number().int().min(1).max(200),
+    retries: z.number().int().min(0).max(3)
+  })
+  .strict()
+export type PaulaSettings = z.infer<typeof PaulaSettingsSchema>
+
+/** Minutos sin encargos tras los que se libera la gráfica; 0 = «No liberar». */
+export const IDLE_UNLOAD_OPTIONS = [5, 10, 30, 60, 0] as const
+export type IdleUnloadMinutes = (typeof IDLE_UNLOAD_OPTIONS)[number]
+export const IdleUnloadSchema = z.literal(IDLE_UNLOAD_OPTIONS)
+export const DEFAULT_IDLE_UNLOAD_MIN: IdleUnloadMinutes = 10
+
+export const ServersConfigSchema = z
+  .object({
+    lmstudio: ManagedServerSchema,
+    ollama: ManagedServerSchema,
+    others: z.array(OtherServerSchema).max(10)
+  })
+  .strict()
+export type ServersConfig = z.infer<typeof ServersConfigSchema>
+
+/** Paula, sus cerebros y los servidores en `state.json` (sin claves). */
+export const LocalAiStateV2Schema = z
+  .object({
+    version: z.literal(2),
+    paula: PaulaSettingsSchema,
+    brains: z.array(BrainSchema).max(20),
+    servers: ServersConfigSchema,
+    lastBrainId: z.string().uuid().nullable(),
+    idleUnloadMin: IdleUnloadSchema
+  })
+  .strict()
+export type LocalAiStateV2 = z.infer<typeof LocalAiStateV2Schema>
+
+export function defaultLocalAiV2(): LocalAiStateV2 {
+  return {
+    version: 2,
+    paula: { ...DEFAULT_PAULA, allowedDirs: [...DEFAULT_PAULA.allowedDirs] },
+    brains: [],
+    servers: { lmstudio: { hasKey: false }, ollama: { hasKey: false }, others: [] },
+    lastBrainId: null,
+    idleUnloadMin: DEFAULT_IDLE_UNLOAD_MIN
+  }
+}
+
+/* Para la interfaz; no se guardan. */
+
+/** «¿Cabe en el equipo?»: `unknown` = no se pudo estimar. */
+export type Fit = 'good' | 'slow' | 'none' | 'unknown'
+
+export interface FitInfo {
+  fit: Fit
+  /** Memoria de trabajo con la que se cargaría; `null` si no cabe. */
+  contextTokens: number | null
+}
+
+export interface ModelOption {
+  server: ServerId
+  key: string
+  /** Nombre para mostrar («Qwen3 Coder 30B»); si el servidor no lo da, la clave. */
+  name: string
+  /** Apodo propuesto («Qwen3 Coder»). */
+  suggestedNickname: string
+  /** `false` = el servidor dice que no está preparado para herramientas; `null` = no lo dice. */
+  toolsHint: boolean | null
+  fit: FitInfo
+}
+
+export interface ServerInfo {
+  id: ServerId
+  kind: ServerKindV2
+  /** «LM Studio», «Ollama» o el nombre del «otro». */
+  label: string
+  /** `other`: siempre `true`. */
+  installed: boolean
+  running: boolean
+  /** Versión sin lo que OpenClod necesita. */
+  outdated: boolean
+  /** Cerebro cargado por OpenClod en este servidor, si hay. */
+  loaded: { brainId: string | null; model: string; contextTokens: number } | null
+  /** Modelos cargados por otros, solo nombres. */
+  foreign: string[]
+}
+
+export type PaulaProgress =
+  | { phase: 'starting'; server: ServerId; label: string }
+  | { phase: 'loading'; brainId: string; label: string }
+  | { phase: 'ready' }
+  | { phase: 'error'; message: string }
+
+export interface BrainTestStep {
+  key: 'server' | 'load' | 'reply' | 'tools'
+  /** `warn` = pasa con aviso; `skipped` = sin probar porque falló uno anterior. */
+  status: 'ok' | 'warn' | 'fail' | 'skipped'
+  /** Tiempo de respuesta; `null` si no se probó. */
+  ms: number | null
+  /** Texto traducido para el usuario. */
+  message: string
+}
+
 /* ── Encargos (en `userData/delineante/`, no en `state.json`) ── */
 
 export type ToolName = 'list_files' | 'search' | 'read_file' | 'write_file' | 'edit_file'

@@ -91,6 +91,27 @@ describe('createSecrets', () => {
     expect(log.lines.join('\n')).not.toContain(KEY)
   })
 
+  it('rename mueve la clave sin pisar la que ya haya en el destino', () => {
+    const OTHER = '9c1d2e3f-4a5b-4c6d-8e7f-0a1b2c3d4e5f'
+    const secrets = createSecrets({ dir, safeStorage: fakeSafeStorage(), log: fakeLogger() })
+    secrets.set(ID, KEY)
+    secrets.rename(ID, 'lmstudio')
+    expect(secrets.has(ID)).toBe(false)
+    expect(secrets.get('lmstudio')).toBe(KEY)
+
+    secrets.set(OTHER, 'otra-clave')
+    secrets.rename(OTHER, 'lmstudio')
+    expect(secrets.has(OTHER)).toBe(false)
+    expect(secrets.get('lmstudio')).toBe(KEY)
+
+    // Sin clave de origen o al mismo id: no cambia nada.
+    secrets.rename(OTHER, 'ollama')
+    secrets.rename('lmstudio', 'lmstudio')
+    expect(Object.keys(JSON.parse(readFileSync(join(dir, 'keys.json'), 'utf8')))).toEqual([
+      'lmstudio'
+    ])
+  })
+
   it('el perfil guardado no admite la clave: solo hasKey', () => {
     const profile = {
       id: ID,

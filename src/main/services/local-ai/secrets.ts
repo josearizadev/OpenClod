@@ -35,6 +35,8 @@ export interface Secrets {
   get(id: string): string | null
   has(id: string): boolean
   delete(id: string): void
+  /** Pasa la clave de `from` a `to`; si `to` ya tiene una, no la pisa y borra la de `from`. */
+  rename(from: string, to: string): void
 }
 
 export interface SecretsOptions {
@@ -122,6 +124,16 @@ export function createSecrets({ dir, safeStorage, log }: SecretsOptions): Secret
       const keys = read()
       if (!Object.hasOwn(keys, id)) return
       delete keys[id]
+      write(keys)
+    },
+    rename(from, to) {
+      if (from === to) return
+      const keys = read()
+      const stored = Object.hasOwn(keys, from) ? keys[from] : undefined
+      if (stored === undefined) return
+      // Se mueve el texto cifrado tal cual: no hace falta descifrarlo.
+      if (!Object.hasOwn(keys, to)) keys[to] = stored
+      delete keys[from]
       write(keys)
     }
   }

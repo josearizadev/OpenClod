@@ -1,0 +1,54 @@
+{
+  "theme": "system",
+  "projects": [
+    {
+      "id": "5d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+      "name": "proyecto-demo",
+      "path": "C:\\Users\\usuario\\proyectos\\proyecto-demo",
+      "addedAt": "2026-11-02T09:15:00.000Z",
+      "lastOpenedAt": "2026-12-14T18:40:00.000Z"
+    }
+  ],
+  "activeProjectId": "5d1c2b3a-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+  "localAi": {
+    "connections": [
+      {
+        "id": "1a2b3c4d-5e6f-4a1b-9c2d-3e4f5a6b7c8d",
+        "name": "LM Studio",
+        "kind": "lmstudio",
+        "baseUrl": "http://127.0.0.1:1234",
+        "model": "qwen/qwen3-coder-30b",
+        "contextTokens": 32768,
+        "temperature": 0.2,
+        "maxOutputTokens": 8192,
+        "responseTimeoutS": 300,
+        "hasKey": true
+      },
+      {
+        "id": "8f7e6d5c-4b3a-4f2e-8d1c-0b9a8f7e6d5c",
+        "name": "llama.cpp de pruebas",
+        "kind": "llamacpp",
+        "baseUrl": "http://localhost:8080",
+        "model": "qwen2.5-coder-7b-instruct",
+        "contextTokens": 16384,
+        "temperature": 0.4,
+        "maxOutputTokens": 4096,
+        "responseTimeoutS": 600,
+        "hasKey": false
+      }
+    ],
+    "agents": [
+      {
+        "id": "2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f",
+        "name": "Delineante",
+        "engine": "openai-compat",
+        "connectionId": "1a2b3c4d-5e6f-4a1b-9c2d-3e4f5a6b7c8d",
+        "instructions": "# Normas\n\n- Escribe los tests con Vitest.\n- Comentarios en español.",
+        "allowedDirs": ["src", "tests", "docs/notas"],
+        "maxSteps": 60,
+        "maxFiles": 15,
+        "retries": 1
+      }
+    ]
+  }
+}
