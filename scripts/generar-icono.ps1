@@ -1,7 +1,9 @@
-# Iconos de Bitácora a partir del logo fuente (build/logo-fuente.png, PNG cuadrado grande con transparencia).
+# Iconos de OpenClod a partir del logo fuente (build/logo-fuente.png, PNG cuadrado grande).
+# Las esquinas se redondean aquí: la fuente puede ser un cuadrado sin recortar.
 # Uso: powershell -ExecutionPolicy Bypass -File scripts/generar-icono.ps1
 # build/: icon.png (512, instalador y macOS) e icon.ico (7 tamaños, Windows).
 # resources/: icon.png (ventana en desarrollo, Linux y «Acerca de») y tray.png / tray@2x.png (bandeja).
+# web/: icon.png y favicon.ico (página de descargas).
 Add-Type -AssemblyName System.Drawing
 
 $root = Split-Path -Parent $PSScriptRoot
@@ -22,10 +24,33 @@ function Render([int]$size) {
   $dest = New-Object System.Drawing.Rectangle ([int](($size - $w) / 2)), ([int](($size - $h) / 2)), ([int]$w), ([int]$h)
   $g.DrawImage($src, $dest, 0, 0, $src.Width, $src.Height, [System.Drawing.GraphicsUnit]::Pixel, $attrs)
   $g.Dispose()
-  $ms = New-Object System.IO.MemoryStream
-  $bmp.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+  $out = Round $bmp
   $bmp.Dispose()
+  $ms = New-Object System.IO.MemoryStream
+  $out.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png)
+  $out.Dispose()
   return ,$ms.ToArray()
+}
+
+# Recorta la imagen a un cuadrado de bordes redondeados (radio = $RADIO del lado), con antialias.
+$RADIO = 0.225
+function Round([System.Drawing.Bitmap]$img) {
+  $size = $img.Width
+  $out = New-Object System.Drawing.Bitmap $size, $size, ([System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+  $g = [System.Drawing.Graphics]::FromImage($out)
+  $g.SmoothingMode = [System.Drawing.Drawing2D.SmoothingMode]::AntiAlias
+  $g.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
+  $d = [Math]::Max(2.0, $size * $RADIO * 2)
+  $path = New-Object System.Drawing.Drawing2D.GraphicsPath
+  $path.AddArc(0, 0, $d, $d, 180, 90)
+  $path.AddArc($size - $d, 0, $d, $d, 270, 90)
+  $path.AddArc($size - $d, $size - $d, $d, $d, 0, 90)
+  $path.AddArc(0, $size - $d, $d, $d, 90, 90)
+  $path.CloseFigure()
+  $brush = New-Object System.Drawing.TextureBrush $img
+  $g.FillPath($brush, $path)
+  $brush.Dispose(); $path.Dispose(); $g.Dispose()
+  return $out
 }
 
 function Ico([int[]]$sizes) {
@@ -52,4 +77,6 @@ $big = Render 512
 [System.IO.File]::WriteAllBytes("$root\resources\icon.png", $big)
 [System.IO.File]::WriteAllBytes("$root\resources\tray.png", (Render 16))
 [System.IO.File]::WriteAllBytes("$root\resources\tray@2x.png", (Render 32))
+[System.IO.File]::WriteAllBytes("$root\web\icon.png", $big)
+[System.IO.File]::WriteAllBytes("$root\web\favicon.ico", (Ico @(48, 32, 16)))
 $src.Dispose()
