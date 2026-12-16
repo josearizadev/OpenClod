@@ -1,4 +1,4 @@
-import type { ServerId, ServerKindV2 } from '../../../../shared/local-ai'
+import type { ServerId, ServerKind } from '../../../../shared/local-ai'
 import type {
   ChatOptions,
   ChatRequest,
@@ -56,7 +56,7 @@ export type LoadResult = { ok: true } | { ok: false; reason: string }
 
 export interface ServerAdapter {
   readonly id: ServerId
-  readonly kind: ServerKindV2
+  readonly kind: ServerKind
   detect(): Promise<ServerStatus>
   /** Enciende y espera a que responda (≤ 30 s). */
   start(signal?: AbortSignal): Promise<StartResult>

@@ -1,6 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { DEFAULT_STATE, StateSchema, type State } from '../../shared/types'
+import { migrateLocalAi, type LocalAiMigration } from './local-ai/migrate'
 import { logger as defaultLogger, type Logger } from './logger'
 
 /**
@@ -14,6 +15,11 @@ export interface AppStore {
   get(): State
   /** Aplica `patch`, lo persiste y devuelve el estado resultante. Lanza si no puede escribir. */
   set(patch: Partial<State>): State
+  /**
+   * Conversión de la IA local de la v1.17 hecha al cargar, o `null` si no hizo falta. Quien abre
+   * el store mueve las claves (`keyMoves`) y guarda el estado.
+   */
+  localAiMigration(): Omit<LocalAiMigration, 'localAi'> | null
 }
 
 function defaults(): State {
@@ -29,39 +35,57 @@ function legacyChat(raw: object): { chat?: object } {
     : {}
 }
 
-function load(file: string, log: Pick<Logger, 'warn'>): State {
+interface Loaded {
+  state: State
+  migration: Omit<LocalAiMigration, 'localAi'> | null
+}
+
+/** `localAi` de la v1.17 (perfiles de conexión y de agente) pasa a Paula, cerebros y servidores. */
+function legacyLocalAi(raw: object): {
+  patch: { localAi?: unknown }
+  migration: Omit<LocalAiMigration, 'localAi'> | null
+} {
+  if (!('localAi' in raw)) return { patch: {}, migration: null }
+  const { localAi, ...migration } = migrateLocalAi(raw.localAi)
+  const changed = migration.converted || migration.warnings.length > 0
+  return { patch: { localAi }, migration: changed ? migration : null }
+}
+
+function load(file: string, log: Pick<Logger, 'warn'>): Loaded {
   let text: string
   try {
     text = readFileSync(file, 'utf8')
   } catch {
     // Primer arranque: aún no hay archivo.
-    return defaults()
+    return { state: defaults(), migration: null }
   }
   let raw: unknown
   try {
     raw = JSON.parse(text)
   } catch {
     log.warn('app-store', 'state.json no es JSON válido; se usan los valores por defecto')
-    return defaults()
+    return { state: defaults(), migration: null }
   }
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     log.warn('app-store', 'state.json no es un objeto; se usan los valores por defecto')
-    return defaults()
+    return { state: defaults(), migration: null }
   }
   // Las claves que falten (p. ej. `projects` en un state.json de una versión antigua) toman su
   // valor
   // por defecto.
   // `neon`: nombre que tuvo el tema Liquid Glass en su primera versión.
+  const localAi = legacyLocalAi(raw)
   const legacy = {
     ...('skin' in raw && raw.skin === 'neon' ? { skin: 'glass' } : {}),
-    ...legacyChat(raw)
+    ...legacyChat(raw),
+    ...localAi.patch
   }
   const parsed = StateSchema.safeParse({ ...DEFAULT_STATE, ...raw, ...legacy })
   if (!parsed.success) {
     log.warn('app-store', 'state.json con valores no válidos; se usan los valores por defecto')
-    return defaults()
+    return { state: defaults(), migration: null }
   }
-  return parsed.data
+  return { state: parsed.data, migration: localAi.migration }
 }
 
 function writeAtomic(file: string, data: State): void {
@@ -77,7 +101,8 @@ function writeAtomic(file: string, data: State): void {
 }
 
 export function createAppStore(file: string, log: Pick<Logger, 'warn'> = defaultLogger): AppStore {
-  let current = load(file, log)
+  const loaded = load(file, log)
+  let current = loaded.state
 
   return {
     file,
@@ -89,6 +114,7 @@ export function createAppStore(file: string, log: Pick<Logger, 'warn'> = default
       writeAtomic(file, next)
       current = next
       return structuredClone(current)
-    }
+    },
+    localAiMigration: () => loaded.migration
   }
 }

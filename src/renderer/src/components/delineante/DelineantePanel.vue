@@ -1,9 +1,11 @@
 <script setup lang="ts">
 import { GripVertical, Plus, X } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { PAULA_NAME } from '../../../../shared/local-ai'
 import { t } from '../../i18n'
 import { HISTORY_FILTERS, groupJobs, moveBefore, type HistoryFilter } from '../../lib/delineante'
 import { useDelineanteStore } from '../../stores/delineante'
+import { usePaulaStore } from '../../stores/paula'
 import { useProjectsStore } from '../../stores/projects'
 import IconButton from '../ui/IconButton.vue'
 import DelineanteAvatar from './DelineanteAvatar.vue'
@@ -19,10 +21,11 @@ import JobRunning from './JobRunning.vue'
 const emit = defineEmits<{ close: [] }>()
 
 const delineante = useDelineanteStore()
+const paula = usePaulaStore()
 const projects = useProjectsStore()
 
-const name = computed(() => delineante.agent?.name ?? t('Delineante'))
-const model = computed(() => delineante.connection?.model ?? null)
+const name = PAULA_NAME
+const model = computed(() => paula.defaultBrain?.model ?? null)
 const unconfigured = computed(() => delineante.status?.state === 'unconfigured')
 const project = computed(() => projects.active)
 const computer = computed(() => project.value?.kind === 'computer')
@@ -36,8 +39,8 @@ function newJob(): void {
   composing.value = !composing.value
 }
 
-// Nombre y modelo: la configuración solo se lee al abrir Ajustes o aquí.
-if (!delineante.config) void delineante.load()
+// Modelo del cerebro por defecto: la configuración solo se lee al abrir Ajustes o aquí.
+if (!paula.config) void paula.load()
 
 const filter = ref<HistoryFilter>('all')
 const groups = computed(() => groupJobs(delineante.jobs, delineante.status, filter.value))

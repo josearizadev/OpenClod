@@ -17,8 +17,8 @@ function job(id: string, status: JobStatus, createdAt = '2026-12-14T10:00:00.000
     id,
     projectId: 'p',
     sessionId: null,
-    agentId: 'a',
-    connectionId: 'c',
+    brainId: 'b',
+    brainLabel: 'Coder',
     model: 'm',
     template: null,
     request: id,
@@ -45,7 +45,7 @@ describe('pillView', () => {
       muted: true,
       dot: null
     })
-    expect(pillView(status({ state: 'offline' }), 'D')).toMatchObject({
+    expect(pillView(status({ state: 'unavailable' }), 'D')).toMatchObject({
       text: 'Sin servidor',
       dot: 'offline'
     })

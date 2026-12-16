@@ -1,7 +1,6 @@
-import { randomUUID } from 'node:crypto'
 import { BrowserWindow } from 'electron'
 import type { Locale } from '../../shared/i18n'
-import type { ConnectionProfile, DelineanteProjectConfig } from '../../shared/local-ai'
+import type { DelineanteProjectConfig } from '../../shared/local-ai'
 import type { AppStore } from '../services/app-store'
 import { logger } from '../services/logger'
 import { resolveAttachments } from '../services/local-ai/attachments'
@@ -9,29 +8,19 @@ import { suggest } from '../services/local-ai/checks'
 import {
   checksConfirmed,
   DelineanteError,
-  deleteConnection,
   projectDelineante,
   restoreTemplate,
-  saveAgent,
   saveChecks,
-  saveConnection,
   seededTemplates,
-  setHasKey,
-  withAgent,
   withProjectDelineante
 } from '../services/local-ai/config'
 import type { DelineanteEvents, DelineanteService } from '../services/local-ai/delineante-service'
-import { discover } from '../services/local-ai/discovery'
-import { listModels } from '../services/local-ai/openai-client'
-import { testProfile } from '../services/local-ai/profile-test'
-import { SecretsError, type Secrets } from '../services/local-ai/secrets'
-import { serverPresets } from '../services/local-ai/server-presets'
-import { normalizeBaseUrl } from '../../shared/local-ai'
+import { SecretsError } from '../services/local-ai/secrets'
 import { handle, IpcError } from './handle'
 import { t } from '../i18n'
 
 /** Traduce los rechazos previstos a errores IPC con su código y su mensaje. */
-async function guarded<T>(fn: () => T | Promise<T>): Promise<T> {
+export async function guarded<T>(fn: () => T | Promise<T>): Promise<T> {
   try {
     return await fn()
   } catch (error) {
@@ -54,106 +43,21 @@ export function emitDelineanteEvent<C extends keyof DelineanteEvents>(
 export interface DelineanteIpcDeps {
   store: AppStore
   service: DelineanteService
-  secrets: Secrets
   locale: () => Locale
   /** Carpeta de Claude Code: de ahí no se adjunta nada. */
   claudeDir: () => string
   /** Carpeta real del proyecto; lanza si ya no existe. */
   projectRoot: (projectId: string) => Promise<string>
-  /** Cambió un perfil o el Delineante: vuelve a sondear el servidor. */
-  onProfileChanged: () => void
 }
 
-/** Canales `localAi:*` (perfiles) y `delineante:*` (configuración del proyecto y encargos). */
+/** Canales `delineante:*`: configuración del proyecto y encargos de Paula. */
 export function registerDelineanteIpc(deps: DelineanteIpcDeps): void {
-  const { store, service, secrets } = deps
+  const { store, service } = deps
 
   const checkProject = (projectId: string): void => {
     if (!store.get().projects.some((p) => p.id === projectId))
       throw new IpcError('NOT_FOUND', t('El proyecto ya no existe'))
   }
-  const findConnection = (id: string): ConnectionProfile => {
-    const connection = store.get().localAi.connections.find((c) => c.id === id)
-    if (!connection) throw new IpcError('NOT_FOUND', t('El perfil de conexión ya no existe.'))
-    return connection
-  }
-
-  /* ── IA local ── */
-
-  handle('localAi:get', () => {
-    const state = store.get()
-    const ensured = withAgent(state.localAi, randomUUID)
-    if (ensured.created) store.set({ localAi: ensured.localAi })
-    // `hasKey` según lo que hay de verdad en `keys.json`.
-    const connections = ensured.localAi.connections.map((c) => ({
-      ...c,
-      hasKey: secrets.has(c.id)
-    }))
-    return {
-      connections,
-      agent: ensured.agent,
-      presets: serverPresets(),
-      safeStorage: secrets.available()
-    }
-  })
-
-  handle('localAi:saveConnection', (input) =>
-    guarded(() => {
-      const state = store.get()
-      const result = saveConnection(state.localAi, input, secrets.has(input.id))
-      store.set({ localAi: result.localAi })
-      logger.info('local-ai', 'Perfil de conexión guardado')
-      deps.onProfileChanged()
-      return result.connection
-    })
-  )
-
-  handle('localAi:deleteConnection', ({ id }) =>
-    guarded(() => {
-      store.set({ localAi: deleteConnection(store.get().localAi, id) })
-      secrets.delete(id)
-      logger.info('local-ai', 'Perfil de conexión eliminado')
-      deps.onProfileChanged()
-    })
-  )
-
-  handle('localAi:setKey', ({ id, key }) =>
-    guarded(() => {
-      findConnection(id)
-      if (key === null) secrets.delete(id)
-      else secrets.set(id, key)
-      const hasKey = secrets.has(id)
-      store.set({ localAi: setHasKey(store.get().localAi, id, hasKey) })
-      // Solo el hecho, nunca la clave.
-      logger.info('local-ai', hasKey ? 'Clave guardada' : 'Clave quitada')
-      deps.onProfileChanged()
-      return { hasKey }
-    })
-  )
-
-  handle('localAi:discover', () => discover())
-
-  handle('localAi:models', async ({ baseUrl, connectionId }) => {
-    const apiKey = connectionId ? secrets.get(connectionId) : null
-    const result = await listModels({ baseUrl: normalizeBaseUrl(baseUrl), apiKey })
-    return result.ok ? result.models.map((m) => m.id) : []
-  })
-
-  handle('localAi:test', ({ connectionId }) => {
-    const connection = findConnection(connectionId)
-    return testProfile(connection, {
-      apiKey: connection.hasKey ? secrets.get(connection.id) : null
-    })
-  })
-
-  handle('localAi:saveAgent', (agent) =>
-    guarded(() => {
-      store.set({ localAi: saveAgent(store.get().localAi, agent) })
-      logger.info('local-ai', 'Delineante guardado')
-      deps.onProfileChanged()
-      return agent
-    })
-  )
 
   /* ── Configuración del proyecto ── */
 
@@ -246,5 +150,6 @@ export function registerDelineanteIpc(deps: DelineanteIpcDeps): void {
   handle('delineante:correct', ({ projectId, jobId, feedback }) =>
     guarded(() => service.correct(projectId, jobId, feedback))
   )
+  handle('delineante:freeMemory', ({ jobId, free }) => service.freeMemory(jobId, free))
   handle('delineante:status', () => service.status())
 }

@@ -4,12 +4,12 @@ import {
   DEFAULT_BRAIN,
   DEFAULT_PAULA,
   DEFAULT_SERVER_URL,
-  LocalAiStateV2Schema,
+  LocalAiStateSchema,
   RelDirSchema,
-  defaultLocalAiV2,
+  defaultLocalAi,
   normalizeBaseUrl,
   type Brain,
-  type LocalAiStateV2,
+  type LocalAiState,
   type ManagedServer,
   type ManagedServerId,
   type OtherServer,
@@ -24,7 +24,7 @@ import {
  */
 
 export interface LocalAiMigration {
-  localAi: LocalAiStateV2
+  localAi: LocalAiState
   /**
    * Claves cifradas que pasan del id del perfil al del servidor, en orden de prioridad: la primera
    * de cada servidor gana y `secrets.rename` borra las demás.
@@ -93,7 +93,7 @@ function isDefaultUrl(server: ManagedServerId, url: string): boolean {
 }
 
 function paulaFrom(agent: LegacyAgent | null): PaulaSettings {
-  if (!agent) return defaultLocalAiV2().paula
+  if (!agent) return defaultLocalAi().paula
   const dirs = agent.allowedDirs.filter((dir): dir is string => RelDirSchema.safeParse(dir).success)
   return {
     instructions: agent.instructions.slice(0, 8000),
@@ -105,7 +105,7 @@ function paulaFrom(agent: LegacyAgent | null): PaulaSettings {
 }
 
 function defaults(warnings: string[], converted = false): LocalAiMigration {
-  return { localAi: defaultLocalAiV2(), keyMoves: [], warnings, converted }
+  return { localAi: defaultLocalAi(), keyMoves: [], warnings, converted }
 }
 
 export function migrateLocalAi(raw: unknown): LocalAiMigration {
@@ -113,7 +113,7 @@ export function migrateLocalAi(raw: unknown): LocalAiMigration {
   if (!isObject(raw)) return defaults(['localAi no es un objeto; se usan los valores por defecto'])
 
   if (raw.version === 2) {
-    const parsed = LocalAiStateV2Schema.safeParse(raw)
+    const parsed = LocalAiStateSchema.safeParse(raw)
     return parsed.success
       ? { localAi: parsed.data, keyMoves: [], warnings: [], converted: false }
       : defaults(['localAi v2 con valores no válidos; se usan los valores por defecto'])
@@ -234,14 +234,14 @@ export function migrateLocalAi(raw: unknown): LocalAiMigration {
       ? agent.connectionId
       : null
 
-  const localAi: LocalAiStateV2 = {
-    ...defaultLocalAiV2(),
+  const localAi: LocalAiState = {
+    ...defaultLocalAi(),
     paula: paulaFrom(agent),
     brains,
     servers: { ...managed, others },
     lastBrainId
   }
-  const checked = LocalAiStateV2Schema.safeParse(localAi)
+  const checked = LocalAiStateSchema.safeParse(localAi)
   if (!checked.success) {
     return defaults(
       [...warnings, 'La conversión de localAi no es válida; se usan los valores por defecto'],

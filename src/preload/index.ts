@@ -170,15 +170,23 @@ const api: Api = {
     onCommand: (callback) => subscribe('app:command', callback),
     onOpenedProject: (callback) => subscribe('app:openedProject', callback)
   },
-  localAi: {
-    get: () => invoke('localAi:get', undefined),
-    saveConnection: (profile) => invoke('localAi:saveConnection', profile),
-    deleteConnection: (id) => invoke('localAi:deleteConnection', { id }),
-    setKey: (id, key) => invoke('localAi:setKey', { id, key }),
-    discover: () => invoke('localAi:discover', undefined),
-    models: (args) => invoke('localAi:models', args),
-    test: (connectionId) => invoke('localAi:test', { connectionId }),
-    saveAgent: (agent) => invoke('localAi:saveAgent', agent)
+  paula: {
+    get: () => invoke('paula:get', undefined),
+    servers: (refresh) => invoke('paula:servers', refresh === undefined ? {} : { refresh }),
+    models: (server) => invoke('paula:models', { server }),
+    saveBrain: (brain) => invoke('paula:saveBrain', brain),
+    deleteBrain: (id) => invoke('paula:deleteBrain', { id }),
+    testBrain: (args) => invoke('paula:testBrain', args),
+    savePaula: (paula) => invoke('paula:savePaula', paula),
+    setIdle: (minutes) => invoke('paula:setIdle', { minutes }),
+    unloadNow: () => invoke('paula:unloadNow', undefined),
+    saveServer: (server) => invoke('paula:saveServer', server),
+    deleteServer: (id) => invoke('paula:deleteServer', { id }),
+    setKey: (server, key) => invoke('paula:setKey', { server, key }),
+    onProgress: (callback) => subscribe('paula:progress', callback),
+    onFit: (callback) => subscribe('paula:fit', callback),
+    onBrainTested: (callback) => subscribe('paula:brainTested', callback),
+    onServers: (callback) => subscribe('paula:servers', callback)
   },
   delineante: {
     projectConfig: (projectId) => invoke('delineante:projectConfig', { projectId }),
@@ -195,6 +203,7 @@ const api: Api = {
     accept: (args) => invoke('delineante:accept', args),
     reject: (args) => invoke('delineante:reject', args),
     correct: (args) => invoke('delineante:correct', args),
+    freeMemory: (jobId, free) => invoke('delineante:freeMemory', { jobId, free }),
     status: () => invoke('delineante:status', undefined),
     onChanged: (callback) => subscribe('delineante:changed', callback),
     onStep: (callback) => subscribe('delineante:step', callback),

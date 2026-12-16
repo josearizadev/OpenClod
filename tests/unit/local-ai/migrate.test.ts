@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { migrateLocalAi } from '../../../src/main/services/local-ai/migrate'
-import { LocalAiStateV2Schema, defaultLocalAiV2 } from '../../../src/shared/local-ai'
+import { LocalAiStateSchema, defaultLocalAi } from '../../../src/shared/local-ai'
 
 const FIXTURE = join(__dirname, '../../fixtures/local-ai/state/state-v1.17.json')
 const LMSTUDIO_ID = '1a2b3c4d-5e6f-4a1b-9c2d-3e4f5a6b7c8d'
@@ -46,7 +46,7 @@ describe('migrateLocalAi', () => {
   it('convierte el state.json de la v1.17 en Paula, cerebros y servidores', () => {
     const { localAi, keyMoves, warnings, converted } = migrateLocalAi(fixture())
 
-    expect(LocalAiStateV2Schema.safeParse(localAi).success).toBe(true)
+    expect(LocalAiStateSchema.safeParse(localAi).success).toBe(true)
     expect(converted).toBe(true)
     expect(warnings).toEqual([])
     expect(localAi.version).toBe(2)
@@ -114,14 +114,14 @@ describe('migrateLocalAi', () => {
     ['una v2 rota', { version: 2, brains: 'x' }]
   ])('%s → valores por defecto sin lanzar', (_name, raw) => {
     const result = migrateLocalAi(raw)
-    expect(result.localAi).toEqual(defaultLocalAiV2())
+    expect(result.localAi).toEqual(defaultLocalAi())
     expect(result.keyMoves).toEqual([])
     expect(result.warnings.length).toBeGreaterThan(0)
   })
 
   it('sin localAi → valores por defecto sin aviso', () => {
     expect(migrateLocalAi(undefined)).toEqual({
-      localAi: defaultLocalAiV2(),
+      localAi: defaultLocalAi(),
       keyMoves: [],
       warnings: [],
       converted: false
@@ -136,7 +136,7 @@ describe('migrateLocalAi', () => {
     })
     expect(localAi.brains.map((b) => b.nickname)).toEqual(['Bueno'])
     expect(warnings).toHaveLength(3)
-    expect(localAi.paula).toEqual(defaultLocalAiV2().paula)
+    expect(localAi.paula).toEqual(defaultLocalAi().paula)
     expect(localAi.lastBrainId).toBeNull()
   })
 

@@ -28,8 +28,8 @@ function job(status: JobStatus, patch: Partial<Job> = {}): Job {
     id: randomUUID(),
     projectId: PROJECT,
     sessionId: null,
-    agentId: randomUUID(),
-    connectionId: randomUUID(),
+    brainId: randomUUID(),
+    brainLabel: 'Coder · Código',
     model: 'qwen',
     template: null,
     request: 'Haz algo',
@@ -158,6 +158,35 @@ describe('job-store', () => {
     writeFileSync(join(dir, PROJECT, 'index.json'), '{"no": "es una lista"}')
     const fresh = createJobStore({ dir, log: { warn } })
     expect((await fresh.list(PROJECT)).map((s) => s.id)).toEqual([good.id])
+  })
+
+  it('un encargo de antes de los cerebros muestra el cerebro de su perfil o el modelo', async () => {
+    const converted = randomUUID()
+    const store = createJobStore({ dir, log: { warn } })
+    const old = (connectionId: string): Job => {
+      const legacy: Partial<Job> = { ...job('accepted', { connectionId }), agentId: randomUUID() }
+      delete legacy.brainId
+      delete legacy.brainLabel
+      return legacy as Job
+    }
+    const kept = old(converted)
+    const gone = old(randomUUID())
+    await store.create(kept)
+    await store.create(gone)
+
+    const fresh = createJobStore({
+      dir,
+      log: { warn },
+      brainLabel: (id) => (id === converted ? 'Coder · Código' : null)
+    })
+    expect(await fresh.get(PROJECT, kept.id)).toMatchObject({
+      brainId: converted,
+      brainLabel: 'Coder · Código'
+    })
+    expect((await fresh.get(PROJECT, gone.id))?.brainLabel).toBe('qwen')
+    const listed = await fresh.list(PROJECT)
+    expect(listed.find((s) => s.id === kept.id)?.brainLabel).toBe('Coder · Código')
+    expect(listed.find((s) => s.id === gone.id)?.brainLabel).toBe('qwen')
   })
 
   it('archivos auxiliares del encargo', async () => {

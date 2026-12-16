@@ -39,6 +39,7 @@ import { useUiStore } from './stores/ui'
 import { useUpdateStore } from './stores/update'
 import { useSpecStore } from './stores/spec'
 import { useDelineanteStore } from './stores/delineante'
+import { usePaulaStore } from './stores/paula'
 import { useUsageStore } from './stores/usage'
 
 const route = useRoute()
@@ -78,7 +79,9 @@ const update = useUpdateStore()
 const spec = useSpecStore()
 let unsubscribeSpec: (() => void) | null = null
 const delineante = useDelineanteStore()
+const paula = usePaulaStore()
 let unsubscribeDelineante: (() => void) | null = null
+let unsubscribePaula: (() => void) | null = null
 
 /** Por debajo de 880 px el panel del Delineante se superpone, como el de Archivos. */
 const row = ref<HTMLElement | null>(null)
@@ -236,6 +239,7 @@ onMounted(() => {
   void update.init().then((off) => (unsubscribeUpdate = off))
   unsubscribeSpec = spec.init()
   unsubscribeDelineante = delineante.init()
+  unsubscribePaula = paula.init()
 })
 onBeforeUnmount(() => {
   unsubscribe?.()
@@ -245,6 +249,7 @@ onBeforeUnmount(() => {
   unsubscribeUpdate?.()
   unsubscribeSpec?.()
   unsubscribeDelineante?.()
+  unsubscribePaula?.()
   rowObserver?.disconnect()
   unsubscribeNavigate?.()
   unsubscribeCommand?.()

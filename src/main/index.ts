@@ -42,11 +42,18 @@ import { setupTerminal } from './terminal-setup'
 import { stripParentClaudeEnv } from './services/env'
 import { createFileMentions, listProjectFiles } from './services/file-mentions'
 import { emitDelineanteEvent, registerDelineanteIpc } from './ipc/delineante'
-import { connectionOf } from './services/local-ai/config'
+import { emitPaulaEvent, registerPaulaIpc } from './ipc/paula'
+import type { ServerId, ServerInfo } from '../shared/local-ai'
+import { createBrainRuntime } from './services/local-ai/brain-runtime'
 import { createDelineanteService } from './services/local-ai/delineante-service'
 import { createJobStore } from './services/local-ai/job-store'
+import { machineMemory } from './services/local-ai/machine'
+import { brainLabel } from './services/local-ai/paula-config'
 import { createSecrets } from './services/local-ai/secrets'
-import { createServerStatus } from './services/local-ai/server-status'
+import { createLmStudioAdapter } from './services/local-ai/servers/lmstudio'
+import { createOllamaAdapter } from './services/local-ai/servers/ollama'
+import { createOtherAdapter } from './services/local-ai/servers/other'
+import type { ServerAdapter } from './services/local-ai/servers/types'
 import { resolveRoot } from './services/file-access'
 import { createGitService } from './services/git'
 import { createNotifier, type AppNotification } from './services/notifier'
@@ -448,45 +455,108 @@ app.whenReady().then(() => {
         .chatCache.models.flatMap((m) => (m.resolvedModel ? [m.value, m.resolvedModel] : [m.value]))
   })
 
-  // Delineante: encargos a una IA local, con claves cifradas y sondeo del servidor.
+  // Paula: encargos a una IA local con sus cerebros, claves cifradas por servidor y un gestor que
+  // enciende el servidor y carga el cerebro. Los nombres internos siguen como `delineante`.
   const delineanteDir = join(app.getPath('userData'), 'delineante')
   const secrets = createSecrets({ dir: delineanteDir, safeStorage, log: logger })
+  const migration = store.localAiMigration()
+  if (migration) {
+    // Las claves pasan del perfil al servidor antes de guardar el estado convertido.
+    for (const [from, to] of migration.keyMoves) secrets.rename(from, to)
+    for (const warning of migration.warnings) logger.warn('local-ai', warning)
+    store.set({ localAi: store.get().localAi })
+    if (migration.converted) {
+      logger.info('local-ai', `IA local convertida: ${store.get().localAi.brains.length} cerebros`)
+    }
+  }
   const windowFocused = (): boolean => {
     const w = mainWindow
     return !!w && !w.isDestroyed() && w.isVisible() && w.isFocused()
   }
-  const serverStatus = createServerStatus({
-    target: () => {
-      const connection = connectionOf(store.get())
-      if (!connection) return null
-      return {
-        baseUrl: connection.baseUrl,
-        apiKey: connection.hasKey ? secrets.get(connection.id) : null
-      }
+  const managed = {
+    lmstudio: createLmStudioAdapter({
+      baseUrl: () => store.get().localAi.servers.lmstudio.baseUrl,
+      apiKey: () => secrets.get('lmstudio'),
+      cacheFile: join(delineanteDir, 'estimates.json'),
+      log: logger
+    }),
+    ollama: createOllamaAdapter({
+      baseUrl: () => store.get().localAi.servers.ollama.baseUrl,
+      apiKey: () => secrets.get('ollama'),
+      ownedFile: join(delineanteDir, 'owned.json'),
+      log: logger
+    })
+  }
+  const otherAdapters = new Map<string, ServerAdapter>()
+  const serverAdapters = (): ServerAdapter[] => {
+    const others = store.get().localAi.servers.others
+    for (const id of otherAdapters.keys()) {
+      if (!others.some((other) => other.id === id)) otherAdapters.delete(id)
+    }
+    return [
+      managed.lmstudio,
+      managed.ollama,
+      ...others.map((other) => {
+        let adapter = otherAdapters.get(other.id)
+        if (!adapter) {
+          adapter = createOtherAdapter(other.id, {
+            config: () => store.get().localAi.servers.others.find((o) => o.id === other.id),
+            apiKey: () => secrets.get(other.id)
+          })
+          otherAdapters.set(other.id, adapter)
+        }
+        return adapter
+      })
+    ]
+  }
+  const serverLabel = (server: ServerId): string => {
+    if (server === 'lmstudio') return 'LM Studio'
+    if (server === 'ollama') return 'Ollama'
+    return store.get().localAi.servers.others.find((o) => o.id === server)?.name ?? server
+  }
+  /** Último estado de los servidores, para la píldora. */
+  let knownServers: ServerInfo[] | null = null
+  const runtime = createBrainRuntime({
+    adapters: serverAdapters,
+    machine: machineMemory,
+    idleMinutes: () => store.get().localAi.idleUnloadMin,
+    brains: () => store.get().localAi.brains,
+    label: serverLabel,
+    log: logger,
+    onServers: (servers) => {
+      knownServers = servers
+      emitPaulaEvent('paula:servers', servers)
+      delineante.refreshStatus()
     },
-    focused: windowFocused,
-    onChange: () => delineante.refreshStatus()
+    focused: windowFocused
   })
   const delineante = createDelineanteService({
     store,
-    jobs: createJobStore({ dir: delineanteDir, log: logger }),
+    jobs: createJobStore({
+      dir: delineanteDir,
+      log: logger,
+      brainLabel: (id) => {
+        const brain = store.get().localAi.brains.find((b) => b.id === id)
+        return brain ? brainLabel(brain) : null
+      }
+    }),
+    runtime,
+    servers: () => knownServers,
     claudeDir,
-    apiKey: (id) => secrets.get(id),
     projectContext: async (projectId) =>
       (await projectContext.compose({ projectId, folder: null })).text,
     listFiles: (root) => listProjectFiles(root, claudeDir()),
     locale: mainLocale,
     emit: emitDelineanteEvent,
     notify: (job, agentName) => notifier.onJobDone(job, agentName),
-    serverState: () => serverStatus.current(),
-    onServerError: () => void serverStatus.refresh(),
+    onServerError: () => void runtime.servers(true),
     isIncognito: (sessionId) => chat.snapshot(sessionId)?.incognito ?? false,
     log: logger
   })
   void delineante.init().catch((error) => logger.error('delineante', error))
   app.on('will-quit', () => {
     delineante.dispose()
-    serverStatus.stop()
+    runtime.dispose()
   })
 
   // Cerrar con sesiones trabajando pide confirmación; al confirmar se detiene todo.
@@ -793,14 +863,20 @@ app.whenReady().then(() => {
   registerDelineanteIpc({
     store,
     service: delineante,
-    secrets,
     locale: mainLocale,
     claudeDir,
-    projectRoot: (projectId) => resolveRoot({ projectId }, rootDeps),
-    onProfileChanged: () => {
-      delineante.refreshStatus()
-      void serverStatus.refresh()
-    }
+    projectRoot: (projectId) => resolveRoot({ projectId }, rootDeps)
+  })
+  registerPaulaIpc({
+    store,
+    secrets,
+    runtime,
+    toolsHint: async (server, model) => {
+      const adapter = serverAdapters().find((a) => a.id === server)
+      const models = adapter ? await adapter.listModels() : []
+      return models.find((m) => m.key === model)?.toolsHint ?? null
+    },
+    onChanged: () => delineante.refreshStatus()
   })
   registerTerminalIpc(terminal.service, terminal.shells)
   // «Actualizar» reintenta la vigilancia si estaba apagada o en sondeo.
@@ -911,7 +987,7 @@ app.whenReady().then(() => {
       .finally(() => watcher.start())
     if (!indexService) watcher.start()
     updater.start()
-    serverStatus.start()
+    runtime.start()
     // Specs de las carpetas SDD del proyecto activo.
     refreshSpecs()
   })
@@ -923,7 +999,7 @@ app.whenReady().then(() => {
     poll = null
   }
   win.on('focus', () => {
-    void serverStatus.refresh()
+    void runtime.servers(true)
     stopPoll()
     poll = setInterval(() => {
       if (watcher.status().state === 'polling') onBatch([])

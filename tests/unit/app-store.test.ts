@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createAppStore } from '../../src/main/services/app-store'
 import { invokeContract } from '../../src/shared/ipc-contract'
+import { defaultLocalAi } from '../../src/shared/local-ai'
 import {
   DEFAULT_NOTIFICATIONS,
   DEFAULT_STATE,
@@ -146,7 +147,7 @@ describe('AppStore', () => {
       windowState: null,
       projectPrefs: {},
       sessionMoves: {},
-      localAi: { connections: [], agents: [] },
+      localAi: defaultLocalAi(),
       sessionFolders: [],
       projectContext: {}
     })
@@ -187,7 +188,7 @@ describe('AppStore', () => {
       windowState: null,
       projectPrefs: {},
       sessionMoves: {},
-      localAi: { connections: [], agents: [] },
+      localAi: defaultLocalAi(),
       sessionFolders: [],
       projectContext: {}
     })
@@ -222,7 +223,7 @@ describe('AppStore', () => {
       windowState: null,
       projectPrefs: {},
       sessionMoves: {},
-      localAi: { connections: [], agents: [] },
+      localAi: defaultLocalAi(),
       sessionFolders: [],
       projectContext: {}
     })
@@ -305,6 +306,34 @@ describe('AppStore', () => {
     store.get().projects[0]!.name = 'Otro'
     store.get().projects.push({ ...project })
     expect(store.get().projects).toEqual([project])
+  })
+
+  it('convierte la IA local de la v1.17 al cargar y la guarda sin los perfiles', () => {
+    const file = join(tempDir(), 'state.json')
+    const fixture = join(__dirname, '..', 'fixtures', 'local-ai', 'state', 'state-v1.17.json')
+    writeFileSync(file, readFileSync(fixture, 'utf8'), 'utf8')
+    const warn = vi.fn()
+    const store = createAppStore(file, { warn })
+    expect(warn).not.toHaveBeenCalled()
+    const { localAi } = store.get()
+    expect(localAi.version).toBe(2)
+    expect(localAi.brains.map((b) => b.id)).toEqual([
+      '1a2b3c4d-5e6f-4a1b-9c2d-3e4f5a6b7c8d',
+      '8f7e6d5c-4b3a-4f2e-8d1c-0b9a8f7e6d5c'
+    ])
+    expect(store.localAiMigration()).toMatchObject({
+      converted: true,
+      keyMoves: [['1a2b3c4d-5e6f-4a1b-9c2d-3e4f5a6b7c8d', 'lmstudio']]
+    })
+    // Al guardar, `state.json` ya no lleva los campos viejos.
+    store.set({ localAi })
+    const saved = JSON.parse(readFileSync(file, 'utf8')) as { localAi: Record<string, unknown> }
+    expect(saved.localAi).not.toHaveProperty('connections')
+    expect(saved.localAi).not.toHaveProperty('agents')
+    expect(saved.localAi.version).toBe(2)
+    // La segunda vez ya no hay nada que convertir.
+    expect(createAppStore(file, { warn }).localAiMigration()).toBeNull()
+    expect(createAppStore(file, { warn }).get().localAi).toEqual(localAi)
   })
 
   it('rechaza un proyecto no válido sin cambiar el estado', () => {

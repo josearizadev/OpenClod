@@ -110,34 +110,47 @@ import {
 } from './usage'
 import {
   AcceptJobInputSchema,
-  AgentProfileSchema,
+  BrainRefInputSchema,
   CorrectJobInputSchema,
   CreateJobInputSchema,
+  FreeMemoryInputSchema,
   JobDiffInputSchema,
   JobIdInputSchema,
   JobRefInputSchema,
   ListJobsInputSchema,
   ModelsInputSchema,
+  PaulaSettingsSchema,
   ProjectRefInputSchema,
   RejectJobInputSchema,
   ReorderJobsInputSchema,
   RestoreTemplateInputSchema,
+  SaveBrainInputSchema,
   SaveChecksInputSchema,
-  SaveConnectionInputSchema,
+  SaveServerInputSchema,
   SaveTemplatesInputSchema,
+  ServerRefInputSchema,
+  ServersInputSchema,
+  SetIdleInputSchema,
   SetKeyInputSchema,
-  type AgentProfile,
+  TestBrainInputSchema,
+  type Brain,
+  type BrainTested,
+  type BrainTestStep,
   type CheckCommand,
-  type ConnectionProfile,
   type DelineanteProjectConfig,
   type DelineanteStatus,
-  type DiscoveredServer,
+  type FitInfo,
   type Job,
   type JobStepEvent,
   type JobSummary,
   type JobTemplate,
-  type LocalAiConfig,
-  type ProfileTestResult
+  type ModelOption,
+  type PaulaConfig,
+  type PaulaProgress,
+  type PaulaSettings,
+  type ServerId,
+  type ServerInfo,
+  type ServersConfig
 } from './local-ai'
 import type { UpdateStatus } from './update'
 import type { AuthStatus } from './auth'
@@ -416,24 +429,24 @@ export const invokeContract = {
     input: SessionExportInputSchema,
     output: z.object({ path: z.string() }).nullable()
   },
-  // IA local: perfiles de conexión y del Delineante. Las claves solo entran, nunca salen.
-  'localAi:get': { input: z.void(), output: z.custom<LocalAiConfig>() },
-  'localAi:saveConnection': {
-    input: SaveConnectionInputSchema,
-    output: z.custom<ConnectionProfile>()
-  },
-  'localAi:deleteConnection': {
-    input: z.object({ id: z.string().uuid() }).strict(),
-    output: z.void()
-  },
-  'localAi:setKey': { input: SetKeyInputSchema, output: z.custom<{ hasKey: boolean }>() },
-  'localAi:discover': { input: z.void(), output: z.custom<DiscoveredServer[]>() },
-  'localAi:models': { input: ModelsInputSchema, output: z.custom<string[]>() },
-  'localAi:test': {
-    input: z.object({ connectionId: z.string().uuid() }).strict(),
-    output: z.custom<ProfileTestResult>()
-  },
-  'localAi:saveAgent': { input: AgentProfileSchema, output: z.custom<AgentProfile>() },
+  // Paula: ajustes, cerebros y servidores. Las claves solo entran, nunca salen.
+  'paula:get': { input: z.void(), output: z.custom<PaulaConfig>() },
+  /** Detecta sin encender nada. */
+  'paula:servers': { input: ServersInputSchema, output: z.custom<ServerInfo[]>() },
+  /** Enciende el servidor si hace falta; cada «¿cabe?» llega después por `paula:fit`. */
+  'paula:models': { input: ModelsInputSchema, output: z.custom<ModelOption[]>() },
+  /** Si el servidor dice que el modelo no usa herramientas, lo prueba (`paula:brainTested`). */
+  'paula:saveBrain': { input: SaveBrainInputSchema, output: z.custom<Brain>() },
+  'paula:deleteBrain': { input: BrainRefInputSchema, output: z.void() },
+  'paula:testBrain': { input: TestBrainInputSchema, output: z.custom<BrainTestStep[]>() },
+  'paula:savePaula': { input: PaulaSettingsSchema, output: z.custom<PaulaSettings>() },
+  'paula:setIdle': { input: SetIdleInputSchema, output: z.void() },
+  /** Libera los cerebros que cargó OpenClod. */
+  'paula:unloadNow': { input: z.void(), output: z.void() },
+  'paula:saveServer': { input: SaveServerInputSchema, output: z.custom<ServersConfig>() },
+  /** Solo «otros» servidores; se borran también sus cerebros. */
+  'paula:deleteServer': { input: ServerRefInputSchema, output: z.void() },
+  'paula:setKey': { input: SetKeyInputSchema, output: z.custom<{ hasKey: boolean }>() },
   // Encargos del Delineante.
   /** Siembra las plantillas de serie la primera vez. */
   'delineante:projectConfig': {
@@ -470,6 +483,8 @@ export const invokeContract = {
     output: z.custom<JobSummary | { conflicts: string[]; job: JobSummary }>()
   },
   'delineante:correct': { input: CorrectJobInputSchema, output: z.custom<JobSummary>() },
+  /** Respuesta a «Hay otro modelo ocupando la gráfica. ¿Lo libero?». */
+  'delineante:freeMemory': { input: FreeMemoryInputSchema, output: z.void() },
   'delineante:status': { input: z.void(), output: z.custom<DelineanteStatus>() },
   /** Sesión de Claude Code (`claude auth status`). */
   'auth:status': { input: z.void(), output: z.custom<AuthStatus>() },
@@ -581,6 +596,13 @@ export const eventContract = {
   /** Último paso del encargo en marcha, como mucho uno cada 100 ms. */
   'delineante:step': z.custom<JobStepEvent>(),
   'delineante:status': z.custom<DelineanteStatus>(),
+  /** Encender un servidor o cargar un cerebro (Ajustes y diálogo del cerebro). */
+  'paula:progress': z.custom<PaulaProgress>(),
+  /** «¿Cabe?» de un modelo de `paula:models`. */
+  'paula:fit': z.custom<{ server: ServerId; key: string; fit: FitInfo }>(),
+  'paula:brainTested': z.custom<BrainTested>(),
+  /** Estado de los servidores tras un sondeo o un cambio de carga. */
+  'paula:servers': z.custom<ServerInfo[]>(),
   'terminal:data': z.custom<{ id: string; data: string }>(),
   'terminal:exit': z.custom<{ id: string; exitCode: number }>(),
   'update:status': z.custom<UpdateStatus>()
@@ -774,21 +796,34 @@ export interface Api {
     onCommand(callback: (event: EventPayload<'app:command'>) => void): () => void
     onOpenedProject(callback: (event: EventPayload<'app:openedProject'>) => void): () => void
   }
-  /** IA local (Ajustes). */
-  localAi: {
-    get(): Promise<Result<InvokeOutput<'localAi:get'>>>
-    saveConnection(
-      profile: InvokeInput<'localAi:saveConnection'>
-    ): Promise<Result<InvokeOutput<'localAi:saveConnection'>>>
-    deleteConnection(id: string): Promise<Result<void>>
+  /** Paula: ajustes, cerebros y servidores. */
+  paula: {
+    get(): Promise<Result<InvokeOutput<'paula:get'>>>
+    servers(refresh?: boolean): Promise<Result<InvokeOutput<'paula:servers'>>>
+    models(server: ServerId): Promise<Result<InvokeOutput<'paula:models'>>>
+    saveBrain(
+      brain: InvokeInput<'paula:saveBrain'>
+    ): Promise<Result<InvokeOutput<'paula:saveBrain'>>>
+    deleteBrain(id: string): Promise<Result<void>>
+    testBrain(
+      args: InvokeInput<'paula:testBrain'>
+    ): Promise<Result<InvokeOutput<'paula:testBrain'>>>
+    savePaula(
+      paula: InvokeInput<'paula:savePaula'>
+    ): Promise<Result<InvokeOutput<'paula:savePaula'>>>
+    setIdle(minutes: InvokeInput<'paula:setIdle'>['minutes']): Promise<Result<void>>
+    unloadNow(): Promise<Result<void>>
+    saveServer(
+      server: InvokeInput<'paula:saveServer'>
+    ): Promise<Result<InvokeOutput<'paula:saveServer'>>>
+    deleteServer(id: string): Promise<Result<void>>
     /** `null` quita la clave. */
-    setKey(id: string, key: string | null): Promise<Result<InvokeOutput<'localAi:setKey'>>>
-    discover(): Promise<Result<InvokeOutput<'localAi:discover'>>>
-    models(args: InvokeInput<'localAi:models'>): Promise<Result<InvokeOutput<'localAi:models'>>>
-    test(connectionId: string): Promise<Result<InvokeOutput<'localAi:test'>>>
-    saveAgent(
-      agent: InvokeInput<'localAi:saveAgent'>
-    ): Promise<Result<InvokeOutput<'localAi:saveAgent'>>>
+    setKey(server: ServerId, key: string | null): Promise<Result<InvokeOutput<'paula:setKey'>>>
+    /** Devuelven la función para desuscribirse. */
+    onProgress(callback: (progress: EventPayload<'paula:progress'>) => void): () => void
+    onFit(callback: (event: EventPayload<'paula:fit'>) => void): () => void
+    onBrainTested(callback: (event: EventPayload<'paula:brainTested'>) => void): () => void
+    onServers(callback: (servers: EventPayload<'paula:servers'>) => void): () => void
   }
   /** Encargos del Delineante. */
   delineante: {
@@ -820,6 +855,7 @@ export interface Api {
     correct(
       args: InvokeInput<'delineante:correct'>
     ): Promise<Result<InvokeOutput<'delineante:correct'>>>
+    freeMemory(jobId: string, free: boolean): Promise<Result<void>>
     status(): Promise<Result<InvokeOutput<'delineante:status'>>>
     /** Devuelven la función para desuscribirse. */
     onChanged(callback: (job: EventPayload<'delineante:changed'>) => void): () => void

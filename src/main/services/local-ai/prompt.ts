@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import type { Locale } from '../../../shared/i18n'
+import { PAULA_NAME } from '../../../shared/local-ai'
 import { isSecretName } from '../file-access'
 import type { PathGuard } from './path-guard'
 
@@ -135,7 +136,7 @@ const isWholeProject = (dirs: readonly string[]): boolean => dirs.includes('.')
 const dirList = (dirs: readonly string[]): string => dirs.map((d) => `${d}/`).join(', ')
 
 /** Nombre con el que se presenta al modelo. */
-export const AGENT_NAME = 'Paula'
+export const AGENT_NAME = PAULA_NAME
 
 export interface SystemPromptInput {
   locale: Locale

@@ -1,21 +1,15 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import type {
-  AgentProfile,
   BuiltinTemplate,
   CheckCommand,
-  ConnectionProfile,
   CreateJobRequest,
   DelineanteProjectConfig,
   DelineanteStatus,
-  DiscoveredServer,
   Job,
   JobStepEvent,
   JobSummary,
-  JobTemplate,
-  LocalAiConfig,
-  ProfileTestResult,
-  ServerKind
+  JobTemplate
 } from '../../../shared/local-ai'
 import type { MessageKey } from '../../../shared/i18n'
 import type { Result } from '../../../shared/result'
@@ -48,104 +42,23 @@ function reorderedQueue(queue: readonly string[], mine: readonly string[]): stri
 }
 
 /**
- * Delineante (IA local): perfiles de conexión, el perfil del agente, su estado para la cabecera,
- * la configuración de cada proyecto (plantillas y comprobaciones) y los encargos del proyecto
- * activo. Todo pasa por el main; aquí no se guarda ninguna clave.
+ * Encargos de Paula (IA local): su estado para la cabecera, la configuración de cada proyecto
+ * (plantillas y comprobaciones) y los encargos del proyecto activo. Sus ajustes y cerebros están
+ * en `stores/paula.ts`.
  */
 export const useDelineanteStore = defineStore('delineante', () => {
   const ui = useUiStore()
   const projectsStore = useProjectsStore()
 
-  const config = ref<LocalAiConfig | null>(null)
   const status = ref<DelineanteStatus | null>(null)
   /** Configuración por proyecto, tal como la devolvió el main. */
   const projects = ref<Record<string, DelineanteProjectConfig>>({})
-
-  const agent = computed(() => config.value?.agent ?? null)
-  const connections = computed(() => config.value?.connections ?? [])
-  /** El perfil que usa el Delineante, si sigue existiendo. */
-  const connection = computed(
-    () => connections.value.find((c) => c.id === agent.value?.connectionId) ?? null
-  )
 
   /** Avisa del error con `message` (que lleva `{error}`) y devuelve `null`; si no, los datos. */
   function unwrap<T>(result: Result<T>, message: MessageKey): T | null {
     if (result.ok) return result.data
     ui.toast(t(message, { error: result.error.message }), { tone: 'danger' })
     return null
-  }
-
-  async function load(): Promise<void> {
-    const result = await window.api.localAi.get()
-    if (result.ok) config.value = result.data
-    else console.error('No se pudo leer la IA local:', result.error.message)
-  }
-
-  /** Guarda el perfil (nuevo o editado) y lo deja en la lista. */
-  async function saveConnection(
-    profile: Omit<ConnectionProfile, 'hasKey'>
-  ): Promise<Result<ConnectionProfile>> {
-    const result = await window.api.localAi.saveConnection(plain(profile))
-    if (result.ok && config.value) {
-      const saved = result.data
-      const list = config.value.connections
-      config.value.connections = list.some((c) => c.id === saved.id)
-        ? list.map((c) => (c.id === saved.id ? saved : c))
-        : [...list, saved]
-    }
-    return result
-  }
-
-  async function deleteConnection(id: string): Promise<boolean> {
-    const done = unwrap(
-      await window.api.localAi.deleteConnection(id),
-      'No se pudo eliminar el perfil: {error}'
-    )
-    if (done === null) return false
-    // El main deja al Delineante sin conexión si usaba este perfil.
-    await load()
-    return true
-  }
-
-  /** `key: null` quita la clave guardada. */
-  async function setKey(id: string, key: string | null): Promise<Result<{ hasKey: boolean }>> {
-    const result = await window.api.localAi.setKey(id, key)
-    if (result.ok && config.value) {
-      config.value.connections = config.value.connections.map((c) =>
-        c.id === id ? { ...c, hasKey: result.data.hasKey } : c
-      )
-    }
-    return result
-  }
-
-  async function discover(): Promise<DiscoveredServer[]> {
-    return unwrap(await window.api.localAi.discover(), 'No se pudo buscar: {error}') ?? []
-  }
-
-  /** Modelos del servidor; `[]` si no responde. */
-  async function models(
-    baseUrl: string,
-    kind: ServerKind,
-    connectionId?: string
-  ): Promise<string[]> {
-    const result = await window.api.localAi.models({ baseUrl, kind, connectionId })
-    return result.ok ? result.data : []
-  }
-
-  async function test(connectionId: string): Promise<ProfileTestResult | null> {
-    return unwrap(
-      await window.api.localAi.test(connectionId),
-      'No se pudo probar el perfil: {error}'
-    )
-  }
-
-  async function saveAgent(next: AgentProfile): Promise<boolean> {
-    const saved = unwrap(
-      await window.api.localAi.saveAgent(plain(next)),
-      'No se pudo guardar: {error}'
-    )
-    if (saved && config.value) config.value.agent = saved
-    return saved !== null
   }
 
   /* ── Por proyecto ── */
@@ -272,9 +185,9 @@ export const useDelineanteStore = defineStore('delineante', () => {
     ui.toggleRightPanel('delineante')
   }
 
-  /** Ajustes → IA local. */
+  /** Ajustes → Paula. */
   function openSettings(): void {
-    void router.push({ path: '/ajustes', query: { seccion: 'ia-local' } })
+    void router.push({ path: '/ajustes', query: { seccion: 'paula' } })
   }
 
   /**
@@ -288,8 +201,8 @@ export const useDelineanteStore = defineStore('delineante', () => {
     if (!result.ok) {
       ui.toast(
         result.error.message,
-        result.error.code === 'NO_CONNECTION'
-          ? { tone: 'danger', action: { label: t('Configurar IA local'), run: openSettings } }
+        result.error.code === 'NO_BRAIN'
+          ? { tone: 'danger', action: { label: t('Ir a Ajustes → Paula'), run: openSettings } }
           : { tone: 'danger' }
       )
       return null
@@ -363,6 +276,11 @@ export const useDelineanteStore = defineStore('delineante', () => {
     return result
   }
 
+  /** Respuesta a «Hay otro modelo ocupando la gráfica. ¿Lo libero?». */
+  async function freeMemory(jobId: string, free: boolean): Promise<void> {
+    unwrap(await window.api.delineante.freeMemory(jobId, free), 'No se pudo liberar: {error}')
+  }
+
   async function correct(projectId: string, jobId: string, feedback: string): Promise<boolean> {
     const result = unwrap(
       await window.api.delineante.correct({ projectId, jobId, feedback }),
@@ -399,20 +317,8 @@ export const useDelineanteStore = defineStore('delineante', () => {
   }
 
   return {
-    config,
     status,
     projects,
-    agent,
-    connections,
-    connection,
-    load,
-    saveConnection,
-    deleteConnection,
-    setKey,
-    discover,
-    models,
-    test,
-    saveAgent,
     loadProject,
     saveTemplates,
     restoreTemplate,
@@ -437,6 +343,7 @@ export const useDelineanteStore = defineStore('delineante', () => {
     accept,
     reject,
     correct,
+    freeMemory,
     init
   }
 })

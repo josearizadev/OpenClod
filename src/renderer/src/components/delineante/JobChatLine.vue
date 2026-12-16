@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { t } from '../../i18n'
-import type { JobSummary } from '../../../../shared/local-ai'
+import { PAULA_NAME, type JobSummary } from '../../../../shared/local-ai'
 import { TONE_CLASS, jobDuration, statusLabel, statusTone } from '../../lib/delineante'
 import { useDelineanteStore } from '../../stores/delineante'
 import DelineanteAvatar from './DelineanteAvatar.vue'
@@ -13,7 +13,7 @@ import DelineanteAvatar from './DelineanteAvatar.vue'
 const props = defineProps<{ job: JobSummary }>()
 
 const delineante = useDelineanteStore()
-const name = computed(() => delineante.agent?.name ?? t('Delineante'))
+const name = PAULA_NAME
 const tone = computed(() => TONE_CLASS[statusTone(props.job.status)])
 const active = computed(() => ['preparing', 'working', 'checking'].includes(props.job.status))
 

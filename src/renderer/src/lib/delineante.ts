@@ -82,7 +82,10 @@ export function outcomeLabel(reason: JobOutcomeReason): string {
 
 /** «Comprobando · reintento 1/2», «Trabajando · corrección 1». */
 export function phaseLabel(event: Pick<JobStepEvent, 'phase' | 'round'>): string {
-  const phase = statusLabel(event.phase)
+  // Encender, cargar y esperar a liberar la gráfica son partes de la preparación.
+  const phase = statusLabel(
+    event.phase === 'working' || event.phase === 'checking' ? event.phase : 'preparing'
+  )
   const { kind, n, retries } = event.round
   if (kind === 'retry') return `${phase} · ${t('reintento {n}/{max}', { n, max: retries })}`
   if (kind === 'correction') return `${phase} · ${t('corrección {n}', { n })}`
@@ -157,7 +160,7 @@ export function pillView(status: DelineanteStatus | null, name: string): PillVie
         muted: true,
         aria: t('{name}: sin configurar. Abre Ajustes → IA local', { name })
       }
-    case 'offline':
+    case 'unavailable':
       return {
         ...base,
         text: t('Sin servidor'),
@@ -166,6 +169,8 @@ export function pillView(status: DelineanteStatus | null, name: string): PillVie
           .filter(Boolean)
           .join(' · ')
       }
+    case 'starting':
+    case 'loading':
     case 'working': {
       const queued = status?.queued ?? 0
       const text =

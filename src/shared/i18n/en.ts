@@ -70,11 +70,6 @@ export const en = {
     "Couldn't get a response in the requested format.",
 
   // --- Main: IA local ---
-  Personalizado: 'Custom',
-  'Ollama no acepta el tamaño de contexto por esta API: fíjalo en el modelo (num_ctx) o con OLLAMA_CONTEXT_LENGTH.':
-    "Ollama doesn't accept the context size through this API: set it on the model (num_ctx) or with OLLAMA_CONTEXT_LENGTH.",
-  'Arranca llama-server con --jinja para que el modelo pueda usar herramientas.':
-    'Start llama-server with --jinja so the model can use tools.',
   'Este sistema no permite guardar claves cifradas, así que la clave no se ha guardado.':
     "This system can't store encrypted keys, so the key wasn't saved.",
   'LM Studio no está instalado en este equipo.': "LM Studio isn't installed on this computer.",
@@ -93,7 +88,6 @@ export const en = {
   '{name} no responde. Enciéndelo a mano y pulsa Reintentar.':
     "{name} isn't responding. Start it by hand and press Retry.",
   'Sin probar': 'Not tested',
-  'Servidor accesible · {n} modelos': 'Server reachable · {n} models',
   'El servidor no está encendido o el puerto no es ese.':
     "The server isn't running or that isn't its port.",
   'El servidor no responde a tiempo.': "The server didn't respond in time.",
@@ -104,10 +98,6 @@ export const en = {
   'Lo que responde no parece un servidor compatible con OpenAI.':
     "Whatever is answering doesn't look like an OpenAI-compatible server.",
   'Prueba cancelada.': 'Test cancelled.',
-  'Modelo disponible': 'Model available',
-  'El modelo no está en la lista; LM Studio lo cargará al usarlo si está descargado.':
-    "The model isn't listed; LM Studio will load it when used if it's downloaded.",
-  'El servidor no tiene el modelo «{model}».': "The server doesn't have the model “{model}”.",
   'Responde en {s} s': 'Replies in {s} s',
   'El modelo no ha devuelto texto.': "The model didn't return any text.",
   'Usa herramientas · {s} s': 'Uses tools · {s} s',
@@ -115,8 +105,6 @@ export const en = {
     'Uses tools, although it writes them in the text; OpenClod recognizes them anyway.',
   'El modelo responde pero no usa herramientas: prueba otro modelo.':
     "The model replies but doesn't use tools: try another model.",
-  'El modelo responde pero no usa herramientas: prueba otro modelo o arranca llama-server con --jinja.':
-    "The model replies but doesn't use tools: try another model or start llama-server with --jinja.",
   'El modelo intenta usar herramientas, pero los argumentos llegan mal formados.':
     'The model tries to use tools, but the arguments arrive malformed.',
   'Hay que actualizar {server}: esta versión no tiene lo que OpenClod necesita.':
@@ -128,6 +116,26 @@ export const en = {
   'Hay otro modelo ocupando la gráfica ({name}). ¿Lo libero?':
     'Another model is using the graphics card ({name}). Free it?',
   'Cargado en {s} s': 'Loaded in {s} s',
+  'Paula hace encargos acotados (tests, CRUD, documentación) con un modelo de tu equipo. Escribe @local en el chat para encargarle algo.':
+    'Paula does well-scoped jobs (tests, CRUD, docs) with a model on your computer. Type @local in the chat to give her a job.',
+  Cerebros: 'Brains',
+  Encendido: 'On',
+  'Apagado: se encenderá solo': 'Off: will start automatically',
+  'No instalado': 'Not installed',
+  'Hay que actualizarlo': 'Needs an update',
+  'No responde': 'Not responding',
+  '{name} cargado': '{name} loaded',
+  'No sirve para Paula': "Can't work as Paula",
+  'Aún no tienes cerebros. Añade uno con los modelos que ya tienes.':
+    "You don't have any brains yet. Add one with the models you already have.",
+  'El cerebro ya no existe.': 'The brain no longer exists.',
+  'No se liberó la gráfica.': "The graphics card wasn't freed.",
+  'Añade un cerebro en Ajustes → Paula para hacerle encargos.':
+    'Add a brain in Settings → Paula to give her tasks.',
+  'Este cerebro no sirve para Paula: no sabe trabajar con archivos.':
+    "This brain can't work as Paula: it doesn't know how to work with files.",
+  'Como mucho, {n} cerebros.': 'At most {n} brains.',
+  'Como mucho, {n} servidores compatibles.': 'At most {n} compatible servers.',
   'Falta la ruta del archivo.': 'The file path is missing.',
   'La ruta no es válida.': 'The path is not valid.',
   '{path} puede tener secretos: no se permite.': '{path} may contain secrets: not allowed.',
@@ -192,8 +200,6 @@ export const en = {
     "The server's response is cut off or not valid.",
   'La dirección no es de este equipo: confirma que el código del proyecto puede salir de él.':
     "The address isn't on this computer: confirm that the project's code may leave it.",
-  'Como mucho, {n} perfiles de conexión.': 'At most {n} connection profiles.',
-  'El perfil de conexión ya no existe.': 'The connection profile no longer exists.',
   'Ya hay una plantilla llamada «{name}».': 'There is already a template called “{name}”.',
   'La carpeta del proyecto ya no existe.': "The project's folder no longer exists.",
   'El encargo ya no existe.': 'The job no longer exists.',
@@ -203,8 +209,6 @@ export const en = {
   'El Delineante no trabaja en «Mi PC»: abre la carpeta de un proyecto.':
     "The Drafter doesn't work on “My PC”: open a project folder.",
   'Las sesiones de incógnito no pueden hacer encargos.': "Incognito sessions can't create jobs.",
-  'Configura la IA local para hacer encargos al Delineante.':
-    'Set up local AI to give jobs to the Drafter.',
   'La plantilla «{name}» no existe.': 'The template “{name}” does not exist.',
   '«{name}» puede contener secretos: no se adjunta.':
     '“{name}” may contain secrets: it is not attached.',
@@ -312,6 +316,7 @@ export const en = {
   'Cerrar el panel del Delineante': 'Close the Drafter panel',
   Cola: 'Queue',
   'Configurar IA local': 'Set up local AI',
+  'Ir a Ajustes → Paula': 'Go to Settings → Paula',
   'Elige un proyecto para ver sus encargos.': 'Pick a project to see its jobs.',
   Filtro: 'Filter',
   Historial: 'History',
@@ -410,7 +415,6 @@ export const en = {
   'Archivos por encargo': 'Files per job',
   Avanzado: 'Advanced',
   'Añadir carpeta a {name}': 'Add folder to {name}',
-  'Buscar servidores': 'Find servers',
   'Cada lectura, búsqueda o edición cuenta como un paso.':
     'Each read, search or edit counts as one step.',
   'Carpetas permitidas': 'Allowed folders',
@@ -422,14 +426,9 @@ export const en = {
     "Confirm that the project's code may leave this computer.",
   'Contexto (tokens)': 'Context (tokens)',
   Correcto: 'Passed',
-  'Crear perfil': 'Create profile',
   Dirección: 'Address',
-  Duplicar: 'Duplicate',
   'Dónde puede escribir en los encargos sin plantilla o con una que no fije las suyas. Puede leer todo el proyecto.':
     "Where it may write in jobs without a template, or with one that doesn't set its own. It can read the whole project.",
-  'Editar perfil de conexión': 'Edit connection profile',
-  'El Delineante hace encargos acotados (tests, CRUD, documentación) con un modelo de tu equipo. Escribe @local en el chat para encargarle algo.':
-    'The Drafter does well-scoped jobs (tests, CRUD, docs) with a model on your computer. Type @local in the chat to give it a job.',
   'El contexto va de 4096 a 1048576 tokens.': 'Context goes from 4096 to 1048576 tokens.',
   'El servidor no responde o no tiene modelos: puedes escribirlo a mano.':
     "The server isn't answering or has no models: you can type it in.",
@@ -439,8 +438,6 @@ export const en = {
   'Elige de la lista o escribe su nombre': 'Pick from the list or type its name',
   'Elige o escribe un modelo.': 'Pick or type a model.',
   'Entiendo que el código saldrá de este equipo': 'I understand the code will leave this computer',
-  'Es el que usa el Delineante: se quedará sin perfil hasta que elijas otro.':
-    'The Drafter uses it: it will have no profile until you choose another.',
   'Escribe una carpeta del proyecto, relativa y sin «..» (p. ej. src/api).':
     'Enter a relative folder inside the project, without “..” (e.g. src/api).',
   'Esta dirección no es de este equipo: el código del proyecto que lea el Delineante saldrá hacia ese servidor.':
@@ -448,7 +445,6 @@ export const en = {
   'Este equipo no permite guardar claves cifradas, así que no se guardará ninguna. Los servidores locales no suelen necesitarla.':
     "This computer can't store encrypted keys, so none will be saved. Local servers usually don't need one.",
   Falla: 'Failed',
-  'Guardar y probar': 'Save and test',
   'IA local': 'Local AI',
   'La clave guardada se quitará al guardar.': 'The saved key will be removed when you save.',
   'La dirección no es válida: por ejemplo, http://localhost:1234.':
@@ -460,50 +456,32 @@ export const en = {
   'Los pasos van de 5 a 200.': 'Steps go from 5 to 200.',
   'Los reintentos van de 0 a 3.': 'Retries go from 0 to 3.',
   'Los tokens de salida van de 256 a 65536.': 'Output tokens go from 256 to 65536.',
-  'No hay ningún servidor en los puertos de LM Studio (1234), Ollama (11434), llama.cpp (8080) ni vLLM (8000). Arráncalo o crea un perfil a mano.':
-    'No server on the LM Studio (1234), Ollama (11434), llama.cpp (8080) or vLLM (8000) ports. Start it or create a profile by hand.',
   'Normas para todos los encargos, en Markdown: convenciones, estilo, qué no tocar. Cada proyecto añade las de sus plantillas.':
     'Rules for every job, in Markdown: conventions, style, what not to touch. Each project adds those of its templates.',
-  'Nuevo perfil de conexión': 'New connection profile',
   Nuevo: 'New',
   'Pasos por encargo': 'Steps per job',
-  'Perfil de conexión': 'Connection profile',
-  'Perfiles de conexión': 'Connection profiles',
   'Pidiendo los modelos al servidor…': 'Asking the server for its models…',
-  'Ponle un nombre al perfil.': 'Give the profile a name.',
   'Ponle un nombre de 1 a 40 caracteres.': 'Give it a name of 1 to 40 characters.',
   'Por ejemplo: usa TypeScript estricto y sigue el estilo de los archivos vecinos.':
     'For example: use strict TypeScript and follow the style of nearby files.',
-  'Probando el perfil… La primera respuesta puede tardar si el modelo se está cargando.':
-    'Testing the profile… The first reply may take a while if the model is loading.',
-  'Probar perfil': 'Test profile',
   Reintentos: 'Retries',
   'Respuesta corta': 'Short reply',
-  'Revisa los datos del Delineante.': "Check the Drafter's settings.",
-  'Revisa los datos del perfil.': "Check the profile's settings.",
   'Se borra también su clave guardada.': 'Its saved key is deleted too.',
   'Servidor accesible': 'Server reachable',
   'Servidor fuera de este equipo': 'Server outside this computer',
   'Sin carpetas: no podrá escribir en ninguna.': "No folders: it won't be able to write anywhere.",
-  'Sin perfil: el Delineante no puede trabajar.': "No profile: the Drafter can't work.",
-  'Sin perfiles todavía. Pulsa Buscar servidores o Nuevo.':
-    'No profiles yet. Click Find servers or New.',
   'Solo si el servidor la pide': 'Only if the server asks for one',
   Temperatura: 'Temperature',
   'Tiempo máximo (s)': 'Time limit (s)',
   'Tokens de salida': 'Output tokens',
-  'Un servidor local compatible con la API de OpenAI y el modelo que usará.':
-    'A local server compatible with the OpenAI API, and the model to use.',
   'Veces que vuelve a intentarlo si fallan las comprobaciones.':
     'Times it tries again if the checks fail.',
   'Volver a pedir los modelos': 'Ask for the models again',
-  '{name} (copia)': '{name} (copy)',
   '{n} modelos en el servidor.': '{n} models on the server.',
   '{n} modelos': '{n} models',
-  '¿Eliminar el perfil «{name}»?': 'Delete the profile “{name}”?',
-  'No se pudo eliminar el perfil: {error}': "Couldn't delete the profile: {error}",
-  'No se pudo buscar: {error}': "Couldn't search: {error}",
-  'No se pudo probar el perfil: {error}': "Couldn't test the profile: {error}",
+  'No se pudo eliminar: {error}': "Couldn't delete: {error}",
+  'No se pudo probar: {error}': "Couldn't test: {error}",
+  'No se pudo liberar: {error}': "Couldn't free it: {error}",
   'No se pudo restaurar: {error}': "Couldn't restore: {error}",
 
   // --- Main: errores ---

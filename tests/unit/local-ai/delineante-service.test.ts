@@ -5,13 +5,24 @@ import { randomUUID } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import {
   CreateJobInputSchema,
+  DEFAULT_BRAIN,
+  defaultLocalAi,
+  type Brain,
   type CheckCommand,
   type CreateJobInput,
+  type DelineanteStatus,
   type JobStep,
-  type JobSummary
+  type JobStepEvent,
+  type JobSummary,
+  type ServerInfo
 } from '../../../src/shared/local-ai'
-import { DEFAULT_STATE, defaultAgent, type State } from '../../../src/shared/types'
+import { DEFAULT_STATE, type State } from '../../../src/shared/types'
 import type { AgentOptions, AgentResult } from '../../../src/main/services/local-ai/agent-loop'
+import type {
+  BrainRuntime,
+  PrepareOptions,
+  Prepared
+} from '../../../src/main/services/local-ai/brain-runtime'
 import type { RunOutput, Runner } from '../../../src/main/services/local-ai/checks'
 import { confirmHash } from '../../../src/main/services/local-ai/checks'
 import { DelineanteError } from '../../../src/main/services/local-ai/config'
@@ -26,7 +37,8 @@ import { runTool } from '../../../src/main/services/local-ai/tools'
 
 const PROJECT = '6f1c2b4e-8d3a-4f5b-9c7e-1a2b3c4d5e6f'
 const MY_PC = '0b8a3c1d-2e4f-4a6b-8c9d-0e1f2a3b4c5d'
-const CONNECTION = '11111111-2222-4333-8444-555555555555'
+const CODER = '11111111-2222-4333-8444-555555555555'
+const KALI = '22222222-3333-4444-8555-666666666666'
 
 /** Lo que hace el agente simulado en una ronda. */
 type Script = (options: AgentOptions, conversation: readonly ChatMessage[]) => Promise<unknown>
@@ -43,6 +55,26 @@ let outputs: Record<string, RunOutput[]>
 let events: { channel: keyof DelineanteEvents; payload: unknown }[]
 let notify: Mock<(job: JobSummary, agentName: string) => void>
 let errors: Mock<(scope: string, error: unknown) => void>
+/** Respuestas del gestor de cerebros, en orden; sin ninguna, el cerebro queda listo. */
+let prepares: ((brain: Brain, options: PrepareOptions) => Promise<Prepared>)[]
+let prepared: { brain: string; allowFreeForeign: boolean }[]
+let servers: ServerInfo[] | null
+
+const ready = (contextTokens = 32768): Prepared => ({
+  ok: true,
+  endpoint: { baseUrl: 'http://127.0.0.1:1234', apiKey: null },
+  chat: async () => ({ ok: false, code: 'unreachable' }),
+  model: 'openclod/qwen/qwen3-coder-30b',
+  contextTokens
+})
+
+const runtime: Pick<BrainRuntime, 'prepare'> = {
+  prepare: async (brain, options) => {
+    prepared.push({ brain: brain.id, allowFreeForeign: options.allowFreeForeign ?? false })
+    const next = prepares.shift()
+    return next ? next(brain, options) : ready()
+  }
+}
 
 const TYPES: CheckCommand = {
   id: randomUUID(),
@@ -136,8 +168,18 @@ function blocking(files: [string, string][] = []): {
   return { script, release, started: startedP }
 }
 
+const brain = (id: string, nickname: string, patch: Partial<Brain> = {}): Brain => ({
+  id,
+  nickname,
+  tag: 'Código',
+  server: 'lmstudio',
+  model: 'qwen/qwen3-coder-30b',
+  ...DEFAULT_BRAIN,
+  ...patch
+})
+
 function makeState(): State {
-  const agent = { ...defaultAgent(randomUUID()), connectionId: CONNECTION, retries: 1 }
+  const localAi = defaultLocalAi()
   return {
     ...structuredClone(DEFAULT_STATE),
     projects: [
@@ -145,21 +187,10 @@ function makeState(): State {
       { id: MY_PC, path: tmp, name: 'Mi PC', kind: 'computer', addedAt: '', lastOpenedAt: '' }
     ],
     localAi: {
-      connections: [
-        {
-          id: CONNECTION,
-          name: 'LM Studio',
-          kind: 'lmstudio',
-          baseUrl: 'http://127.0.0.1:1234',
-          model: 'qwen/qwen3-coder-30b',
-          contextTokens: 32768,
-          temperature: 0.2,
-          maxOutputTokens: 8192,
-          responseTimeoutS: 300,
-          hasKey: false
-        }
-      ],
-      agents: [agent]
+      ...localAi,
+      paula: { ...localAi.paula, retries: 1 },
+      brains: [brain(CODER, 'Coder'), brain(KALI, 'Kali', { tag: '', model: 'qwen3-14b' })],
+      lastBrainId: CODER
     },
     projectPrefs: {
       [PROJECT]: {
@@ -196,17 +227,26 @@ beforeEach(() => {
   events = []
   notify = vi.fn<(job: JobSummary, agentName: string) => void>()
   errors = vi.fn<(scope: string, error: unknown) => void>()
+  prepares = []
+  prepared = []
+  servers = null
   service = createDelineanteService({
-    store: { get: () => state },
+    store: {
+      get: () => state,
+      set: (patch) => {
+        state = { ...state, ...patch }
+        return state
+      }
+    },
     jobs,
+    runtime,
+    servers: () => servers,
     claudeDir: () => join(tmp, 'claude'),
-    apiKey: () => null,
     projectContext: async () => '',
     listFiles: async () => ['src/cliente.ts'],
     locale: () => 'es',
     emit: (channel, payload) => events.push({ channel, payload }),
     notify,
-    serverState: () => 'online',
     isIncognito: (id) => id === 'incognito',
     log: { info: () => {}, warn: () => {}, error: errors },
     agent: fakeAgent,
@@ -262,8 +302,9 @@ describe('delineante-service', () => {
 
     expect(notify).toHaveBeenCalledWith(
       expect.objectContaining({ id: job.id, status: 'review' }),
-      'Delineante'
+      'Paula'
     )
+    expect(done).toMatchObject({ brainId: CODER, brainLabel: 'Coder · Código' })
     expect(service.status()).toEqual({
       state: 'review',
       queued: 0,
@@ -496,7 +537,7 @@ describe('delineante-service', () => {
     expect('overlap' in forced).toBe(false)
   })
 
-  it('sin conexión, en «Mi PC» o en incógnito no se crea', async () => {
+  it('sin cerebros, en «Mi PC» o en incógnito no se crea', async () => {
     await expect(service.create(input({ projectId: MY_PC }))).rejects.toMatchObject({
       code: 'FORBIDDEN'
     })
@@ -506,8 +547,16 @@ describe('delineante-service', () => {
     await expect(service.create(input({ template: 'nope' }))).rejects.toMatchObject({
       code: 'NOT_FOUND'
     })
-    state.localAi.agents[0]!.connectionId = null
-    await expect(service.create(input())).rejects.toMatchObject({ code: 'NO_CONNECTION' })
+    await expect(service.create(input({ brainId: randomUUID() }))).rejects.toMatchObject({
+      code: 'NOT_FOUND'
+    })
+    state.localAi.brains[1]!.tools = 'failed'
+    await expect(service.create(input({ brainId: KALI }))).rejects.toMatchObject({
+      code: 'INVALID_ARGS',
+      message: expect.stringContaining('no sirve para Paula')
+    })
+    state.localAi.brains = []
+    await expect(service.create(input())).rejects.toMatchObject({ code: 'NO_BRAIN' })
     expect(service.status().state).toBe('unconfigured')
     expect(await jobs.list(PROJECT)).toEqual([])
   })
@@ -521,16 +570,16 @@ describe('delineante-service', () => {
     service.dispose()
     await service.idle()
     const reopened = createDelineanteService({
-      store: { get: () => state },
+      store: { get: () => state, set: () => state },
       jobs: createJobStore({ dir: join(tmp, 'userdata'), log: { warn: () => {} } }),
+      runtime,
+      servers: () => null,
       claudeDir: () => join(tmp, 'claude'),
-      apiKey: () => null,
       projectContext: async () => '',
       listFiles: async () => [],
       locale: () => 'es',
       emit: () => {},
       notify,
-      serverState: () => 'offline',
       isIncognito: () => false,
       log: { info: () => {}, warn: () => {}, error: errors }
     })
@@ -549,13 +598,138 @@ describe('delineante-service', () => {
   })
 
   it('el estado de la píldora sigue al servidor sin encargos', async () => {
-    expect(service.status()).toEqual({
-      state: 'idle',
-      queued: 0,
-      review: 0,
-      running: null,
-      queue: []
-    })
+    const idle = { state: 'idle', queued: 0, review: 0, running: null, queue: [] }
+    expect(service.status()).toEqual(idle)
+    const lmstudio: ServerInfo = {
+      id: 'lmstudio',
+      kind: 'lmstudio',
+      label: 'LM Studio',
+      installed: true,
+      running: false,
+      outdated: false,
+      loaded: null,
+      foreign: []
+    }
+    // Apagado pero se puede encender: lista.
+    servers = [lmstudio]
+    expect(service.status()).toEqual(idle)
+    servers = [{ ...lmstudio, installed: false }]
+    expect(service.status().state).toBe('unavailable')
+    servers = [{ ...lmstudio, outdated: true }]
+    expect(service.status().state).toBe('unavailable')
     expect(errors).not.toHaveBeenCalled()
+  })
+
+  it('el cerebro elegido se usa con su memoria real y queda como último usado', async () => {
+    let options: AgentOptions | null = null
+    scripts.push(async (opts) => {
+      options = opts
+      return write(['src/producto.ts', 'x\n'])(opts, [])
+    })
+    prepares.push(async () => ready(16384))
+    const job = await create({ brainId: KALI })
+    expect(job).toMatchObject({ brainId: KALI, brainLabel: 'Kali', model: 'qwen3-14b' })
+    expect(state.localAi.lastBrainId).toBe(KALI)
+    await service.idle()
+    expect(prepared).toEqual([{ brain: KALI, allowFreeForeign: false }])
+    expect(options!.connection).toMatchObject({
+      model: 'openclod/qwen/qwen3-coder-30b',
+      contextTokens: 16384,
+      maxOutputTokens: 8192
+    })
+    expect(options!.endpoint.baseUrl).toBe('http://127.0.0.1:1234')
+    // Sin `brainId`, el último usado.
+    scripts.push(async () => ({}))
+    expect((await create({ mentions: [] })).brainId).toBe(KALI)
+  })
+
+  it('pasa por «Encendiendo» y «Cargando» antes de trabajar', async () => {
+    const statuses: DelineanteStatus[] = []
+    prepares.push(async (_brain, { onProgress }) => {
+      onProgress({ phase: 'starting', server: 'lmstudio', label: 'LM Studio' })
+      statuses.push(service.status())
+      onProgress({ phase: 'loading', brainId: CODER, label: 'Coder' })
+      statuses.push(service.status())
+      onProgress({ phase: 'ready' })
+      return ready()
+    })
+    scripts.push(write(['src/producto.ts', 'x\n']))
+    const job = await create()
+    await service.idle()
+    expect(statuses.map((s) => [s.state, s.label])).toEqual([
+      ['starting', 'LM Studio'],
+      ['loading', 'Coder']
+    ])
+    const phases = events
+      .filter((e) => e.channel === 'delineante:step')
+      .map((e) => (e.payload as JobStepEvent).phase)
+    expect(phases).toEqual(expect.arrayContaining(['starting', 'loading', 'working']))
+    expect((await service.get(PROJECT, job.id)).status).toBe('review')
+  })
+
+  it('un modelo ajeno estorba: espera la respuesta y, si se libera, sigue', async () => {
+    prepares.push(async () => ({ ok: false, blocked: ['Qwen3 Coder 30B'] }))
+    scripts.push(write(['src/producto.ts', 'x\n']))
+    const job = await create()
+    await vi.waitFor(() => expect(service.status().running).toBe(job.id))
+    await vi.waitFor(() => {
+      const step = events.findLast((e) => e.channel === 'delineante:step')
+      expect(step?.payload).toMatchObject({
+        phase: 'blocked',
+        blocked: { foreign: ['Qwen3 Coder 30B'] }
+      })
+    })
+    expect((await service.get(PROJECT, job.id)).status).toBe('preparing')
+    service.freeMemory(job.id, true)
+    await service.idle()
+    expect(prepared).toEqual([
+      { brain: CODER, allowFreeForeign: false },
+      { brain: CODER, allowFreeForeign: true }
+    ])
+    expect((await service.get(PROJECT, job.id)).status).toBe('review')
+  })
+
+  it('si no se deja liberar, el encargo falla sin tocar nada', async () => {
+    prepares.push(async () => ({ ok: false, blocked: ['Qwen3 Coder 30B'] }))
+    const job = await create()
+    await vi.waitFor(() =>
+      expect(
+        events.some(
+          (e) => e.channel === 'delineante:step' && (e.payload as JobStepEvent).phase === 'blocked'
+        )
+      ).toBe(true)
+    )
+    service.freeMemory(job.id, false)
+    await service.idle()
+    const done = await service.get(PROJECT, job.id)
+    expect(done.status).toBe('failed')
+    expect(done.outcome).toEqual({ reason: 'server', detail: 'No se liberó la gráfica.' })
+    expect(prepared).toHaveLength(1)
+    expect(conversations).toHaveLength(0)
+  })
+
+  it('un error al preparar el cerebro deja el encargo fallido con el motivo', async () => {
+    prepares.push(async () => ({ ok: false, error: 'No cabe en este equipo' }))
+    const job = await create()
+    await service.idle()
+    expect((await service.get(PROJECT, job.id)).outcome).toEqual({
+      reason: 'server',
+      detail: 'No cabe en este equipo'
+    })
+  })
+
+  it('si el cerebro se borra con el encargo en cola, falla al empezar', async () => {
+    const first = blocking([['src/a.ts', 'a\n']])
+    scripts.push(first.script)
+    await create({ mentions: [] })
+    await first.started
+    const later = await create({ mentions: [], request: 'B', brainId: KALI })
+    state.localAi.brains = state.localAi.brains.filter((b) => b.id !== KALI)
+    first.release()
+    await service.idle()
+    const done = await service.get(PROJECT, later.id)
+    expect(done.status).toBe('failed')
+    expect(done.outcome?.detail).toBe('El cerebro ya no existe.')
+    expect(done.brainLabel).toBe('Kali')
   })
 })

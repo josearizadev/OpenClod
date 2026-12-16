@@ -5,9 +5,9 @@ import { TEXT_PREVIEW_MAX } from '../../../shared/files'
 import type { Locale } from '../../../shared/i18n'
 import {
   ACTIVE_JOB_STATUSES,
-  type AgentProfile,
+  PAULA_NAME,
+  type Brain,
   type CheckCommand,
-  type ConnectionProfile,
   type CreateJobInput,
   type DelineanteStatus,
   type Job,
@@ -19,7 +19,10 @@ import {
   type JobStep,
   type JobStepEvent,
   type JobSummary,
-  type JobTemplate
+  type JobTemplate,
+  type PaulaProgress,
+  type PaulaSettings,
+  type ServerInfo
 } from '../../../shared/local-ai'
 import type { State } from '../../../shared/types'
 import { t } from '../../i18n'
@@ -32,6 +35,7 @@ import {
   type AgentOptions,
   type AgentResult
 } from './agent-loop'
+import type { BrainRuntime, Prepared as PreparedBrain } from './brain-runtime'
 import {
   confirmedChecks,
   feedback as checksFeedback,
@@ -43,9 +47,10 @@ import {
   type CheckReference,
   type Runner
 } from './checks'
-import { agentOf, DelineanteError, projectDelineante } from './config'
+import { DelineanteError, projectDelineante } from './config'
 import { isActive, isClosed, toSummary, type JobStore, type ListFilter } from './job-store'
-import type { ChatMessage, Endpoint } from './openai-client'
+import type { ChatMessage } from './openai-client'
+import { brainLabel, resolveBrain, setLastBrain } from './paula-config'
 import { createGuard, type PathGuard } from './path-guard'
 import {
   buildJobMessage,
@@ -54,12 +59,13 @@ import {
   readMentions,
   type JobMessage
 } from './prompt'
-import type { ServerState } from './server-status'
 import { createSnapshots, type Snapshots } from './snapshots'
 
 /**
- * Cola y ciclo de los encargos del Delineante. Hay una sola cola para toda la app y un solo encargo
- * en marcha: `queued → preparing → working → checking → review`. Con cambios, el encargo siempre
+ * Cola y ciclo de los encargos de Paula. Hay una sola cola para toda la app y un solo encargo en
+ * marcha: `queued → preparing → working → checking → review`. Al preparar, el gestor de cerebros
+ * enciende el servidor y carga el cerebro; si un modelo ajeno estorba, el encargo espera a que el
+ * usuario deje liberar la gráfica (`freeMemory`). Con cambios, el encargo siempre
  * acaba en revisión (con el motivo si se paró o falló); sin cambios se cierra. Aceptar y Rechazar
  * van por archivos, y Corregir vuelve a poner el encargo el primero de la cola.
  */
@@ -74,11 +80,13 @@ export interface DelineanteEvents {
 }
 
 export interface DelineanteDeps {
-  store: Pick<AppStore, 'get'>
+  store: Pick<AppStore, 'get' | 'set'>
   jobs: JobStore
+  /** Gestor de cerebros: enciende, carga y da la memoria de trabajo real. */
+  runtime: Pick<BrainRuntime, 'prepare'>
+  /** Último estado conocido de los servidores, o `null` si aún no se ha comprobado. */
+  servers: () => ServerInfo[] | null
   claudeDir: () => string
-  /** Clave descifrada del perfil, o `null`. */
-  apiKey: (connectionId: string) => string | null
   /** Contexto del proyecto ya compuesto (los `.md` activos). */
   projectContext: (projectId: string) => Promise<string>
   /** Archivos del proyecto, relativos y con `/`. */
@@ -86,9 +94,7 @@ export interface DelineanteDeps {
   locale: () => Locale
   emit: <C extends keyof DelineanteEvents>(channel: C, payload: DelineanteEvents[C]) => void
   notify: (job: JobSummary, agentName: string) => void
-  /** Estado del servidor del Delineante (sondeo). */
-  serverState: () => ServerState
-  /** El servidor ha fallado: conviene volver a sondearlo. */
+  /** El servidor ha fallado: conviene volver a comprobarlo. */
   onServerError?: () => void
   isIncognito: (sessionId: string) => boolean
   log: Pick<Logger, 'info' | 'warn' | 'error'>
@@ -122,8 +128,10 @@ export interface DelineanteService {
     force?: boolean
   ): Promise<RejectResult>
   correct(projectId: string, jobId: string, feedback: string): Promise<JobSummary>
+  /** Respuesta a «¿Lo libero?» del encargo en marcha; `false` lo deja fallido. */
+  freeMemory(jobId: string, free: boolean): void
   status(): DelineanteStatus
-  /** Cambió el estado del servidor o el perfil: recalcula la píldora. */
+  /** Cambió el estado de los servidores o de los cerebros: recalcula la píldora. */
   refreshStatus(): void
   /** Hay un encargo en marcha (para el diálogo de salida). */
   running(): boolean
@@ -145,6 +153,11 @@ interface Running {
   round: JobRound
   lastStep: JobStep | null
   startedMs: number
+  /** Servidor que se enciende o cerebro que se carga. */
+  label?: string
+  /** Fase `blocked`: modelos ajenos que estorban y cómo responder a la pregunta. */
+  blocked?: string[]
+  answer?: (free: boolean) => void
 }
 
 interface Texts {
@@ -218,21 +231,27 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
   /* ── Estado y eventos ── */
 
   function status(): DelineanteStatus {
-    const state = deps.store.get()
-    const agent = agentOf(state)
-    const configured =
-      !!agent?.connectionId && state.localAi.connections.some((c) => c.id === agent.connectionId)
     const counts = {
       queued: queue.length,
       review: reviewIds.size,
       running: current?.job.id ?? null,
       queue: queue.map((e) => e.jobId)
     }
-    if (current) return { state: 'working', ...counts }
+    if (current) {
+      const { phase, label } = current
+      if ((phase === 'starting' || phase === 'loading') && label) {
+        return { state: phase, label, ...counts }
+      }
+      return { state: 'working', ...counts }
+    }
     if (reviewIds.size > 0) return { state: 'review', ...counts }
-    if (!configured) return { state: 'unconfigured', ...counts }
-    const server = deps.serverState()
-    return { state: server === 'online' ? 'idle' : server, ...counts }
+    const brain = resolveBrain(deps.store.get().localAi)
+    if (!brain) return { state: 'unconfigured', ...counts }
+    // Un servidor apagado que se puede encender no es un problema; uno «otro» no se enciende solo.
+    const server = deps.servers()?.find((info) => info.id === brain.server)
+    const unavailable =
+      server && (server.kind === 'other' ? !server.running : !server.installed || server.outdated)
+    return { state: unavailable ? 'unavailable' : 'idle', ...counts }
   }
 
   function emitStatus(): void {
@@ -257,7 +276,7 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
   function stepPayload(run: Running): JobStepEvent {
     const { round, job } = run
     const sameKind = job.rounds.filter((r) => r.kind === round.kind).length
-    const agent = agentOf(deps.store.get())
+    const { paula } = deps.store.get().localAi
     return {
       jobId: job.id,
       projectId: job.projectId,
@@ -265,11 +284,12 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
       round: {
         kind: round.kind,
         n: round.kind === 'initial' ? 0 : sameKind,
-        retries: agent?.retries ?? 0
+        retries: paula.retries
       },
       step: run.lastStep,
       files: job.files.length,
-      elapsedMs: Date.now() - run.startedMs
+      elapsedMs: Date.now() - run.startedMs,
+      ...(run.phase === 'blocked' && run.blocked ? { blocked: { foreign: run.blocked } } : {})
     }
   }
 
@@ -351,8 +371,8 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
 
   interface Prepared {
     root: string
-    agent: AgentProfile
-    connection: ConnectionProfile
+    paula: PaulaSettings
+    brain: Brain
     template: JobTemplate | null
     allowedDirs: string[]
     checks: CheckCommand[]
@@ -360,9 +380,9 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
 
   async function prepare(job: Job): Promise<Prepared | string> {
     const state = deps.store.get()
-    const agent = agentOf(state)
-    const connection = state.localAi.connections.find((c) => c.id === job.connectionId)
-    if (!agent || !connection) return t('El perfil de conexión ya no existe.')
+    const { paula } = state.localAi
+    const brain = state.localAi.brains.find((b) => b.id === job.brainId)
+    if (!brain) return t('El cerebro ya no existe.')
     let root: string
     try {
       root = await rootOf(job.projectId)
@@ -376,10 +396,10 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
     const runChecks = template ? template.runChecks : true
     return {
       root,
-      agent,
-      connection,
+      paula,
+      brain,
       template,
-      allowedDirs: [...(template?.allowedDirs ?? agent.allowedDirs)],
+      allowedDirs: [...(template?.allowedDirs ?? paula.allowedDirs)],
       checks: runChecks ? (confirmedChecks(prefs) ?? []) : []
     }
   }
@@ -387,13 +407,14 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
   async function firstConversation(
     job: Job,
     ctx: Prepared,
+    contextTokens: number,
     guard: PathGuard,
     attachments: { name: string; text: string }[]
   ): Promise<{ messages: ChatMessage[]; message: JobMessage }> {
     const locale = deps.locale()
     const system = buildSystemPrompt({
       locale,
-      agentInstructions: ctx.agent.instructions,
+      agentInstructions: ctx.paula.instructions,
       template: ctx.template
         ? { name: ctx.template.name, instructions: ctx.template.instructions }
         : null,
@@ -412,7 +433,7 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
       allowedDirs: ctx.allowedDirs,
       mentions,
       attachments,
-      contextTokens: ctx.connection.contextTokens,
+      contextTokens,
       systemTokens: estimateTokens(system)
     })
     return { messages: startConversation(system, message.text), message }
@@ -446,13 +467,12 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
     job.endedAt = now().toISOString()
     await persist(job)
     if (isClosed(status)) await cleanup(job)
-    const agent = agentOf(deps.store.get())
     deps.log.info(
       'delineante',
       `Encargo ${job.id}: ${status}${outcome ? ` (${outcome.reason})` : ''} · ${job.files.length} archivos`
     )
     if (!disposed && (status === 'review' || status === 'failed')) {
-      deps.notify(toSummary(job), agent?.name ?? t('Delineante'))
+      deps.notify(toSummary(job), PAULA_NAME)
     }
   }
 
@@ -483,6 +503,12 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
 
     const ctx = await prepare(job)
     if (typeof ctx === 'string') return end(job, 'failed', { reason: 'server', detail: ctx })
+    const brain = await loadBrain(run, ctx.brain)
+    if (signal.aborted) return end(job, 'stopped', { reason: 'stopped' })
+    if (!brain.ok) {
+      const detail = 'error' in brain ? brain.error : t('No se liberó la gráfica.')
+      return end(job, 'failed', { reason: 'server', detail })
+    }
     const locale = deps.locale()
     const guard = createGuard({
       root: ctx.root,
@@ -490,10 +516,6 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
       claudeDir: deps.claudeDir()
     })
     const snapshots = snapshotsOf(job, ctx.root)
-    const endpoint: Endpoint = {
-      baseUrl: ctx.connection.baseUrl,
-      apiKey: ctx.connection.hasKey ? deps.apiKey(ctx.connection.id) : null
-    }
 
     // Referencia previa: solo lee, así que va a la vez que el agente.
     const refController = new AbortController()
@@ -513,7 +535,7 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
             ...(deps.runner ? { runner: deps.runner } : {})
           }).catch(() => null)
         : Promise.resolve(null)
-      const first = await firstConversation(job, ctx, guard, attachments)
+      const first = await firstConversation(job, ctx, brain.contextTokens, guard, attachments)
       conversation = first.messages
       if (first.message.cuts.length > 0) {
         const names = first.message.cuts.map((c) => c.name).join(', ')
@@ -531,7 +553,10 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
       const saved = await deps.jobs.readExtra<ChatMessage[]>(job.projectId, job.id, 'conversation')
       conversation = Array.isArray(saved)
         ? resumeConversation(saved, text)
-        : resumeConversation((await firstConversation(job, ctx, guard, [])).messages, text)
+        : resumeConversation(
+            (await firstConversation(job, ctx, brain.contextTokens, guard, [])).messages,
+            text
+          )
       const savedRef = await deps.jobs.readExtra<[string, CheckError[]][]>(
         job.projectId,
         job.id,
@@ -541,7 +566,7 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
     }
     await persist(job)
 
-    let retriesLeft = ctx.agent.retries
+    let retriesLeft = ctx.paula.retries
     try {
       for (;;) {
         if (signal.aborted) return await end(job, 'stopped', { reason: 'stopped' })
@@ -549,14 +574,21 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
         await persist(job)
         let files = job.files.length
         const result = await agentFn(conversation, {
-          endpoint,
-          connection: ctx.connection,
-          maxSteps: ctx.agent.maxSteps,
+          endpoint: brain.endpoint,
+          chat: brain.chat,
+          connection: {
+            model: brain.model,
+            temperature: ctx.brain.temperature,
+            maxOutputTokens: ctx.brain.maxOutputTokens,
+            responseTimeoutS: ctx.brain.responseTimeoutS,
+            contextTokens: brain.contextTokens
+          },
+          maxSteps: ctx.paula.maxSteps,
           tools: {
             guard,
             snapshots,
             files: job.files,
-            maxFiles: ctx.agent.maxFiles,
+            maxFiles: ctx.paula.maxFiles,
             listFiles: () => deps.listFiles(ctx.root)
           },
           signal,
@@ -606,7 +638,7 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
           runs,
           job.files.map((f) => f.path),
           locale,
-          feedbackTokens(ctx.connection.contextTokens)
+          feedbackTokens(brain.contextTokens)
         )
         run.round = { kind: 'retry', feedback: text, steps: [], checks: [] }
         job.rounds.push(run.round)
@@ -618,9 +650,43 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
     }
   }
 
+  /**
+   * Prepara el cerebro con el gestor. Si un modelo ajeno estorba, el encargo queda en `blocked`
+   * hasta que el usuario responde con `freeMemory` o lo para.
+   */
+  async function loadBrain(run: Running, brain: Brain): Promise<PreparedBrain> {
+    const { signal } = run.controller
+    const onProgress = (progress: PaulaProgress): void => {
+      if (progress.phase !== 'starting' && progress.phase !== 'loading') return
+      run.label = progress.label
+      setPhase(run, progress.phase)
+      emitStatus()
+    }
+    let allowFreeForeign = false
+    for (;;) {
+      const prepared = await deps.runtime.prepare(brain, { signal, onProgress, allowFreeForeign })
+      if (prepared.ok || 'error' in prepared || signal.aborted) return prepared
+      run.blocked = prepared.blocked
+      setPhase(run, 'blocked')
+      emitStatus()
+      const free = await new Promise<boolean>((resolve) => {
+        run.answer = resolve
+        signal.addEventListener('abort', () => resolve(false), { once: true })
+      })
+      delete run.answer
+      delete run.blocked
+      if (!free) return prepared
+      allowFreeForeign = true
+      setPhase(run, 'preparing')
+    }
+  }
+
   function setPhase(run: Running, phase: JobPhase): void {
     run.phase = phase
-    run.job.status = phase
+    // Encender, cargar y esperar la respuesta son partes de `preparing`.
+    if (phase === 'working' || phase === 'checking' || phase === 'preparing') {
+      run.job.status = phase
+    }
     emitStep()
   }
 
@@ -731,14 +797,18 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
             t('Las sesiones de incógnito no pueden hacer encargos.')
           )
         }
-        const agent = agentOf(state)
-        const connection = agent?.connectionId
-          ? state.localAi.connections.find((c) => c.id === agent.connectionId)
-          : undefined
-        if (!agent || !connection) {
+        if (state.localAi.brains.length === 0) {
           throw new DelineanteError(
-            'NO_CONNECTION',
-            t('Configura la IA local para hacer encargos al Delineante.')
+            'NO_BRAIN',
+            t('Añade un cerebro en Ajustes → Paula para hacerle encargos.')
+          )
+        }
+        const brain = resolveBrain(state.localAi, input.brainId)
+        if (!brain) throw new DelineanteError('NOT_FOUND', t('El cerebro ya no existe.'))
+        if (brain.tools === 'failed') {
+          throw new DelineanteError(
+            'INVALID_ARGS',
+            t('Este cerebro no sirve para Paula: no sabe trabajar con archivos.')
           )
         }
         const template = input.template ?? null
@@ -771,9 +841,9 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
           id: newId(),
           projectId: input.projectId,
           sessionId,
-          agentId: agent.id,
-          connectionId: connection.id,
-          model: connection.model,
+          brainId: brain.id,
+          brainLabel: brainLabel(brain),
+          model: brain.model,
           template,
           request: input.request.trim(),
           mentions,
@@ -787,6 +857,9 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
           usage: null
         }
         await deps.jobs.create(job)
+        if (state.localAi.lastBrainId !== brain.id) {
+          deps.store.set({ localAi: setLastBrain(deps.store.get().localAi, brain.id) })
+        }
         if (input.attachments.length > 0) attachmentTexts.set(job.id, input.attachments)
         queue.push({ projectId: job.projectId, jobId: job.id })
         deps.log.info('delineante', `Encargo ${job.id}: en cola`)
@@ -906,6 +979,10 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
         pump()
         return toSummary(job)
       }),
+
+    freeMemory(jobId, free) {
+      if (current?.job.id === jobId) current.answer?.(free)
+    },
 
     status,
 

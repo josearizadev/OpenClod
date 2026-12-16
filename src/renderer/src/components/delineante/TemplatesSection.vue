@@ -4,6 +4,7 @@ import { ListChecks, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
 import { JobTemplateSchema, type JobTemplate } from '../../../../shared/local-ai'
 import { useDelineanteStore } from '../../stores/delineante'
+import { usePaulaStore } from '../../stores/paula'
 import DirListInput from '../settings/DirListInput.vue'
 import SettingSwitch from '../settings/SettingSwitch.vue'
 import ConfirmDialog from '../ui/ConfirmDialog.vue'
@@ -14,9 +15,10 @@ import ConfirmDialog from '../ui/ConfirmDialog.vue'
  */
 const props = defineProps<{ projectId: string }>()
 const delineante = useDelineanteStore()
+const paula = usePaulaStore()
 
 const templates = computed(() => delineante.projects[props.projectId]?.templates ?? null)
-const agentDirs = computed(() => delineante.agent?.allowedDirs ?? [])
+const agentDirs = computed(() => paula.config?.paula.allowedDirs ?? [])
 
 /** Plantilla abierta en el editor (copia); `isNew` si aún no está en la lista. */
 const draft = ref<JobTemplate | null>(null)

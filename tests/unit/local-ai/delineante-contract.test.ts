@@ -2,17 +2,13 @@ import { randomUUID } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 import type { z } from 'zod'
 import { invokeContract } from '../../../src/shared/ipc-contract'
-import { DEFAULT_LOCAL_AI, type CheckCommand } from '../../../src/shared/local-ai'
-import { DEFAULT_NOTIFICATIONS, SettingsSchema, defaultAgent } from '../../../src/shared/types'
+import { DEFAULT_BRAIN, type CheckCommand } from '../../../src/shared/local-ai'
+import { DEFAULT_NOTIFICATIONS, SettingsSchema } from '../../../src/shared/types'
 import {
   checksConfirmed,
-  deleteConnection,
   restoreTemplate,
-  saveAgent,
   saveChecks,
-  saveConnection,
-  seededTemplates,
-  withAgent
+  seededTemplates
 } from '../../../src/main/services/local-ai/config'
 
 const PROJECT = '6f1c2b4e-8d3a-4f5b-9c7e-1a2b3c4d5e6f'
@@ -23,31 +19,57 @@ const input = (channel: keyof typeof invokeContract): z.ZodType =>
 const valid = (channel: keyof typeof invokeContract, value: unknown): boolean =>
   input(channel).safeParse(value).success
 
-const connection = {
+const brain = {
   id: randomUUID(),
-  name: 'LM Studio',
-  kind: 'lmstudio',
-  baseUrl: 'http://localhost:1234/v1/',
-  model: 'qwen',
-  contextTokens: 32768,
-  temperature: 0.2,
-  maxOutputTokens: 8192,
-  responseTimeoutS: 300
+  nickname: 'Coder',
+  tag: 'Código',
+  server: 'lmstudio',
+  model: 'qwen/qwen3-coder-30b',
+  ...DEFAULT_BRAIN
 } as const
 
-describe('canales IPC del Delineante', () => {
-  it('localAi:saveConnection no acepta `hasKey` ni campos de más', () => {
-    expect(valid('localAi:saveConnection', connection)).toBe(true)
-    expect(valid('localAi:saveConnection', { ...connection, hasKey: true })).toBe(false)
-    expect(valid('localAi:saveConnection', { ...connection, baseUrl: 'file:///etc' })).toBe(false)
-    expect(valid('localAi:saveConnection', { ...connection, contextTokens: 100 })).toBe(false)
+describe('canales IPC de Paula', () => {
+  it('paula:saveBrain no acepta `tools` ni campos de más', () => {
+    expect(valid('paula:saveBrain', brain)).toBe(true)
+    expect(valid('paula:saveBrain', { ...brain, tools: 'ok' })).toBe(false)
+    expect(valid('paula:saveBrain', { ...brain, contextTokens: 8192 })).toBe(false)
+    expect(valid('paula:saveBrain', { ...brain, server: 'llamacpp' })).toBe(false)
   })
 
-  it('localAi:setKey: clave corta o `null`', () => {
-    expect(valid('localAi:setKey', { id: connection.id, key: 'sk-1' })).toBe(true)
-    expect(valid('localAi:setKey', { id: connection.id, key: null })).toBe(true)
-    expect(valid('localAi:setKey', { id: connection.id, key: 'x'.repeat(501) })).toBe(false)
-    expect(valid('localAi:setKey', { id: 'no-uuid', key: 'x' })).toBe(false)
+  it('paula:setKey: por servidor, clave corta o `null`', () => {
+    expect(valid('paula:setKey', { server: 'lmstudio', key: 'sk-1' })).toBe(true)
+    expect(valid('paula:setKey', { server: brain.id, key: null })).toBe(true)
+    expect(valid('paula:setKey', { server: 'lmstudio', key: 'x'.repeat(501) })).toBe(false)
+    expect(valid('paula:setKey', { server: 'llamacpp', key: 'x' })).toBe(false)
+  })
+
+  it('paula:saveServer: LM Studio u Ollama con dirección, u otro servidor sin `hasKey`', () => {
+    expect(valid('paula:saveServer', { id: 'lmstudio', baseUrl: 'http://127.0.0.1:1234' })).toBe(
+      true
+    )
+    expect(valid('paula:saveServer', { id: 'ollama', baseUrl: null })).toBe(true)
+    expect(valid('paula:saveServer', { id: 'ollama', baseUrl: 'file:///etc' })).toBe(false)
+    const other = {
+      id: randomUUID(),
+      name: 'llama.cpp',
+      baseUrl: 'http://127.0.0.1:8080',
+      contextTokens: 16384
+    }
+    expect(valid('paula:saveServer', other)).toBe(true)
+    expect(valid('paula:saveServer', { ...other, hasKey: true })).toBe(false)
+    expect(valid('paula:saveServer', { ...other, contextTokens: 100 })).toBe(false)
+  })
+
+  it('paula:setIdle solo con los tiempos del selector; models con un servidor válido', () => {
+    for (const minutes of [5, 10, 30, 60, 0]) expect(valid('paula:setIdle', { minutes })).toBe(true)
+    expect(valid('paula:setIdle', { minutes: 15 })).toBe(false)
+    expect(valid('paula:models', { server: 'ollama' })).toBe(true)
+    expect(valid('paula:models', { server: 'otro' })).toBe(false)
+  })
+
+  it('delineante:freeMemory con el id del encargo y la respuesta', () => {
+    expect(valid('delineante:freeMemory', { jobId: JOB, free: true })).toBe(true)
+    expect(valid('delineante:freeMemory', { jobId: JOB })).toBe(false)
   })
 
   it('delineante:create valida la petición, las menciones y los adjuntos', () => {
@@ -61,6 +83,8 @@ describe('canales IPC del Delineante', () => {
     expect(
       valid('delineante:create', { ...base, template: 'crud', sessionId: 's1', force: true })
     ).toBe(true)
+    expect(valid('delineante:create', { ...base, brainId: brain.id })).toBe(true)
+    expect(valid('delineante:create', { ...base, brainId: 'coder' })).toBe(false)
     expect(valid('delineante:create', { ...base, request: '   ' })).toBe(false)
     expect(valid('delineante:create', { ...base, request: 'x'.repeat(20_001) })).toBe(false)
     expect(valid('delineante:create', { ...base, template: 'Con Espacios' })).toBe(false)
@@ -111,33 +135,7 @@ describe('canales IPC del Delineante', () => {
   })
 })
 
-describe('configuración de la IA local', () => {
-  it('normaliza la dirección y exige confirmar las remotas', () => {
-    const saved = saveConnection(DEFAULT_LOCAL_AI, connection, false)
-    expect(saved.connection.baseUrl).toBe('http://localhost:1234')
-    expect(saved.connection).not.toHaveProperty('remoteConfirmed')
-    const remote = { ...connection, baseUrl: 'http://192.168.1.20:1234' }
-    expect(() => saveConnection(DEFAULT_LOCAL_AI, remote, false)).toThrow(/no es de este equipo/)
-    const confirmed = saveConnection(DEFAULT_LOCAL_AI, { ...remote, remoteConfirmed: true }, true)
-    expect(confirmed.connection).toMatchObject({ remoteConfirmed: true, hasKey: true })
-  })
-
-  it('borrar un perfil deja al Delineante sin conexión', () => {
-    const { localAi } = saveConnection(DEFAULT_LOCAL_AI, connection, false)
-    const agent = { ...defaultAgent(randomUUID()), connectionId: connection.id }
-    const withIt = saveAgent(localAi, agent)
-    expect(withIt.agents[0]!.connectionId).toBe(connection.id)
-    expect(deleteConnection(withIt, connection.id).agents[0]!.connectionId).toBeNull()
-    expect(() => saveAgent(DEFAULT_LOCAL_AI, { ...agent, connectionId: randomUUID() })).toThrow()
-  })
-
-  it('crea el Delineante por defecto una sola vez', () => {
-    const first = withAgent(DEFAULT_LOCAL_AI, () => 'a1b2c3d4-0000-4000-8000-000000000000')
-    expect(first.created).toBe(true)
-    expect(first.agent.name).toBe('Delineante')
-    expect(withAgent(first.localAi, randomUUID).created).toBe(false)
-  })
-
+describe('configuración de Paula en el proyecto', () => {
   it('siembra y restaura las plantillas de serie', () => {
     const seeded = seededTemplates({}, 'es')
     expect(seeded.seeded).toBe(true)

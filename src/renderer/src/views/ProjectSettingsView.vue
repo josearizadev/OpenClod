@@ -23,6 +23,7 @@ import TemplatesSection from '../components/delineante/TemplatesSection.vue'
 import SettingRow from '../components/settings/SettingRow.vue'
 import SettingSwitch from '../components/settings/SettingSwitch.vue'
 import { useDelineanteStore } from '../stores/delineante'
+import { usePaulaStore } from '../stores/paula'
 import { useProjectsStore } from '../stores/projects'
 import { useUiStore } from '../stores/ui'
 
@@ -36,6 +37,7 @@ const route = useRoute()
 const ui = useUiStore()
 const projects = useProjectsStore()
 const delineante = useDelineanteStore()
+const paula = usePaulaStore()
 
 const projectId = computed(() => String(route.params['id'] ?? ''))
 const project = computed(() => projects.projects.find((p) => p.id === projectId.value) ?? null)
@@ -94,7 +96,7 @@ async function relocate(path?: string): Promise<void> {
 onMounted(() => {
   ui.pageTitle = t('Ajustes del proyecto')
   void load()
-  if (!delineante.config) void delineante.load()
+  if (!paula.config) void paula.load()
 })
 onBeforeUnmount(() => (ui.pageTitle = null))
 

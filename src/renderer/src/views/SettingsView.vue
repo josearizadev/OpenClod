@@ -6,7 +6,7 @@ import { useRoute } from 'vue-router'
 import type { TerminalShells } from '../../../shared/terminal'
 import type { Language } from '../../../shared/i18n'
 import type { NotificationSettings, ShellMenuStatus, SystemInfo } from '../../../shared/types'
-import LocalAiSection from '../components/settings/LocalAiSection.vue'
+import PaulaSection from '../components/settings/PaulaSection.vue'
 import SettingRow from '../components/settings/SettingRow.vue'
 import SettingSwitch from '../components/settings/SettingSwitch.vue'
 import SkinPicker from '../components/ui/SkinPicker.vue'
@@ -25,14 +25,14 @@ const usage = useUsageStore()
 const auth = useAuthStore()
 const terminals = useTerminalStore()
 
-/** `?seccion=ia-local` (p. ej. desde la píldora del Delineante) lleva a esa sección. */
+/** `?seccion=paula` (p. ej. desde la píldora de Paula) lleva a esa sección. */
 const route = useRoute()
 watch(
   () => route.query['seccion'],
   async (section) => {
-    if (section !== 'ia-local') return
+    if (section !== 'paula') return
     await nextTick()
-    document.getElementById('ajustes-ia-local')?.scrollIntoView({ block: 'start' })
+    document.getElementById('ajustes-paula')?.scrollIntoView({ block: 'start' })
   },
   { immediate: true }
 )
@@ -268,7 +268,7 @@ const section =
       </p>
     </section>
 
-    <LocalAiSection />
+    <PaulaSection />
 
     <section aria-labelledby="ajustes-terminal">
       <h2 id="ajustes-terminal" :class="sectionTitle">{{ t('Terminal') }}</h2>

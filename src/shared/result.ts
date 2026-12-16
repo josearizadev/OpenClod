@@ -8,8 +8,8 @@ export type ErrorCode =
   | 'INVALID_CWD'
   | 'NOT_FOUND'
   | 'INTERNAL'
-  /** El Delineante no tiene perfil de conexión. */
-  | 'NO_CONNECTION'
+  /** Paula no tiene ningún cerebro. */
+  | 'NO_BRAIN'
   /** El sistema no permite guardar claves cifradas. */
   | 'NO_SAFE_STORAGE'
 

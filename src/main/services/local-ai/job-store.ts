@@ -11,7 +11,7 @@ import {
 import type { Logger } from '../logger'
 
 /**
- * Encargos del Delineante en disco: `userData/delineante/<proyecto>/<encargo>/job.json` y un índice
+ * Encargos de Paula en disco: `userData/delineante/<proyecto>/<encargo>/job.json` y un índice
  * por proyecto (`index.json`, más reciente primero) que se reconstruye si falta o no se puede leer.
  * Las escrituras son atómicas y van en fila por proyecto. Se guardan los 200 últimos encargos
  * cerrados; los activos y los pendientes de revisión no se borran nunca.
@@ -58,6 +58,24 @@ export interface JobStoreOptions {
   dir: string
   log: Pick<Logger, 'warn'>
   keep?: number
+  /** «Apodo · Etiqueta» de un cerebro, para los encargos de antes de los cerebros. */
+  brainLabel?: (brainId: string) => string | null
+}
+
+type BrainFields = Pick<Job, 'brainId' | 'brainLabel' | 'connectionId' | 'model'>
+
+/**
+ * Un encargo de antes de los cerebros apunta al perfil de conexión del que viene el cerebro: se
+ * muestra su apodo si sigue existiendo y, si no, el modelo.
+ */
+export function withBrain<T extends BrainFields>(
+  job: T,
+  labelOf: (brainId: string) => string | null = () => null
+): T {
+  if (typeof job.brainId === 'string' && typeof job.brainLabel === 'string') return job
+  const brainId = typeof job.brainId === 'string' ? job.brainId : (job.connectionId ?? '')
+  const model = typeof job.model === 'string' ? job.model : ''
+  return { ...job, brainId, brainLabel: (brainId && labelOf(brainId)) || model }
 }
 
 export function toSummary(job: Job): JobSummary {
@@ -119,7 +137,12 @@ async function writeAtomic(file: string, data: unknown): Promise<void> {
   }
 }
 
-export function createJobStore({ dir, log, keep = KEEP_CLOSED }: JobStoreOptions): JobStore {
+export function createJobStore({
+  dir,
+  log,
+  keep = KEEP_CLOSED,
+  brainLabel
+}: JobStoreOptions): JobStore {
   const projectDir = (projectId: string): string => join(dir, projectId)
   const dirOf = (projectId: string, jobId: string): string => join(dir, projectId, jobId)
   const jobFile = (projectId: string, jobId: string): string =>
@@ -150,7 +173,7 @@ export function createJobStore({ dir, log, keep = KEEP_CLOSED }: JobStoreOptions
     }
     try {
       const job = asJob(JSON.parse(text), projectId, jobId)
-      if (job) return job
+      if (job) return withBrain(job, brainLabel)
     } catch {
       // Se avisa abajo.
     }
@@ -192,6 +215,7 @@ export function createJobStore({ dir, log, keep = KEEP_CLOSED }: JobStoreOptions
         await writeAtomic(indexFile(projectId), summaries)
       }
     }
+    summaries = summaries.map((summary) => withBrain(summary, brainLabel))
     indexes.set(projectId, summaries)
     return summaries
   }

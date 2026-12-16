@@ -2,14 +2,13 @@ import { z } from 'zod'
 import { isSafeRelativeDir } from './spec'
 
 /**
- * Delineante: una IA local (servidor compatible con la API de OpenAI) que hace encargos acotados
- * sobre los archivos del proyecto. Aquí van los perfiles, las plantillas, las comprobaciones y los
- * encargos que comparten main y renderer.
+ * Paula: una IA local que hace encargos acotados sobre los archivos del proyecto con uno de sus
+ * cerebros (un modelo de LM Studio, Ollama u otro servidor compatible con OpenAI). Aquí van sus
+ * ajustes, las plantillas, las comprobaciones y los encargos que comparten main y renderer.
  */
 
-/** Servidor local conocido; `custom` = cualquier otro compatible con OpenAI. */
-export const ServerKindSchema = z.enum(['lmstudio', 'ollama', 'llamacpp', 'vllm', 'custom'])
-export type ServerKind = z.infer<typeof ServerKindSchema>
+/** Nombre fijo de la IA local. */
+export const PAULA_NAME = 'Paula'
 
 /** Carpeta relativa al proyecto, con `/` y sin `..`; `.` = todo el proyecto. */
 export const RelDirSchema = z
@@ -38,79 +37,6 @@ export function isLocalUrl(url: string): boolean {
   if (host === 'localhost' || host === '[::1]') return true
   return /^127\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host)
 }
-
-/** Plantilla de servidor para crear un perfil. */
-export interface ServerPreset {
-  kind: ServerKind
-  /** Nombre del servidor («LM Studio»); traducido en `custom`. */
-  label: string
-  /** `null` en `custom`. */
-  baseUrl: string | null
-  /** Particularidad del servidor, traducida. */
-  note: string | null
-}
-
-/** Servidor que ha respondido en «Buscar servidores». */
-export interface DiscoveredServer {
-  kind: ServerKind
-  baseUrl: string
-  models: string[]
-}
-
-/** Valores por defecto de un perfil de conexión nuevo. */
-export const DEFAULT_CONNECTION = {
-  contextTokens: 32_768,
-  temperature: 0.2,
-  maxOutputTokens: 8192,
-  responseTimeoutS: 300
-} as const
-
-export const ConnectionProfileSchema = z
-  .object({
-    id: z.string().uuid(),
-    name: z.string().trim().min(1).max(60),
-    kind: ServerKindSchema,
-    /** Sin `/v1` final; se normaliza al guardar. */
-    baseUrl: z.url({ protocol: /^https?$/ }).max(300),
-    model: z.string().min(1).max(200),
-    contextTokens: z.number().int().min(4096).max(1_048_576),
-    temperature: z.number().min(0).max(2),
-    maxOutputTokens: z.number().int().min(256).max(65_536),
-    /** Tiempo máximo sin recibir datos del servidor. */
-    responseTimeoutS: z.number().int().min(10).max(1800),
-    /** La clave se guarda cifrada aparte; aquí solo si la hay. */
-    hasKey: z.boolean(),
-    /** El usuario aceptó que la dirección no es de este equipo. */
-    remoteConfirmed: z.boolean().optional()
-  })
-  .strict()
-export type ConnectionProfile = z.infer<typeof ConnectionProfileSchema>
-
-/** Valores por defecto del Delineante. */
-export const DEFAULT_AGENT = {
-  name: 'Delineante',
-  allowedDirs: ['src', 'tests'],
-  maxSteps: 40,
-  maxFiles: 20,
-  retries: 2
-} as const
-
-export const AgentProfileSchema = z
-  .object({
-    id: z.string().uuid(),
-    name: z.string().trim().min(1).max(40),
-    /** Motor del agente; deja hueco para otros más adelante. */
-    engine: z.literal('openai-compat'),
-    connectionId: z.string().uuid().nullable(),
-    /** Markdown del usuario. */
-    instructions: z.string().max(8000),
-    allowedDirs: z.array(RelDirSchema).max(50),
-    maxSteps: z.number().int().min(5).max(200),
-    maxFiles: z.number().int().min(1).max(200),
-    retries: z.number().int().min(0).max(3)
-  })
-  .strict()
-export type AgentProfile = z.infer<typeof AgentProfileSchema>
 
 export const BuiltinTemplateSchema = z.enum(['tests', 'crud', 'docs'])
 export type BuiltinTemplate = z.infer<typeof BuiltinTemplateSchema>
@@ -162,23 +88,11 @@ export const ProjectDelineanteSchema = z
   .strict()
 export type ProjectDelineante = z.infer<typeof ProjectDelineanteSchema>
 
-/** Perfiles de conexión y de agente en `state.json` (sin claves). */
-export const LocalAiStateSchema = z
-  .object({
-    connections: z.array(ConnectionProfileSchema).max(20),
-    /** La interfaz usa el primero. */
-    agents: z.array(AgentProfileSchema).max(10)
-  })
-  .strict()
-export type LocalAiState = z.infer<typeof LocalAiStateSchema>
-
-export const DEFAULT_LOCAL_AI: LocalAiState = { connections: [], agents: [] }
-
-/* ── Paula y sus cerebros (v2) ── */
+/* ── Paula y sus cerebros ── */
 
 /** Servidores que OpenClod sabe manejar; `other` = compatible con OpenAI, sin gestión. */
-export const ServerKindV2Schema = z.enum(['lmstudio', 'ollama', 'other'])
-export type ServerKindV2 = z.infer<typeof ServerKindV2Schema>
+export const ServerKindSchema = z.enum(['lmstudio', 'ollama', 'other'])
+export type ServerKind = z.infer<typeof ServerKindSchema>
 
 /** Servidores que OpenClod enciende, carga y libera. */
 export const ManagedServerIdSchema = z.enum(['lmstudio', 'ollama'])
@@ -286,7 +200,7 @@ export const ServersConfigSchema = z
 export type ServersConfig = z.infer<typeof ServersConfigSchema>
 
 /** Paula, sus cerebros y los servidores en `state.json` (sin claves). */
-export const LocalAiStateV2Schema = z
+export const LocalAiStateSchema = z
   .object({
     version: z.literal(2),
     paula: PaulaSettingsSchema,
@@ -296,9 +210,9 @@ export const LocalAiStateV2Schema = z
     idleUnloadMin: IdleUnloadSchema
   })
   .strict()
-export type LocalAiStateV2 = z.infer<typeof LocalAiStateV2Schema>
+export type LocalAiState = z.infer<typeof LocalAiStateSchema>
 
-export function defaultLocalAiV2(): LocalAiStateV2 {
+export function defaultLocalAi(): LocalAiState {
   return {
     version: 2,
     paula: { ...DEFAULT_PAULA, allowedDirs: [...DEFAULT_PAULA.allowedDirs] },
@@ -334,7 +248,7 @@ export interface ModelOption {
 
 export interface ServerInfo {
   id: ServerId
-  kind: ServerKindV2
+  kind: ServerKind
   /** «LM Studio», «Ollama» o el nombre del «otro». */
   label: string
   /** `other`: siempre `true`. */
@@ -465,8 +379,13 @@ export interface Job {
   id: string
   projectId: string
   sessionId: string | null
-  agentId: string
-  connectionId: string
+  /** Cerebro que lo hizo; en un encargo antiguo, el perfil de conexión del que viene. */
+  brainId: string
+  /** «Apodo · Etiqueta», fijado al crearlo. */
+  brainLabel: string
+  /** Solo en encargos anteriores a los cerebros. */
+  agentId?: string
+  connectionId?: string
   model: string
   /** Nombre de la plantilla. */
   template: string | null
@@ -498,9 +417,15 @@ export type JobSummary = Omit<Job, 'rounds' | 'summary'> & {
   checks: Omit<CheckResult, 'output'>[]
 }
 
-/** Estado del Delineante para la píldora de la cabecera. */
+/** Estado de Paula para la píldora de la cabecera. */
 export interface DelineanteStatus {
-  state: 'unconfigured' | 'offline' | 'idle' | 'working' | 'review'
+  /**
+   * `unconfigured` = sin cerebros; `unavailable` = su servidor no está instalado o no se puede
+   * encender. Un servidor apagado que OpenClod enciende solo cuenta como `idle`.
+   */
+  state: 'unconfigured' | 'unavailable' | 'idle' | 'starting' | 'loading' | 'working' | 'review'
+  /** Servidor que se enciende o cerebro que se carga («LM Studio», «Coder»). */
+  label?: string
   /** Encargos en cola, sin contar el que está en marcha. */
   queued: number
   /** Encargos pendientes de revisión. */
@@ -511,30 +436,13 @@ export interface DelineanteStatus {
   queue: string[]
 }
 
-/** Pasos de «Probar perfil», en orden. */
-export type ProfileTestStepKey = 'server' | 'model' | 'reply' | 'tools'
-
-export interface ProfileTestStep {
-  key: ProfileTestStepKey
-  /** `warn` = pasa con aviso; `skipped` = sin probar porque falló uno anterior. */
-  status: 'ok' | 'warn' | 'fail' | 'skipped'
-  /** Tiempo de respuesta; `null` si no se probó. */
-  ms: number | null
-  /** Texto traducido para el usuario. */
-  message: string
-}
-
-export interface ProfileTestResult {
-  /** Siempre los cuatro, en orden. */
-  steps: ProfileTestStep[]
-  /** Ningún paso ha fallado. */
-  ok: boolean
-}
-
 /* ── IPC ── */
 
-/** Fase de un encargo en marcha. */
-export type JobPhase = 'preparing' | 'working' | 'checking'
+/**
+ * Fase de un encargo en marcha. `starting`, `loading` y `blocked` son partes de `preparing`:
+ * encender el servidor, cargar el cerebro y esperar a que el usuario deje liberar la gráfica.
+ */
+export type JobPhase = 'preparing' | 'starting' | 'loading' | 'blocked' | 'working' | 'checking'
 
 /** Paso de un encargo en marcha (`delineante:step`), como mucho uno cada 100 ms. */
 export interface JobStepEvent {
@@ -548,6 +456,8 @@ export interface JobStepEvent {
   /** Archivos tocados hasta ahora. */
   files: number
   elapsedMs: number
+  /** Fase `blocked`: modelos ajenos que ocupan la gráfica. */
+  blocked?: { foreign: string[] }
 }
 
 /** Ruta relativa al proyecto, con `/` y sin `..`. */
@@ -566,21 +476,6 @@ export const REQUEST_MAX = 20_000
 export const MENTIONS_MAX = 20
 export const ATTACHMENTS_MAX_CHARS = 200 * 1024
 export const FEEDBACK_MAX = 5000
-
-/** Conexión a guardar: `hasKey` lo pone el main. */
-export const SaveConnectionInputSchema = ConnectionProfileSchema.omit({ hasKey: true })
-
-export const SetKeyInputSchema = z
-  .object({ id: IdSchema, key: z.string().min(1).max(500).nullable() })
-  .strict()
-
-export const ModelsInputSchema = z
-  .object({
-    baseUrl: z.url({ protocol: /^https?$/ }).max(300),
-    kind: ServerKindSchema,
-    connectionId: IdSchema.optional()
-  })
-  .strict()
 
 export const ProjectRefInputSchema = z.object(ProjectRef).strict()
 
@@ -617,6 +512,8 @@ export const CreateJobInputSchema = z
     request: z.string().trim().min(1).max(REQUEST_MAX),
     mentions: z.array(JobPathSchema).max(MENTIONS_MAX),
     attachments: z.array(z.union([JobAttachmentSchema, JobAttachmentFileSchema])).max(20),
+    /** Sin campo, el último cerebro usado. */
+    brainId: IdSchema.optional(),
     /** Crear aunque toque archivos de otro encargo pendiente. */
     force: z.boolean().optional()
   })
@@ -686,12 +583,63 @@ export interface DelineanteProjectConfig {
   suggested: CheckCommand[]
 }
 
-/** Perfiles de IA local para Ajustes (`localAi:get`). */
-export interface LocalAiConfig {
-  connections: ConnectionProfile[]
-  /** El Delineante (primer perfil de agente). */
-  agent: AgentProfile
-  presets: ServerPreset[]
+/** Paula, sus cerebros y sus servidores para Ajustes (`paula:get`); sin claves. */
+export interface PaulaConfig {
+  paula: PaulaSettings
+  brains: Brain[]
+  servers: ServersConfig
+  lastBrainId: string | null
+  idleUnloadMin: IdleUnloadMinutes
   /** Se pueden guardar claves cifradas. */
   safeStorage: boolean
+}
+
+export const ServersInputSchema = z.object({ refresh: z.boolean().optional() }).strict()
+
+export const ModelsInputSchema = z.object({ server: ServerIdSchema }).strict()
+
+/** Cerebro a guardar: `tools` lo pone el main con la prueba. */
+export const SaveBrainInputSchema = BrainSchema.omit({ tools: true })
+
+export const BrainRefInputSchema = z.object({ id: IdSchema }).strict()
+
+export const TestBrainInputSchema = z
+  .object({
+    id: IdSchema,
+    /** El usuario aceptó liberar los modelos ajenos que estorban. */
+    allowFreeForeign: z.boolean().optional()
+  })
+  .strict()
+
+export const SetIdleInputSchema = z.object({ minutes: IdleUnloadSchema }).strict()
+
+/** LM Studio u Ollama: `baseUrl: null` vuelve a la dirección de serie. */
+export const SaveManagedServerInputSchema = z
+  .object({
+    id: ManagedServerIdSchema,
+    baseUrl: BaseUrlSchema.nullable().optional(),
+    remoteConfirmed: z.boolean().optional()
+  })
+  .strict()
+
+export const SaveServerInputSchema = z.union([
+  SaveManagedServerInputSchema,
+  OtherServerSchema.omit({ hasKey: true })
+])
+export type SaveServerInput = z.infer<typeof SaveServerInputSchema>
+
+export const ServerRefInputSchema = z.object({ id: IdSchema }).strict()
+
+export const SetKeyInputSchema = z
+  .object({ server: ServerIdSchema, key: z.string().min(1).max(500).nullable() })
+  .strict()
+
+/** Respuesta a «Hay otro modelo ocupando la gráfica. ¿Lo libero?». */
+export const FreeMemoryInputSchema = z.object({ jobId: IdSchema, free: z.boolean() }).strict()
+
+/** Resultado de «Probar» que llega por `paula:brainTested`. */
+export interface BrainTested {
+  id: string
+  tools: 'ok' | 'failed'
+  steps: BrainTestStep[]
 }

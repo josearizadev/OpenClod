@@ -2,7 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync, mkdirSync
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { ConnectionProfileSchema, DEFAULT_CONNECTION } from '../../../src/shared/local-ai'
+import { ManagedServerSchema, OtherServerSchema } from '../../../src/shared/local-ai'
 import {
   createSecrets,
   SecretsError,
@@ -112,17 +112,17 @@ describe('createSecrets', () => {
     ])
   })
 
-  it('el perfil guardado no admite la clave: solo hasKey', () => {
-    const profile = {
+  it('la configuración del servidor no admite la clave: solo hasKey', () => {
+    expect(ManagedServerSchema.safeParse({ hasKey: true }).success).toBe(true)
+    expect(ManagedServerSchema.safeParse({ hasKey: true, key: KEY }).success).toBe(false)
+    const other = {
       id: ID,
-      name: 'LM Studio',
-      kind: 'lmstudio',
-      baseUrl: 'http://localhost:1234',
-      model: 'qwen/qwen3-coder-30b',
-      ...DEFAULT_CONNECTION,
+      name: 'llama.cpp',
+      baseUrl: 'http://localhost:8080',
+      contextTokens: 16384,
       hasKey: true
     }
-    expect(ConnectionProfileSchema.safeParse(profile).success).toBe(true)
-    expect(ConnectionProfileSchema.safeParse({ ...profile, key: KEY }).success).toBe(false)
+    expect(OtherServerSchema.safeParse(other).success).toBe(true)
+    expect(OtherServerSchema.safeParse({ ...other, key: KEY }).success).toBe(false)
   })
 })

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { t } from '../../i18n'
+import { PAULA_NAME } from '../../../../shared/local-ai'
 import { pillView } from '../../lib/delineante'
 import { useDelineanteStore } from '../../stores/delineante'
 import DelineanteAvatar from './DelineanteAvatar.vue'
@@ -12,8 +12,7 @@ import DelineanteAvatar from './DelineanteAvatar.vue'
  */
 const delineante = useDelineanteStore()
 
-const name = computed(() => delineante.agent?.name ?? t('Delineante'))
-const view = computed(() => pillView(delineante.status, name.value))
+const view = computed(() => pillView(delineante.status, PAULA_NAME))
 
 function onClick(): void {
   if (delineante.status?.state === 'unconfigured' && !delineante.panelOpen) {
