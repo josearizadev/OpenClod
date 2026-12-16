@@ -14,7 +14,9 @@ import {
   buildSystemPrompt,
   estimateTokens,
   readMentions,
+  START_BUDGET,
   SYSTEM_PROMPT_TOKENS,
+  workLimit,
   type JobMessageInput
 } from '../../../src/main/services/local-ai/prompt'
 import { TOOL_DEFINITIONS } from '../../../src/main/services/local-ai/tools'
@@ -108,6 +110,7 @@ function input(overrides: Partial<JobMessageInput> = {}): JobMessageInput {
     mentions: [],
     attachments: [],
     contextTokens: 32_768,
+    maxOutputTokens: 8192,
     systemTokens: 900,
     ...overrides
   }
@@ -162,7 +165,7 @@ describe('buildJobMessage', () => {
     expect(message.text).toContain(
       '[Archivo recortado: léelo por partes con read_file(docs/tasks.md, offset=401).]'
     )
-    expect(message.tokens).toBeLessThanOrEqual(32_768 * 0.6)
+    expect(message.tokens).toBeLessThanOrEqual(workLimit(32_768, 8192) * START_BUDGET)
   })
 
   it('contexto del proyecto recortado a 4 000 tokens', () => {
@@ -173,15 +176,16 @@ describe('buildJobMessage', () => {
     expect(message.text.length).toBeLessThan(context.length)
   })
 
-  it('al pasar del 60 % del contexto se recortan primero los adjuntos', () => {
+  it('al pasar de la mitad del límite de trabajo se recortan primero los adjuntos', () => {
     const big = (n: number): string => 'x'.repeat(60) + '\n'.repeat(0) + '\n' + 'y'.repeat(n)
     const mention = Array.from({ length: 250 }, (_, i) => `const v${i} = ${'1'.repeat(40)}`).join(
       '\n'
     )
-    // 8 192 × 0,6 ≈ 4 900 tokens ≈ 17 000 caracteres; el mencionado ocupa ~15 000.
+    // (16 384 × 0,75 − 1 024) × 0,5 ≈ 5 600 tokens ≈ 19 700 caracteres; el mencionado ocupa ~15 000.
     const message = buildJobMessage(
       input({
-        contextTokens: 8192,
+        contextTokens: 16_384,
+        maxOutputTokens: 2048,
         systemTokens: 0,
         mentions: [{ name: 'src/a.ts', text: mention }],
         attachments: [{ name: 'grande.txt', text: big(20_000) }]
@@ -189,11 +193,12 @@ describe('buildJobMessage', () => {
     )
     expect(message.cuts.map((c) => c.kind)).toEqual(['attachment'])
     expect(message.text).toContain('const v249')
-    expect(message.tokens).toBeLessThanOrEqual(8192 * 0.6)
+    expect(message.tokens).toBeLessThanOrEqual(workLimit(16_384, 2048) * START_BUDGET)
 
     const tight = buildJobMessage(
       input({
-        contextTokens: 4096,
+        contextTokens: 8192,
+        maxOutputTokens: 2048,
         systemTokens: 0,
         mentions: [{ name: 'src/a.ts', text: mention }],
         attachments: [{ name: 'grande.txt', text: big(20_000) }]
@@ -206,7 +211,7 @@ describe('buildJobMessage', () => {
     const missing = Number(next![1])
     expect(tight.text).toContain(`const v${missing - 2} =`)
     expect(tight.text).not.toContain(`const v${missing - 1} =`)
-    expect(tight.tokens).toBeLessThanOrEqual(4096 * 0.6)
+    expect(tight.tokens).toBeLessThanOrEqual(workLimit(8192, 2048) * START_BUDGET)
   })
 
   it('en inglés', () => {

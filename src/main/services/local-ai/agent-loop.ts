@@ -9,7 +9,7 @@ import {
   type Endpoint,
   type ToolCall
 } from './openai-client'
-import { tokensForChars } from './prompt'
+import { tokensForChars, workLimit } from './prompt'
 import { isToolName, runTool, TOOL_DEFINITIONS, type ToolContext } from './tools'
 
 /**
@@ -19,8 +19,12 @@ import { isToolName, runTool, TOOL_DEFINITIONS, type ToolContext } from './tools
  * nunca lanza. La conversación se devuelve para reanudarla en reintentos y correcciones.
  */
 
-/** Parte del contexto (menos media respuesta) a partir de la cual se omiten lecturas viejas. */
-export const PRUNE_AT = 0.75
+/**
+ * Parte del límite de trabajo que la poda deja libre para el siguiente resultado. Sin ella, cada
+ * lectura cabe por poco en lo que queda, la conversación nunca pasa del límite y nada libera las
+ * lecturas viejas: las partes se encogen hasta no caber.
+ */
+export const KEEP_FREE = 0.25
 /** Misma llamada seguida: a la tercera se avisa al modelo, a la quinta se para. */
 const REPEAT_WARN = 3
 const REPEAT_FAIL = 5
@@ -226,9 +230,9 @@ export async function runAgent(
   }
   let lastKey = ''
   let repeats = 0
-  // Hasta aquí pueden llegar los resultados de las herramientas. Se poda con el mismo límite: si
-  // una lectura ya no cabe, en la vuelta siguiente se liberan las viejas.
-  const limit = connection.contextTokens * PRUNE_AT - connection.maxOutputTokens / 2
+  // Hasta aquí pueden llegar los resultados de las herramientas; antes de cada petición se liberan
+  // las lecturas viejas hasta dejar sitio para la siguiente.
+  const limit = workLimit(connection.contextTokens, connection.maxOutputTokens)
   const tools: ToolContext = {
     ...options.tools,
     room: () => Math.max(0, Math.floor(limit - conversationTokens(messages)))
@@ -254,7 +258,7 @@ export async function runAgent(
 
   for (let step = 1; step <= options.maxSteps; step++) {
     if (signal?.aborted) return stopped()
-    pruneConversation(messages, limit)
+    pruneConversation(messages, limit * (1 - KEEP_FREE))
     const maxTokens = Math.min(
       connection.maxOutputTokens,
       connection.contextTokens - conversationTokens(messages) - CONTEXT_MARGIN

@@ -29,8 +29,18 @@ export const PROJECT_CONTEXT_TOKENS = 4000
 export const TREE_MAX = 200
 /** Líneas de cada archivo mencionado. */
 export const MENTION_LINES = 400
-/** Parte del contexto del modelo que puede ocupar el arranque (sistema + encargo). */
-export const START_BUDGET = 0.6
+/** Parte del contexto (menos media respuesta) a partir de la cual se omiten lecturas viejas. */
+export const PRUNE_AT = 0.75
+
+/** Hasta dónde pueden llegar la conversación y los resultados de las herramientas. */
+export const workLimit = (contextTokens: number, maxOutputTokens: number): number =>
+  contextTokens * PRUNE_AT - maxOutputTokens / 2
+
+/**
+ * Parte del límite de trabajo que puede ocupar el arranque (sistema + encargo). El arranque no se
+ * poda: lo que ocupe no queda para leer.
+ */
+export const START_BUDGET = 0.5
 /** Por encima de esto, el panel avisa de que el prompt base es largo. */
 export const SYSTEM_PROMPT_TOKENS = 2000
 
@@ -216,6 +226,8 @@ export interface JobMessageInput {
   attachments: readonly JobFileText[]
   /** Tamaño del contexto del modelo. */
   contextTokens: number
+  /** Límite de respuesta del cerebro: lo que se le reserva sale del límite de trabajo. */
+  maxOutputTokens: number
   /** Tokens del prompt de sistema, que también cuentan en el presupuesto. */
   systemTokens: number
 }
@@ -280,7 +292,8 @@ export function buildJobMessage(input: JobMessageInput): JobMessage {
   // Lo que queda del presupuesto se reparte entre los mencionados y después los adjuntos: si no
   // cabe todo, pierden primero los adjuntos.
   const fixed = sections.join('\n\n')
-  let room = charsFor(input.contextTokens * START_BUDGET - input.systemTokens) - fixed.length - 200
+  const start = workLimit(input.contextTokens, input.maxOutputTokens) * START_BUDGET
+  let room = charsFor(start - input.systemTokens) - fixed.length - 200
 
   const block = (
     kind: 'mention' | 'attachment',

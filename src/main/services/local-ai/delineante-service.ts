@@ -434,6 +434,7 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
       mentions,
       attachments,
       contextTokens,
+      maxOutputTokens: ctx.brain.maxOutputTokens,
       systemTokens: estimateTokens(system)
     })
     return { messages: startConversation(system, message.text), message }

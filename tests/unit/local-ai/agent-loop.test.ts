@@ -368,6 +368,38 @@ describe('runAgent', () => {
     expect(fourth[2]!.content).toContain('export interface Cliente')
   })
 
+  it('un archivo largo se lee entero por partes: la poda deja sitio para la siguiente', async () => {
+    const { project, options } = setup({
+      connection: {
+        model: 'm',
+        temperature: 0.2,
+        maxOutputTokens: 1024,
+        responseTimeoutS: 10,
+        contextTokens: 8192
+      },
+      maxSteps: 60
+    })
+    const long = Array.from({ length: 1200 }, (_, i) => `- Tarea ${i + 1}: repasar la sección`)
+    writeFileSync(join(project, 'src/tasks.md'), long.join('\n'))
+    // El modelo pide siempre la parte que le indica el resultado anterior.
+    const follow: Reply = (req, res) => {
+      const body = JSON.parse(req.body) as { messages: ChatMessage[] }
+      const last = body.messages.at(-1)!
+      const next = last.role === 'tool' ? /offset=(\d+)\)$/.exec(last.content ?? '') : null
+      if (last.role === 'tool' && !next) return sendSse(res, sse([textChunk('Hecho.', 'stop')]))
+      const args = { path: 'src/tasks.md', ...(next ? { offset: Number(next[1]) } : {}) }
+      return sendSse(res, toolCallsSse([{ name: 'read_file', args }]))
+    }
+    script = Array.from({ length: 60 }, () => follow)
+    const result = await runAgent(start(), options)
+    expect(result.status).toBe('done')
+    const reads = result.messages.filter((m) => m.role === 'tool').map((m) => m.content ?? '')
+    expect(reads.some((r) => r.includes('No queda memoria'))).toBe(false)
+    expect(result.messages.at(-2)!.content).toMatch(/^\[Líneas \d+–1200 de 1200\]/)
+    // Las partes no se encogen hasta unas pocas líneas.
+    expect(result.steps.length).toBeLessThan(20)
+  })
+
   it('ajusta maxTokens a lo que queda de la memoria de trabajo y poda antes de fallar', async () => {
     const { options } = setup({
       connection: {
