@@ -142,7 +142,7 @@ const kinds = [
   { key: 'limit', label: t('Límite de uso'), description: t('Se alcanza el límite de 5 horas.') },
   {
     key: 'delineante',
-    label: t('Encargos del Delineante'),
+    label: t('Encargos de Paula'),
     description: t('Un encargo termina y espera tu revisión.')
   }
 ] as const

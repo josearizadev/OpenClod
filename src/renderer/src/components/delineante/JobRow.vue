@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { t } from '../../i18n'
 import type { JobSummary } from '../../../../shared/local-ai'
 import { TONE_CLASS, jobDuration, statusLabel, statusTone } from '../../lib/delineante'
-import DelineanteAvatar from './DelineanteAvatar.vue'
+import PaulaAvatar from './PaulaAvatar.vue'
 
 /**
  * Fila de un encargo en la cola, por revisar o en el historial: avatar, título, plantilla, estado,
@@ -30,7 +30,7 @@ const files = computed(() =>
       :title="job.title"
       @click="emit('open')"
     >
-      <DelineanteAvatar :size="20" class="mt-0.5" />
+      <PaulaAvatar :size="20" class="mt-0.5" />
       <span class="flex min-w-0 flex-1 flex-col">
         <span class="truncate text-sm">{{ job.title }}</span>
         <span class="flex min-w-0 items-center gap-1.5 text-xs text-muted">

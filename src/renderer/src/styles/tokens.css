@@ -25,10 +25,10 @@
   --warning: #a35a00;
   --code-bg: #f5f4ed;
   --overlay: #14141340;
-  /* Delineante (IA local): ámbar, distinto del acento; texto ≥ 4.5:1 sobre --bg y --surface. */
-  --delineante: #8c6400;
-  --on-delineante: #ffffff;
-  --delineante-soft: color-mix(in srgb, var(--delineante) 16%, transparent);
+  /* Paula (IA local): ámbar, distinto del acento; texto ≥ 4.5:1 sobre --bg y --surface. */
+  --paula: #8c6400;
+  --on-paula: #ffffff;
+  --paula-soft: color-mix(in srgb, var(--paula) 16%, transparent);
 
   /* Resaltado de código: paleta cálida, contraste ≥ 4.5:1 sobre --code-bg. */
   --code-text: #141413;
@@ -130,9 +130,9 @@
   --warning: #e0a043;
   --code-bg: #1f1e1d;
   --overlay: #00000080;
-  --delineante: #e6b450;
-  --on-delineante: #2a1d00;
-  --delineante-soft: color-mix(in srgb, var(--delineante) 18%, transparent);
+  --paula: #e6b450;
+  --on-paula: #2a1d00;
+  --paula-soft: color-mix(in srgb, var(--paula) 18%, transparent);
 
   --code-text: #faf9f5;
   --code-comment: #8e8c84;
@@ -234,10 +234,10 @@
   --warning: #8a6a00;
   --code-bg: rgb(255 255 255 / 0.5);
   --overlay: rgb(30 30 40 / 0.2);
-  /* Delineante: cobre, distinto del rojo del acento y del oro de --warning. */
-  --delineante: #a84c17;
-  --on-delineante: #ffffff;
-  --delineante-soft: rgb(var(--neon-orange) / 0.16);
+  /* Paula: cobre, distinto del rojo del acento y del oro de --warning. */
+  --paula: #a84c17;
+  --on-paula: #ffffff;
+  --paula-soft: rgb(var(--neon-orange) / 0.16);
 
   --code-text: #161616;
   --code-comment: #6b6b6b;
@@ -348,9 +348,9 @@
   --warning: rgb(var(--neon-gold));
   --code-bg: rgb(0 0 0 / 0.3);
   --overlay: rgb(0 0 0 / 0.45);
-  --delineante: #f39a5f;
-  --on-delineante: #2b1203;
-  --delineante-soft: rgb(var(--neon-orange) / 0.2);
+  --paula: #f39a5f;
+  --on-paula: #2b1203;
+  --paula-soft: rgb(var(--neon-orange) / 0.2);
 
   --code-text: #f2f2f2;
   --code-comment: #959595;
@@ -493,9 +493,9 @@
   --color-selected: var(--selected);
   --color-danger: var(--danger);
   --color-warning: var(--warning);
-  --color-delineante: var(--delineante);
-  --color-delineante-soft: var(--delineante-soft);
-  --color-on-delineante: var(--on-delineante);
+  --color-paula: var(--paula);
+  --color-paula-soft: var(--paula-soft);
+  --color-on-paula: var(--on-paula);
   --color-code-bg: var(--code-bg);
   --color-overlay: var(--overlay);
   --color-diff-add: var(--diff-add);

@@ -13,7 +13,7 @@ import { t } from '../i18n'
 import { formatDuration } from './dates'
 
 /**
- * Textos y agrupaciones del Delineante para la píldora, el panel y la línea del chat. Funciones
+ * Textos y agrupaciones de los encargos de Paula para la píldora, el panel y la línea del chat. Funciones
  * puras: los componentes solo las pintan.
  */
 
@@ -60,8 +60,8 @@ export function statusTone(status: JobStatus): StatusTone {
 
 /** Clase de texto de cada tono, siempre con tokens. */
 export const TONE_CLASS: Record<StatusTone, string> = {
-  active: 'text-delineante',
-  review: 'text-delineante',
+  active: 'text-paula',
+  review: 'text-paula',
   ok: 'text-diff-add',
   danger: 'text-danger',
   muted: 'text-muted'
@@ -80,9 +80,14 @@ export function outcomeLabel(reason: JobOutcomeReason): string {
   return OUTCOME_LABEL[reason]
 }
 
-/** «Comprobando · reintento 1/2», «Trabajando · corrección 1». */
-export function phaseLabel(event: Pick<JobStepEvent, 'phase' | 'round'>): string {
-  // Encender, cargar y esperar a liberar la gráfica son partes de la preparación.
+/**
+ * «Comprobando · reintento 1/2», «Trabajando · corrección 1». Al encender o cargar, con `label`
+ * (el servidor o el cerebro): «Encendiendo LM Studio…», «Cargando Coder…».
+ */
+export function phaseLabel(event: Pick<JobStepEvent, 'phase' | 'round'>, label?: string): string {
+  if (event.phase === 'starting' && label) return t('Encendiendo {server}…', { server: label })
+  if (event.phase === 'loading' && label) return t('Cargando {brain}…', { brain: label })
+  // Sin nombre, encender, cargar y esperar a liberar la gráfica son partes de la preparación.
   const phase = statusLabel(
     event.phase === 'working' || event.phase === 'checking' ? event.phase : 'preparing'
   )
@@ -92,7 +97,7 @@ export function phaseLabel(event: Pick<JobStepEvent, 'phase' | 'round'>): string
   return phase
 }
 
-/** Lo que hizo el Delineante en un paso: «Editando src/x.ts». */
+/** Lo que hizo Paula en un paso: «Editando src/x.ts». */
 export function stepLabel(step: JobStep): string {
   const target = step.target ?? ''
   switch (step.tool) {
@@ -140,52 +145,56 @@ export interface PillView {
   dot: 'working' | 'offline' | null
   /** Insignia con los encargos por revisar. */
   badge: number | null
-  /** Atenuada: aún no hay perfil. */
+  /** Atenuada: aún no hay cerebro. */
   muted: boolean
   /** Nombre accesible completo. */
   aria: string
 }
 
-export function pillView(status: DelineanteStatus | null, name: string): PillView {
+export function pillView(status: DelineanteStatus | null): PillView {
   const badge = status && status.review > 0 ? status.review : null
   const reviewText =
     badge === null ? null : badge === 1 ? t('1 por revisar') : t('{n} por revisar', { n: badge })
   const base = { badge, muted: false }
+  /** Estado en marcha: el texto, con los encargos por revisar en el nombre accesible. */
+  const busy = (text: string): PillView => ({
+    ...base,
+    text,
+    dot: 'working',
+    aria: [text, reviewText].filter(Boolean).join(' · ')
+  })
   switch (status?.state ?? 'idle') {
     case 'unconfigured':
       return {
-        text: name,
+        text: t('Paula sin cerebro'),
         dot: null,
         badge,
         muted: true,
-        aria: t('{name}: sin configurar. Abre Ajustes → IA local', { name })
+        aria: t('Paula sin cerebro. Abre Ajustes → Paula')
       }
     case 'unavailable':
       return {
         ...base,
         text: t('Sin servidor'),
         dot: 'offline',
-        aria: [t('{name}: el servidor local no responde', { name }), reviewText]
-          .filter(Boolean)
-          .join(' · ')
+        aria: [t('Paula: no hay servidor que pueda usar'), reviewText].filter(Boolean).join(' · ')
       }
     case 'starting':
+      return busy(t('Encendiendo {server}…', { server: status?.label ?? '' }))
     case 'loading':
+      return busy(t('Cargando {brain}…', { brain: status?.label ?? '' }))
     case 'working': {
       const queued = status?.queued ?? 0
-      const text =
-        queued > 0 ? `${t('Trabajando')} · ${t('{n} en cola', { n: queued })}` : t('Trabajando')
-      return {
-        ...base,
-        text,
-        dot: 'working',
-        aria: [`${name}: ${text}`, reviewText].filter(Boolean).join(' · ')
-      }
+      return busy(
+        queued > 0
+          ? `${t('Paula trabajando')} · ${t('{n} en cola', { n: queued })}`
+          : t('Paula trabajando')
+      )
     }
     case 'review':
-      return { ...base, text: reviewText, dot: null, aria: `${name}: ${reviewText ?? ''}` }
+      return { ...base, text: reviewText, dot: null, aria: `Paula: ${reviewText ?? ''}` }
     default:
-      return { ...base, text: null, dot: null, aria: t('{name}: libre', { name }) }
+      return { ...base, text: t('Paula · Lista'), dot: null, aria: t('Paula · Lista') }
   }
 }
 
@@ -312,6 +321,8 @@ export interface LocalCompose {
 
 /** Un encargo que sale del compositor. Los adjuntos son archivos del disco (el main los lee). */
 export interface Delegation {
+  /** Cerebro elegido; sin campo, el último usado. */
+  brainId?: string
   template: string | null
   request: string
   mentions: string[]

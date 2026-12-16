@@ -2,9 +2,9 @@
 import { t } from '../../i18n'
 import { Pencil, Plus, Stethoscope, Trash2 } from 'lucide-vue-next'
 import { computed, ref } from 'vue'
-import type { Brain, Fit, ServerId } from '../../../../shared/local-ai'
-import { fitKey, labelOf, usePaulaStore } from '../../stores/paula'
-import DelineanteAvatar from '../delineante/DelineanteAvatar.vue'
+import type { Brain, ServerId } from '../../../../shared/local-ai'
+import { labelOf, usePaulaStore } from '../../stores/paula'
+import PaulaAvatar from '../delineante/PaulaAvatar.vue'
 import ConfirmDialog from '../ui/ConfirmDialog.vue'
 import BrainTestResult from './BrainTestResult.vue'
 import FitBadge from './FitBadge.vue'
@@ -23,13 +23,6 @@ function serverLabel(id: ServerId): string {
 }
 
 const defaultId = computed(() => paula.defaultBrain?.id ?? null)
-
-/** «¿Cabe?» del modelo, si ya se pidieron los modelos de su servidor. */
-function fitOf(brain: Brain): { fit: Fit | null } | null {
-  const models = paula.models[brain.server]
-  if (!models?.some((m) => m.key === brain.model)) return null
-  return { fit: paula.fits[fitKey(brain.server, brain.model)]?.fit ?? null }
-}
 
 /** El servidor respondió con su lista y el modelo ya no está. */
 function missing(brain: Brain): boolean {
@@ -91,7 +84,7 @@ const iconButton =
       </p>
       <div v-for="brain in paula.brains" :key="brain.id" class="flex flex-col gap-2 py-3">
         <div class="flex min-w-0 items-center gap-2">
-          <DelineanteAvatar :size="24" />
+          <PaulaAvatar :size="24" />
           <div class="min-w-0 flex-1">
             <p class="flex min-w-0 flex-wrap items-center gap-1.5 text-sm">
               <span class="min-w-0 truncate">
@@ -100,7 +93,7 @@ const iconButton =
               </span>
               <span
                 v-if="brain.id === defaultId"
-                class="shrink-0 rounded-full bg-delineante-soft px-1.5 text-xs text-delineante"
+                class="shrink-0 rounded-full bg-paula-soft px-1.5 text-xs text-paula"
               >
                 {{ t('Por defecto') }}
               </span>
@@ -110,7 +103,7 @@ const iconButton =
               >
                 {{ t('No sirve para Paula') }}
               </span>
-              <FitBadge v-if="fitOf(brain)" :fit="fitOf(brain)?.fit ?? null" />
+              <FitBadge v-if="paula.brainFit(brain)" :fit="paula.brainFit(brain)?.fit ?? null" />
             </p>
             <p class="truncate text-xs text-muted" :title="brain.model">
               <span class="font-mono">{{ brain.model }}</span> · {{ serverLabel(brain.server) }}

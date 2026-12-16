@@ -10,7 +10,7 @@ import SettingSwitch from '../settings/SettingSwitch.vue'
 import ConfirmDialog from '../ui/ConfirmDialog.vue'
 
 /**
- * Ajustes del proyecto → Plantillas del Delineante: la palabra tras `@local`, sus instrucciones,
+ * Ajustes del proyecto → Plantillas de Paula: la palabra tras `@local`, sus instrucciones,
  * dónde puede escribir y si se pasan las comprobaciones. Se editan de una en una.
  */
 const props = defineProps<{ projectId: string }>()
@@ -125,7 +125,7 @@ const button =
   <section aria-labelledby="proyecto-plantillas">
     <div class="mb-1 flex flex-wrap items-center gap-2">
       <h2 id="proyecto-plantillas" class="flex-1 font-serif text-lg">
-        {{ t('Plantillas del Delineante') }}
+        {{ t('Plantillas de Paula') }}
       </h2>
       <button type="button" :class="button" :disabled="busy" @click="restoreOpen = true">
         <RotateCcw :size="14" :stroke-width="1.75" aria-hidden="true" />
@@ -151,7 +151,7 @@ const button =
     <div v-if="!templates" class="h-24 animate-pulse rounded-item bg-surface-hover" />
     <div v-else :class="section">
       <p v-if="templates.length === 0 && !(draft && isNew)" class="py-3 text-sm text-muted">
-        {{ t('Sin plantillas. Los encargos usarán solo las instrucciones del Delineante.') }}
+        {{ t('Sin plantillas. Los encargos usarán solo las instrucciones de Paula.') }}
       </p>
       <template v-for="tpl in [...templates, ...(draft && isNew ? [draft] : [])]" :key="tpl.id">
         <form
@@ -197,10 +197,10 @@ const button =
           </label>
           <div class="flex flex-col gap-1.5">
             <div class="flex items-center gap-3">
-              <span class="flex-1 text-sm">{{ t('Las carpetas del Delineante') }}</span>
+              <span class="flex-1 text-sm">{{ t('Las carpetas de Paula') }}</span>
               <SettingSwitch
                 :model-value="draft.allowedDirs === null"
-                :label="t('Las carpetas del Delineante')"
+                :label="t('Las carpetas de Paula')"
                 @update:model-value="setOwnDirs(!$event)"
               />
             </div>
@@ -208,7 +208,7 @@ const button =
               {{
                 agentDirs.length > 0
                   ? t('Puede escribir en {dirs}.', { dirs: agentDirs.join(', ') })
-                  : t('El Delineante no tiene carpetas permitidas.')
+                  : t('Paula no tiene carpetas permitidas.')
               }}
             </p>
             <DirListInput
@@ -221,7 +221,7 @@ const button =
             <span class="flex-1 text-sm">
               {{ t('Pasar las comprobaciones al terminar') }}
               <span class="block text-xs text-muted">
-                {{ t('Si fallan, el Delineante lo reintenta con los errores nuevos.') }}
+                {{ t('Si fallan, Paula lo reintenta con los errores nuevos.') }}
               </span>
             </span>
             <SettingSwitch
@@ -263,7 +263,7 @@ const button =
               {{ tpl.description || t('Sin descripción') }} ·
               {{
                 tpl.allowedDirs === null
-                  ? t('carpetas del Delineante')
+                  ? t('carpetas de Paula')
                   : tpl.allowedDirs.join(', ') || t('sin carpetas')
               }}
             </p>

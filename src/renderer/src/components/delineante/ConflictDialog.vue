@@ -34,7 +34,7 @@ const emit = defineEmits<{ force: [files: string[]]; keep: [files: string[]] }>(
         <AlertDialogDescription class="mt-2 text-sm text-muted">
           {{
             t(
-              'Estos archivos se han editado después del Delineante. Si los restauras, se pierden esos cambios. El resto ya está restaurado.'
+              'Estos archivos se han editado después de Paula. Si los restauras, se pierden esos cambios. El resto ya está restaurado.'
             )
           }}
         </AlertDialogDescription>

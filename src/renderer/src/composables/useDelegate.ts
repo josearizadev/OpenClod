@@ -2,6 +2,7 @@ import { computed, ref, watch, type ComputedRef, type Ref } from 'vue'
 import type { ChatAttachment } from '../../../shared/chat'
 import type { Delegation, LocalCompose } from '../lib/delineante'
 import { useDelineanteStore } from '../stores/delineante'
+import { usePaulaStore } from '../stores/paula'
 import { useProjectsStore } from '../stores/projects'
 
 /** Encargo que toca archivos de otro pendiente: se pregunta antes de crearlo. */
@@ -30,9 +31,9 @@ export function delegationDraft(delegation: Delegation): {
 }
 
 /**
- * Encargos al Delineante desde un compositor del proyecto activo: sus plantillas, la carpeta de las
+ * Encargos a Paula desde un compositor del proyecto activo: sus plantillas, la carpeta de las
  * menciones y el envío, con el aviso de solape. Nada de esto pasa por Claude. Sin sesión (sesión
- * nueva o panel), el panel del Delineante se abre para ver el encargo.
+ * nueva o panel), el panel de Paula se abre para ver el encargo.
  */
 export function useDelegate(opts: {
   sessionId: () => string | null
@@ -40,6 +41,7 @@ export function useDelegate(opts: {
   off?: () => boolean
 }): DelegateApi {
   const delineante = useDelineanteStore()
+  const paula = usePaulaStore()
   const projects = useProjectsStore()
 
   const project = computed(() => {
@@ -73,6 +75,7 @@ export function useDelegate(opts: {
     const input = {
       projectId: current.id,
       ...(sessionId ? { sessionId } : {}),
+      ...(delegation.brainId ? { brainId: delegation.brainId } : {}),
       ...(delegation.template ? { template: delegation.template } : {}),
       request: delegation.request,
       mentions: delegation.mentions,
@@ -87,6 +90,8 @@ export function useDelegate(opts: {
       result = await delineante.create({ ...input, force: true })
     }
     if (!result || 'overlap' in result) return false
+    // El cerebro de este encargo pasa a ser el último usado.
+    void paula.load()
     if (!sessionId) delineante.openPanel()
     return true
   }

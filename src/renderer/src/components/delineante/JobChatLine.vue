@@ -4,10 +4,10 @@ import { t } from '../../i18n'
 import { PAULA_NAME, type JobSummary } from '../../../../shared/local-ai'
 import { TONE_CLASS, jobDuration, statusLabel, statusTone } from '../../lib/delineante'
 import { useDelineanteStore } from '../../stores/delineante'
-import DelineanteAvatar from './DelineanteAvatar.vue'
+import PaulaAvatar from './PaulaAvatar.vue'
 
 /**
- * Un encargo al Delineante hecho desde la sesión: avatar, «Delineante · título», estado y duración.
+ * Un encargo a Paula hecho desde la sesión: avatar, «Paula · título», estado y duración.
  * No es parte de la conversación con Claude; al pulsarla se abre el encargo en el panel.
  */
 const props = defineProps<{ job: JobSummary }>()
@@ -39,13 +39,13 @@ const duration = computed(() => jobDuration(props.job, now.value))
   <button
     type="button"
     class="flex w-full min-w-0 items-center gap-2 rounded-item px-2 py-1.5 text-left text-sm transition-colors duration-150 hover:bg-surface-hover"
-    :title="t('Abrir el encargo en el panel del Delineante')"
+    :title="t('Abrir el encargo en el panel de Paula')"
     data-job-line
     @click="delineante.openPanel(job.id)"
   >
-    <DelineanteAvatar :size="22" />
+    <PaulaAvatar :size="22" />
     <span class="min-w-0 flex-1 truncate">
-      <span class="font-medium text-delineante">{{ name }}</span>
+      <span class="font-medium text-paula">{{ name }}</span>
       <span class="text-muted" aria-hidden="true"> · </span>
       <span>{{ job.title }}</span>
     </span>

@@ -5,17 +5,17 @@ import { PAULA_NAME } from '../../../../shared/local-ai'
 import { t } from '../../i18n'
 import { HISTORY_FILTERS, groupJobs, moveBefore, type HistoryFilter } from '../../lib/delineante'
 import { useDelineanteStore } from '../../stores/delineante'
-import { usePaulaStore } from '../../stores/paula'
+import { labelOf, usePaulaStore } from '../../stores/paula'
 import { useProjectsStore } from '../../stores/projects'
 import IconButton from '../ui/IconButton.vue'
-import DelineanteAvatar from './DelineanteAvatar.vue'
+import PaulaAvatar from './PaulaAvatar.vue'
 import JobComposer from './JobComposer.vue'
 import JobDetail from './JobDetail.vue'
 import JobRow from './JobRow.vue'
 import JobRunning from './JobRunning.vue'
 
 /**
- * Panel derecho del Delineante: el encargo en curso, la cola (se arrastra para reordenar), los
+ * Panel derecho de Paula: el encargo en curso, la cola (se arrastra para reordenar), los
  * encargos por revisar y el historial del proyecto activo, con filtro por estado.
  */
 const emit = defineEmits<{ close: [] }>()
@@ -25,7 +25,8 @@ const paula = usePaulaStore()
 const projects = useProjectsStore()
 
 const name = PAULA_NAME
-const model = computed(() => paula.defaultBrain?.model ?? null)
+/** Cerebro por defecto: el último usado. */
+const brain = computed(() => paula.defaultBrain)
 const unconfigured = computed(() => delineante.status?.state === 'unconfigured')
 const project = computed(() => projects.active)
 const computer = computed(() => project.value?.kind === 'computer')
@@ -39,7 +40,7 @@ function newJob(): void {
   composing.value = !composing.value
 }
 
-// Modelo del cerebro por defecto: la configuración solo se lee al abrir Ajustes o aquí.
+// Cerebro por defecto: la configuración solo se lee al abrir Ajustes o aquí.
 if (!paula.config) void paula.load()
 
 const filter = ref<HistoryFilter>('all')
@@ -138,15 +139,15 @@ const sectionTitle = 'px-2 pt-3 pb-1 text-xs font-medium text-muted'
 <template>
   <aside
     class="flex h-full w-80 shrink-0 flex-col border-l border-border bg-bg"
-    :aria-label="t('Panel del Delineante')"
+    :aria-label="t('Panel de Paula')"
     data-delineante-panel
   >
     <header class="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
-      <DelineanteAvatar :size="24" />
+      <PaulaAvatar :size="24" />
       <div class="min-w-0 flex-1">
         <h2 class="truncate text-sm font-medium">{{ name }}</h2>
-        <p v-if="model" class="truncate font-mono text-[11px] text-muted" :title="model">
-          {{ model }}
+        <p v-if="brain" class="truncate text-[11px] text-muted" :title="brain.model">
+          {{ labelOf(brain) }}
         </p>
       </div>
       <IconButton
@@ -157,7 +158,7 @@ const sectionTitle = 'px-2 pt-3 pb-1 text-xs font-medium text-muted'
         :class="composing ? 'bg-surface-hover text-text' : ''"
         @click="newJob"
       />
-      <IconButton :icon="X" :label="t('Cerrar el panel del Delineante')" @click="emit('close')" />
+      <IconButton :icon="X" :label="t('Cerrar el panel de Paula')" @click="emit('close')" />
     </header>
 
     <JobDetail
@@ -174,14 +175,14 @@ const sectionTitle = 'px-2 pt-3 pb-1 text-xs font-medium text-muted'
         class="mb-2 flex flex-col items-start gap-2 rounded-item bg-surface p-3 text-sm"
       >
         <p class="text-muted">
-          {{ t('Sin perfil de conexión: el Delineante no puede trabajar.') }}
+          {{ t('Paula aún no tiene cerebro: añade uno para hacer encargos.') }}
         </p>
         <button
           type="button"
           class="h-8 rounded-item border border-border px-3 transition-colors duration-150 hover:bg-surface-hover"
           @click="delineante.openSettings()"
         >
-          {{ t('Configurar IA local') }}
+          {{ t('Ir a Ajustes → Paula') }}
         </button>
       </div>
 
@@ -192,12 +193,14 @@ const sectionTitle = 'px-2 pt-3 pb-1 text-xs font-medium text-muted'
         :step-at="delineante.stepAt"
         :now="now"
         :project="runningProject"
+        :label="delineante.status?.label"
         @stop="delineante.stop(delineante.running.id)"
         @open="openRunning"
+        @free="delineante.freeMemory(delineante.running.id, $event)"
       />
 
       <p v-if="computer" class="p-2 text-sm text-muted">
-        {{ t('El Delineante no trabaja en «Mi PC»: abre la carpeta de un proyecto.') }}
+        {{ t('Paula no trabaja en «Mi PC»: abre la carpeta de un proyecto.') }}
       </p>
       <p v-else-if="!project" class="p-2 text-sm text-muted">
         {{ t('Elige un proyecto para ver sus encargos.') }}
@@ -224,12 +227,12 @@ const sectionTitle = 'px-2 pt-3 pb-1 text-xs font-medium text-muted'
             >
               <span
                 v-if="dragging && dropBefore === job.id"
-                class="absolute inset-x-2 -top-px h-0.5 rounded-full bg-delineante"
+                class="absolute inset-x-2 -top-px h-0.5 rounded-full bg-paula"
                 aria-hidden="true"
               />
               <span
                 v-if="dragging && dropBefore === null && index === groups.queue.length - 1"
-                class="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-delineante"
+                class="absolute inset-x-2 -bottom-px h-0.5 rounded-full bg-paula"
                 aria-hidden="true"
               />
               <JobRow :job="job" :now="now" @open="open(job.id)">

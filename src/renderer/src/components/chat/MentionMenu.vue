@@ -3,17 +3,17 @@ import { t } from '../../i18n'
 import { File, Folder } from 'lucide-vue-next'
 import { computed } from 'vue'
 import type { MentionEntry } from '../../../../shared/files'
-import DelineanteAvatar from '../delineante/DelineanteAvatar.vue'
+import PaulaAvatar from '../delineante/PaulaAvatar.vue'
 import Expand from '../ui/Expand.vue'
 
-/** Entrada del Delineante: `@local` (sin plantilla) o `@local <plantilla>`. */
+/** Entrada de Paula: `@local` (sin plantilla) o `@local <plantilla>`. */
 export interface LocalEntry {
   template: string | null
   description: string
 }
 
 /**
- * Sugerencias de `@`: primero el Delineante y sus plantillas (si el compositor las ofrece) y después
+ * Sugerencias de `@`: primero Paula y sus plantillas (si el compositor las ofrece) y después
  * los archivos y carpetas de la carpeta de trabajo que coinciden con lo escrito, con el nombre
  * delante y su carpeta atenuada. `active` cuenta las dos listas seguidas. El teclado lo lleva el
  * compositor.
@@ -61,8 +61,8 @@ const offset = computed(() => props.local.length)
         @mousedown.prevent="emit('pickLocal', entry)"
         @mousemove="emit('hover', index)"
       >
-        <DelineanteAvatar :size="18" />
-        <span class="shrink-0 font-mono text-[13px] text-delineante"
+        <PaulaAvatar :size="18" />
+        <span class="shrink-0 font-mono text-[13px] text-paula"
           >@local{{ entry.template ? ` ${entry.template}` : '' }}</span
         >
         <span class="min-w-0 flex-1 truncate text-xs text-muted">{{ entry.description }}</span>

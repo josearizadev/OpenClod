@@ -298,16 +298,15 @@ export const en = {
   'La carpeta del proyecto ya no existe.': "The project's folder no longer exists.",
   'El encargo ya no existe.': 'The job no longer exists.',
   'El encargo no está pendiente de revisión.': "The job isn't waiting for review.",
-  Delineante: 'Drafter',
-  'Error interno del Delineante.': 'Internal error in the Drafter.',
-  'El Delineante no trabaja en «Mi PC»: abre la carpeta de un proyecto.':
-    "The Drafter doesn't work on “My PC”: open a project folder.",
+  'Error interno de Paula.': 'Internal error in Paula.',
+  'Paula no trabaja en «Mi PC»: abre la carpeta de un proyecto.':
+    "Paula doesn't work on “My PC”: open a project folder.",
   'Las sesiones de incógnito no pueden hacer encargos.': "Incognito sessions can't create jobs.",
   'La plantilla «{name}» no existe.': 'The template “{name}” does not exist.',
   '«{name}» puede contener secretos: no se adjunta.':
     '“{name}” may contain secrets: it is not attached.',
-  '«{name}» no es un archivo de texto: el Delineante solo lee texto.':
-    '“{name}” is not a text file: the Drafter only reads text.',
+  '«{name}» no es un archivo de texto: Paula solo lee texto.':
+    '“{name}” is not a text file: Paula only reads text.',
   'Los adjuntos pasan de 200 KB.': 'The attachments exceed 200 KB.',
   'El encargo no ha tocado ese archivo.': "The job didn't touch that file.",
   'No se pudieron restaurar: {files}': "Couldn't restore: {files}",
@@ -316,19 +315,25 @@ export const en = {
   'Parado o fallido: los cambios esperan revisión': 'Stopped or failed: the changes await review',
   'Listo para revisar · 1 archivo': 'Ready for review · 1 file',
   'Listo para revisar · {n} archivos': 'Ready for review · {n} files',
-  '1 encargo del Delineante en marcha': '1 Drafter job running',
-  'Encargos del Delineante': 'Drafter jobs',
+  '1 encargo de Paula en marcha': '1 Paula job running',
+  'Encargos de Paula': 'Paula jobs',
   'Un encargo termina y espera tu revisión.': 'A job finishes and awaits your review.',
 
-  // --- Píldora y panel del Delineante ---
+  // --- Píldora y panel de Paula ---
   '1 por revisar': '1 to review',
   '{n} por revisar': '{n} to review',
   '{n} en cola': '{n} queued',
   'Sin servidor': 'No server',
-  '{name}: el servidor local no responde': "{name}: the local server isn't answering",
-  '{name}: libre': '{name}: idle',
-  '{name}: sin configurar. Abre Ajustes → IA local':
-    '{name}: not set up. Opens Settings → Local AI',
+  'Paula: no hay servidor que pueda usar': 'Paula: there is no server she can use',
+  'Paula · Lista': 'Paula · Ready',
+  'Paula trabajando': 'Paula working',
+  'Paula sin cerebro': 'Paula has no brain',
+  'Paula sin cerebro. Abre Ajustes → Paula': 'Paula has no brain. Opens Settings → Paula',
+  'Liberar y seguir': 'Free it and continue',
+  'Cerebro: {brain}': 'Brain: {brain}',
+  'Cerebro: {brain} ({model})': 'Brain: {brain} ({model})',
+  'Cerebro: {name}': 'Brain: {name}',
+  'Último usado': 'Last used',
   Preparando: 'Preparing',
   Comprobando: 'Checking',
   'Por revisar': 'To review',
@@ -372,11 +377,11 @@ export const en = {
   'Rechazar seleccionados': 'Reject selected',
   Corregir: 'Correct',
   'Corregir el encargo': 'Correct the job',
-  'El Delineante sigue con el mismo encargo y esta indicación. Después se repiten las comprobaciones.':
-    'The Drafter carries on with the same job and this note. The checks run again afterwards.',
-  'Indicación para el Delineante': 'Note for the Drafter',
+  'Paula sigue con el mismo encargo y esta indicación. Después se repiten las comprobaciones.':
+    'Paula carries on with the same job and this note. The checks run again afterwards.',
+  'Indicación para Paula': 'Note for Paula',
   'Por ejemplo: usa camelCase en los campos.': 'For example: use camelCase for the fields.',
-  'Cambios del Delineante': "Drafter's changes",
+  'Cambios de Paula': "Paula's changes",
   'Igual que antes del encargo.': 'Same as before the job.',
   'Ya no hay copia de antes del encargo: el archivo se aceptó.':
     'There is no copy from before the job anymore: the file was accepted.',
@@ -389,14 +394,14 @@ export const en = {
   'Dejar esos como están': 'Leave those as they are',
   'Restaurar igualmente': 'Restore anyway',
   'Hay archivos que han cambiado': 'Some files have changed',
-  'Estos archivos se han editado después del Delineante. Si los restauras, se pierden esos cambios. El resto ya está restaurado.':
-    'These files were edited after the Drafter. If you restore them, those changes are lost. The rest is already restored.',
+  'Estos archivos se han editado después de Paula. Si los restauras, se pierden esos cambios. El resto ya está restaurado.':
+    'These files were edited after Paula. If you restore them, those changes are lost. The rest is already restored.',
   'El encargo no ha tocado ningún archivo.': "The job didn't touch any files.",
   'Elegir {path}': 'Select {path}',
-  'Los archivos vuelven a como estaban antes del encargo y los que creó el Delineante se borran.':
-    'The files go back to how they were before the job, and the ones the Drafter created are deleted.',
+  'Los archivos vuelven a como estaban antes del encargo y los que creó Paula se borran.':
+    'The files go back to how they were before the job, and the ones Paula created are deleted.',
   Petición: 'Request',
-  'Resumen del Delineante': "Drafter's summary",
+  'Resumen de Paula': "Paula's summary",
   'Sin salida.': 'No output.',
   Volver: 'Back',
   '1 error nuevo': '1 new error',
@@ -407,38 +412,35 @@ export const en = {
   '¿Rechazar el encargo?': 'Reject the job?',
   '¿Rechazar los archivos elegidos?': 'Reject the selected files?',
   'Arrastra o usa Alt+↑/↓ para reordenar': 'Drag or use Alt+↑/↓ to reorder',
-  'Cerrar el panel del Delineante': 'Close the Drafter panel',
+  'Cerrar el panel de Paula': 'Close the Paula panel',
   Cola: 'Queue',
-  'Configurar IA local': 'Set up local AI',
   'Ir a Ajustes → Paula': 'Go to Settings → Paula',
   'Elige un proyecto para ver sus encargos.': 'Pick a project to see its jobs.',
   Filtro: 'Filter',
   Historial: 'History',
   'Nada en el historial con este filtro.': 'Nothing in the history with this filter.',
-  'Panel del Delineante': 'Drafter panel',
+  'Panel de Paula': 'Paula panel',
   Parar: 'Stop',
   'Sin encargos todavía. Escribe @local en el chat o pulsa Nuevo encargo.':
     'No jobs yet. Type @local in the chat or click New job.',
-  'Sin perfil de conexión: el Delineante no puede trabajar.':
-    "No connection profile: the Drafter can't work.",
+  'Paula aún no tiene cerebro: añade uno para hacer encargos.':
+    "Paula doesn't have a brain yet: add one to give her jobs.",
 
   // --- Encargos desde el compositor ---
   Menciones: 'Mentions',
-  'Encargar al Delineante': 'Give a job to the Drafter',
-  'Encargo al Delineante': 'Job for the Drafter',
-  'Encargo al Delineante · {template}': 'Job for the Drafter · {template}',
-  'Sin perfil de conexión.': 'No connection profile.',
+  'Encargar a Paula': 'Give to Paula',
+  'Encargo a Paula': 'Job for Paula',
+  'Encargo a Paula · {template}': 'Job for Paula · {template}',
+  'Paula aún no tiene cerebro.': "Paula doesn't have a brain yet.",
   'No se envía a Claude': "Doesn't go to Claude",
-  'El Delineante no lee imágenes: quítalas para hacer el encargo.':
-    "The Drafter can't read images: remove them to send the job.",
-  'Encargar al Delineante (Enter): no se envía a Claude':
-    "Give to the Drafter (Enter): doesn't go to Claude",
-  Encargar: 'Give job',
+  'Paula no lee imágenes: quítalas para hacer el encargo.':
+    "Paula can't read images: remove them to send the job.",
+  'Encargar a Paula (Enter): no se envía a Claude': "Give to Paula (Enter): doesn't go to Claude",
   'Archivos de otro encargo': 'Files from another job',
   'Otro encargo pendiente ya toca {files}. Si encargas este, los cambios de los dos se mezclan en esos archivos.':
     "Another pending job already touches {files}. If you send this one, both jobs' changes mix in those files.",
   'Encargar igualmente': 'Send anyway',
-  'Abrir el encargo en el panel del Delineante': 'Open the job in the Drafter panel',
+  'Abrir el encargo en el panel de Paula': 'Open the job in the Paula panel',
   'Nuevo encargo': 'New job',
   'Cancelar el encargo nuevo': 'Cancel the new job',
   'Describe el encargo. Empieza por {names} para usar esa plantilla.':
@@ -458,7 +460,7 @@ export const en = {
   Descripción: 'Description',
   'Detectar en package.json': 'Detect in package.json',
   'Editar {name}': 'Edit {name}',
-  'El Delineante no tiene carpetas permitidas.': 'The Drafter has no allowed folders.',
+  'Paula no tiene carpetas permitidas.': 'Paula has no allowed folders.',
   'El nombre es la palabra tras @local: minúsculas, números y guiones, hasta 24 caracteres.':
     'The name is the word after @local: lowercase letters, numbers and hyphens, up to 24 characters.',
   'El tiempo máximo va de 5 a 1800 segundos.': 'The time limit goes from 5 to 1800 seconds.',
@@ -469,13 +471,13 @@ export const en = {
   'Estos comandos se ejecutarán en tu equipo al terminar cada encargo.':
     'These commands will run on your computer when each job finishes.',
   'Hay dos comandos con el mismo nombre.': 'Two commands have the same name.',
-  'Las carpetas del Delineante': "The Drafter's folders",
+  'Las carpetas de Paula': "Paula's folders",
   Lint: 'Lint',
   'No se puede deshacer.': "This can't be undone.",
   'Nueva plantilla': 'New template',
   Otro: 'Other',
   'Pasar las comprobaciones al terminar': 'Run the checks when finished',
-  'Plantillas del Delineante': 'Drafter templates',
+  'Plantillas de Paula': 'Paula templates',
   'Ponle un nombre a cada comando.': 'Give each command a name.',
   'Propuestos a partir de package.json. Estos comandos se ejecutarán en tu equipo al terminar cada encargo.':
     'Suggested from package.json. These commands will run on your computer when each job finishes.',
@@ -486,18 +488,18 @@ export const en = {
   'Se ejecutan en la carpeta del proyecto al terminar un encargo con cambios. Los de tipos y lint se pasan también antes, para separar los errores que ya había.':
     "They run in the project's folder when a job with changes finishes. Type and lint checks also run before, to tell apart the errors that were already there.",
   'Se ve en el menú de @local': 'Shown in the @local menu',
-  'Si fallan, el Delineante lo reintenta con los errores nuevos.':
-    'If they fail, the Drafter tries again with the new errors.',
+  'Si fallan, Paula lo reintenta con los errores nuevos.':
+    'If they fail, Paula tries again with the new errors.',
   'Sin comandos: los encargos no se comprueban.': "No commands: jobs aren't checked.",
   'Sin descripción': 'No description',
-  'Sin plantillas. Los encargos usarán solo las instrucciones del Delineante.':
-    "No templates. Jobs will use only the Drafter's instructions.",
+  'Sin plantillas. Los encargos usarán solo las instrucciones de Paula.':
+    "No templates. Jobs will use only Paula's instructions.",
   Tests: 'Tests',
   Tipo: 'Type',
   'Tipos de encargo del proyecto: escribe @local y su nombre en el chat (p. ej. @local tests …) para usar sus instrucciones.':
     "The project's job types: type @local and its name in the chat (e.g. @local tests …) to use its instructions.",
   Tipos: 'Types',
-  'carpetas del Delineante': "Drafter's folders",
+  'carpetas de Paula': "Paula's folders",
   'package.json no tiene scripts de typecheck, lint ni test. Añádelos a mano.':
     'package.json has no typecheck, lint or test scripts. Add them by hand.',
   'sin carpetas': 'no folders',

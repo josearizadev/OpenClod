@@ -41,7 +41,7 @@ async function readAttachment(path: string, name: string, claudeDir: string): Pr
   if (size > ATTACHMENTS_MAX_CHARS * 4) reject(t('Los adjuntos pasan de 200 KB.'))
   const data = await readFile(real)
   if (data.includes(0))
-    reject(t('«{name}» no es un archivo de texto: el Delineante solo lee texto.', { name }))
+    reject(t('«{name}» no es un archivo de texto: Paula solo lee texto.', { name }))
   return data.toString('utf8')
 }
 

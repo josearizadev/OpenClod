@@ -3,6 +3,7 @@ import { computed, ref } from 'vue'
 import type {
   Brain,
   BrainTestStep,
+  Fit,
   FitInfo,
   IdleUnloadMinutes,
   ModelOption,
@@ -65,6 +66,15 @@ export const usePaulaStore = defineStore('paula', () => {
     if (now?.phase === 'loading') return t('Cargando {brain}…', { brain: now.label })
     return null
   })
+
+  /**
+   * «¿Cabe?» del modelo del cerebro (`fit: null` mientras se calcula), o `null` si aún no se han
+   * pedido los modelos de su servidor: no se enciende nada solo por mirarlo.
+   */
+  function brainFit(brain: Brain): { fit: Fit | null } | null {
+    if (!models.value[brain.server]?.some((m) => m.key === brain.model)) return null
+    return { fit: fits.value[fitKey(brain.server, brain.model)]?.fit ?? null }
+  }
 
   function brainLabel(id: string): string | null {
     const brain = brains.value.find((b) => b.id === id)
@@ -194,6 +204,7 @@ export const usePaulaStore = defineStore('paula', () => {
     brains,
     defaultBrain,
     brainLabel,
+    brainFit,
     load,
     refreshServers,
     loadModels,

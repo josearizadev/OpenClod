@@ -32,7 +32,7 @@ const label = computed(() => {
   if (d.kind !== 'text') return ''
   if (d.before === null) return t('Archivo nuevo')
   if (d.after === null) return t('Archivo borrado')
-  return props.base === 'copy' ? t('Cambios del Delineante') : t('Cambios respecto a HEAD')
+  return props.base === 'copy' ? t('Cambios de Paula') : t('Cambios respecto a HEAD')
 })
 
 const NOTICE: Partial<Record<FileDiff['kind'], string>> = {

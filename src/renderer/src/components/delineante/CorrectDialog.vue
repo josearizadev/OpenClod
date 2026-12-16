@@ -56,7 +56,7 @@ function onKey(event: KeyboardEvent): void {
         <DialogDescription class="mt-1 text-sm text-muted">
           {{
             t(
-              'El Delineante sigue con el mismo encargo y esta indicación. Después se repiten las comprobaciones.'
+              'Paula sigue con el mismo encargo y esta indicación. Después se repiten las comprobaciones.'
             )
           }}
         </DialogDescription>
@@ -66,7 +66,7 @@ function onKey(event: KeyboardEvent): void {
             v-model="text"
             rows="5"
             :maxlength="FEEDBACK_MAX"
-            :aria-label="t('Indicación para el Delineante')"
+            :aria-label="t('Indicación para Paula')"
             :placeholder="t('Por ejemplo: usa camelCase en los campos.')"
             class="w-full resize-y rounded-item border border-border bg-bg px-3 py-2 text-sm text-text outline-none focus-visible:border-accent"
             @keydown="onKey"

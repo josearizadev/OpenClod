@@ -713,7 +713,7 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
       if (!disposed) {
         await end(job, 'failed', {
           reason: 'server',
-          detail: t('Error interno del Delineante.')
+          detail: t('Error interno de Paula.')
         }).catch((e: unknown) => deps.log.error('delineante', e))
       }
     } finally {
@@ -787,7 +787,7 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
         if (project.kind === 'computer') {
           throw new DelineanteError(
             'FORBIDDEN',
-            t('El Delineante no trabaja en «Mi PC»: abre la carpeta de un proyecto.')
+            t('Paula no trabaja en «Mi PC»: abre la carpeta de un proyecto.')
           )
         }
         const sessionId = input.sessionId ?? null

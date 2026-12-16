@@ -269,7 +269,7 @@ const sectionTitle = 'mb-1 text-xs font-medium text-muted'
 
         <!-- Resumen -->
         <section v-if="job.summary">
-          <h4 :class="sectionTitle">{{ t('Resumen del Delineante') }}</h4>
+          <h4 :class="sectionTitle">{{ t('Resumen de Paula') }}</h4>
           <MarkdownContent :source="job.summary" class="min-w-0 text-sm" />
         </section>
 
@@ -289,7 +289,7 @@ const sectionTitle = 'mb-1 text-xs font-medium text-muted'
                 <input
                   v-if="inReview && !file.decision"
                   type="checkbox"
-                  class="size-3.5 shrink-0 accent-delineante"
+                  class="size-3.5 shrink-0 accent-paula"
                   :checked="selected.has(file.path)"
                   :aria-label="t('Elegir {path}', { path: file.path })"
                   @change="toggle('selected', file.path)"
@@ -417,7 +417,11 @@ const sectionTitle = 'mb-1 text-xs font-medium text-muted'
 
         <!-- Datos -->
         <p class="text-xs text-muted">
-          <span class="font-mono">{{ job.model }}</span>
+          {{
+            job.brainLabel && job.brainLabel !== job.model
+              ? t('Cerebro: {brain} ({model})', { brain: job.brainLabel, model: job.model })
+              : t('Cerebro: {brain}', { brain: job.model })
+          }}
           <template v-if="tokens"> · {{ tokens }}</template>
         </p>
       </div>
@@ -458,9 +462,7 @@ const sectionTitle = 'mb-1 text-xs font-medium text-muted'
       v-model:open="confirmReject"
       :title="targets ? t('¿Rechazar los archivos elegidos?') : t('¿Rechazar el encargo?')"
       :description="
-        t(
-          'Los archivos vuelven a como estaban antes del encargo y los que creó el Delineante se borran.'
-        )
+        t('Los archivos vuelven a como estaban antes del encargo y los que creó Paula se borran.')
       "
       :confirm-label="t('Rechazar')"
       danger

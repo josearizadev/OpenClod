@@ -1,18 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { PAULA_NAME } from '../../../../shared/local-ai'
 import { pillView } from '../../lib/delineante'
 import { useDelineanteStore } from '../../stores/delineante'
-import DelineanteAvatar from './DelineanteAvatar.vue'
+import PaulaAvatar from './PaulaAvatar.vue'
 
 /**
- * Píldora del Delineante en la cabecera: sin configurar, sin servidor, libre, trabajando (con la
- * cola) o encargos por revisar. Abre y cierra su panel; sin perfil lleva a Ajustes → IA local.
- * En cabeceras estrechas queda el avatar con la insignia.
+ * Píldora de Paula en la cabecera: sin cerebro, sin servidor, lista, encendiendo, cargando,
+ * trabajando (con la cola) o encargos por revisar. Abre y cierra su panel; sin cerebro lleva a
+ * Ajustes → Paula. En cabeceras estrechas queda el avatar con la insignia.
  */
 const delineante = useDelineanteStore()
 
-const view = computed(() => pillView(delineante.status, PAULA_NAME))
+const view = computed(() => pillView(delineante.status))
 
 function onClick(): void {
   if (delineante.status?.state === 'unconfigured' && !delineante.panelOpen) {
@@ -36,11 +35,11 @@ function onClick(): void {
     @click="onClick"
   >
     <span class="relative inline-flex">
-      <DelineanteAvatar :size="22" />
+      <PaulaAvatar :size="22" />
       <span
         v-if="view.dot"
         class="absolute -right-0.5 -bottom-0.5 size-2 rounded-full ring-2 ring-bg"
-        :class="view.dot === 'working' ? 'pill-working bg-delineante' : 'bg-muted'"
+        :class="view.dot === 'working' ? 'pill-working bg-paula' : 'bg-muted'"
         aria-hidden="true"
       />
     </span>
@@ -49,7 +48,7 @@ function onClick(): void {
     }}</span>
     <span
       v-if="view.badge !== null"
-      class="min-w-4 rounded-full bg-delineante-soft px-1 text-center text-[11px] leading-4 font-medium text-delineante tabular-nums"
+      class="min-w-4 rounded-full bg-paula-soft px-1 text-center text-[11px] leading-4 font-medium text-paula tabular-nums"
       :class="delineante.status?.state === 'review' ? '@3xl:hidden' : ''"
       aria-hidden="true"
       >{{ view.badge }}</span

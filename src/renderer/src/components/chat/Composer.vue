@@ -27,8 +27,10 @@ import ModelPicker from './ModelPicker.vue'
 import MentionMenu, { type LocalEntry } from './MentionMenu.vue'
 import SlashMenu from './SlashMenu.vue'
 import Expand from '../ui/Expand.vue'
-import DelineanteAvatar from '../delineante/DelineanteAvatar.vue'
+import BrainPicker from '../delineante/BrainPicker.vue'
+import PaulaAvatar from '../delineante/PaulaAvatar.vue'
 import { useDelineanteStore } from '../../stores/delineante'
+import { usePaulaStore } from '../../stores/paula'
 
 /**
  * Compositor del chat: textarea autoexpandible, selectores de modo y
@@ -37,7 +39,7 @@ import { useDelineanteStore } from '../../stores/delineante'
  * Adjuntos: clip, pegar y soltar; se envían con el mensaje. `@ruta` menciona un archivo
  * como en la terminal: va tal cual en el texto y Claude Code lo lee. Las citas («Citar» en el
  * menú contextual) van como bloques `> …` delante del texto. Un mensaje que empieza por `@local` es
- * un encargo al Delineante: no va a Claude, sale por `delegate`.
+ * un encargo a Paula: no va a Claude, sale por `delegate`.
  */
 const props = defineProps<{
   /** Claude está trabajando: aparece detener y enviar encola. */
@@ -56,7 +58,7 @@ const props = defineProps<{
   mentions?: MentionTarget | null
   /** Sesión de incógnito: borde discontinuo a la vista. */
   incognito?: boolean
-  /** Encargos al Delineante con `@local`; sin esto no se ofrecen (incógnito, «Mi PC»). */
+  /** Encargos a Paula con `@local`; sin esto no se ofrecen (incógnito, «Mi PC»). */
   local?: LocalCompose | null
   /** Compositor de encargos: todo lo escrito es un encargo, sin `@local` delante. */
   jobOnly?: boolean
@@ -75,15 +77,18 @@ const attachments = defineModel<ChatAttachment[]>('attachments', { default: () =
 const quotes = defineModel<Quote[]>('quotes', { default: () => [] })
 const textarea = useTemplateRef<HTMLTextAreaElement>('textarea')
 
-// --- Encargo al Delineante ----------------------------------------------------------
+// --- Encargo a Paula ----------------------------------------------------------------
 const delineante = useDelineanteStore()
+const paula = usePaulaStore()
+/** Cerebro elegido en el chip; `null` = el de por defecto (el último usado). */
+const brainId = ref<string | null>(null)
 const templateNames = computed(() => props.local?.templates.map((tpl) => tpl.name) ?? [])
 /** El texto es un encargo: su plantilla y su petición. */
 const job = computed(() =>
   props.local ? parseLocal(text.value, templateNames.value, props.jobOnly) : null
 )
 const configured = computed(() => delineante.status?.state !== 'unconfigured')
-/** El Delineante solo lee texto: con imágenes no se puede encargar. */
+/** Paula solo lee texto: con imágenes no se puede encargar. */
 const jobImages = computed(() => job.value !== null && imageCount(attachments.value) > 0)
 
 const canSend = computed(() => {
@@ -197,14 +202,14 @@ const mentionDismissed = ref<string | null>(null)
 const mentionEntries = computed(() =>
   mention.value && mentionDismissed.value !== text.value ? mentionItems.value : []
 )
-/** `@` al principio del mensaje con lo escrito como prefijo de `local`: el Delineante, arriba. */
+/** `@` al principio del mensaje con lo escrito como prefijo de `local`: Paula, arriba. */
 const localEntries = computed<LocalEntry[]>(() => {
   const current = mention.value
   if (!props.local || props.jobOnly || !current || current.start !== 0) return []
   if (mentionDismissed.value === text.value) return []
   if (!'local'.startsWith(current.query.toLowerCase())) return []
   return [
-    { template: null, description: t('Encargar al Delineante') },
+    { template: null, description: t('Encargar a Paula') },
     ...props.local.templates.map((tpl) => ({ template: tpl.name, description: tpl.description }))
   ]
 })
@@ -249,7 +254,7 @@ function pickLocal(entry: LocalEntry): void {
   insertMention(entry.template ? `@local ${entry.template} ` : '@local ')
 }
 
-/** Elige por posición en el menú: primero las entradas del Delineante y luego los archivos. */
+/** Elige por posición en el menú: primero las entradas de Paula y luego los archivos. */
 function pickMenu(index: number): void {
   const local = localEntries.value
   const entry = local[index]
@@ -349,7 +354,9 @@ function delegate(typed: string): void {
           assistant: t('Claude escribió:')
         })
       : parsed.request
+  const brain = paula.brains.find((b) => b.id === brainId.value) ?? paula.defaultBrain
   emit('delegate', {
+    ...(brain ? { brainId: brain.id } : {}),
     template: parsed.template,
     request,
     mentions: extractMentions(parsed.request),
@@ -414,26 +421,29 @@ defineExpose({ focus, textarea })
       <Expand>
         <div v-if="job" class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 px-1 text-sm">
           <span
-            class="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-delineante-soft py-0.5 pr-2.5 pl-0.5 font-medium text-delineante"
+            class="inline-flex min-w-0 items-center gap-1.5 rounded-full bg-paula-soft py-0.5 pr-2.5 pl-0.5 font-medium text-paula"
           >
-            <DelineanteAvatar :size="20" />
+            <PaulaAvatar :size="20" />
             <span class="truncate">{{
               job.template
-                ? t('Encargo al Delineante · {template}', { template: job.template })
-                : t('Encargo al Delineante')
+                ? t('Encargo a Paula · {template}', { template: job.template })
+                : t('Encargo a Paula')
             }}</span>
           </span>
           <template v-if="!configured">
-            <span class="text-muted">{{ t('Sin perfil de conexión.') }}</span>
+            <span class="text-muted">{{ t('Paula aún no tiene cerebro.') }}</span>
             <button
               type="button"
               class="rounded-item px-1 font-medium text-accent-text hover:text-accent-hover"
               @click="delineante.openSettings()"
             >
-              {{ t('Configurar IA local') }}
+              {{ t('Ir a Ajustes → Paula') }}
             </button>
           </template>
-          <span v-else class="text-xs text-muted">{{ t('No se envía a Claude') }}</span>
+          <template v-else>
+            <BrainPicker v-model="brainId" />
+            <span class="text-xs text-muted">{{ t('No se envía a Claude') }}</span>
+          </template>
         </div>
       </Expand>
       <Expand>
@@ -458,7 +468,7 @@ defineExpose({ focus, textarea })
       </Expand>
       <p v-if="attachError" class="px-1 text-sm text-danger" role="alert">{{ attachError }}</p>
       <p v-if="jobImages" class="px-1 text-sm text-danger" role="alert">
-        {{ t('El Delineante no lee imágenes: quítalas para hacer el encargo.') }}
+        {{ t('Paula no lee imágenes: quítalas para hacer el encargo.') }}
       </p>
       <!-- `field-sizing: content` crece con el texto (1 → 12 líneas) sin medir en JS. -->
       <textarea
@@ -509,13 +519,13 @@ defineExpose({ focus, textarea })
           <button
             v-if="job"
             type="button"
-            :title="t('Encargar al Delineante (Enter): no se envía a Claude')"
+            :title="t('Encargar a Paula (Enter): no se envía a Claude')"
             :disabled="!canSend"
-            class="inline-flex h-8 items-center gap-1.5 rounded-item bg-delineante px-3 text-sm font-medium text-on-delineante transition-opacity duration-150 hover:opacity-90 disabled:opacity-40"
+            class="inline-flex h-8 items-center gap-1.5 rounded-item bg-paula px-3 text-sm font-medium text-on-paula transition-opacity duration-150 hover:opacity-90 disabled:opacity-40"
             @click="send(false)"
           >
             <ArrowUp :size="16" :stroke-width="2" aria-hidden="true" />
-            {{ t('Encargar') }}
+            {{ t('Encargar a Paula') }}
           </button>
           <button
             v-else

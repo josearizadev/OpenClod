@@ -39,30 +39,35 @@ function status(patch: Partial<DelineanteStatus> = {}): DelineanteStatus {
 }
 
 describe('pillView', () => {
-  it('los cinco estados', () => {
-    expect(pillView(status({ state: 'unconfigured' }), 'Delineante')).toMatchObject({
-      text: 'Delineante',
+  it('los estados de Paula', () => {
+    expect(pillView(status({ state: 'unconfigured' }))).toMatchObject({
+      text: 'Paula sin cerebro',
       muted: true,
       dot: null
     })
-    expect(pillView(status({ state: 'unavailable' }), 'D')).toMatchObject({
+    expect(pillView(status({ state: 'unavailable' }))).toMatchObject({
       text: 'Sin servidor',
       dot: 'offline'
     })
-    expect(pillView(status(), 'D')).toMatchObject({ text: null, dot: null, badge: null })
-    expect(pillView(status({ state: 'working', queued: 2 }), 'D')).toMatchObject({
-      text: 'Trabajando · 2 en cola',
+    expect(pillView(status())).toMatchObject({ text: 'Paula · Lista', dot: null, badge: null })
+    expect(pillView(status({ state: 'starting', label: 'LM Studio' }))).toMatchObject({
+      text: 'Encendiendo LM Studio…',
       dot: 'working'
     })
-    expect(pillView(status({ state: 'working' }), 'D').text).toBe('Trabajando')
-    expect(pillView(status({ state: 'review', review: 3 }), 'D')).toMatchObject({
+    expect(pillView(status({ state: 'loading', label: 'Coder' })).text).toBe('Cargando Coder…')
+    expect(pillView(status({ state: 'working', queued: 2 }))).toMatchObject({
+      text: 'Paula trabajando · 2 en cola',
+      dot: 'working'
+    })
+    expect(pillView(status({ state: 'working' })).text).toBe('Paula trabajando')
+    expect(pillView(status({ state: 'review', review: 3 }))).toMatchObject({
       text: '3 por revisar',
       badge: 3
     })
   })
 
   it('trabajando con encargos por revisar lleva la insignia', () => {
-    const view = pillView(status({ state: 'working', review: 1 }), 'D')
+    const view = pillView(status({ state: 'working', review: 1 }))
     expect(view.badge).toBe(1)
     expect(view.aria).toContain('1 por revisar')
   })
@@ -79,6 +84,13 @@ describe('textos de los pasos', () => {
     expect(phaseLabel({ phase: 'working', round: { kind: 'correction', n: 1, retries: 2 } })).toBe(
       'Trabajando · corrección 1'
     )
+  })
+
+  it('encender y cargar, con el servidor o el cerebro', () => {
+    const round = { kind: 'initial', n: 0, retries: 2 } as const
+    expect(phaseLabel({ phase: 'starting', round }, 'LM Studio')).toBe('Encendiendo LM Studio…')
+    expect(phaseLabel({ phase: 'loading', round }, 'Coder')).toBe('Cargando Coder…')
+    expect(phaseLabel({ phase: 'blocked', round })).toBe('Preparando')
   })
 
   it('último paso', () => {
