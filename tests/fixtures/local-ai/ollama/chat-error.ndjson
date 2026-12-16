@@ -1,0 +1,2 @@
+{"model":"qwen3:14b","created_at":"2026-12-16T17:32:00.000Z","message":{"role":"assistant","content":"Vale"},"done":false}
+{"error":"model requires more system memory (14.2 GiB) than is available (9.8 GiB)"}

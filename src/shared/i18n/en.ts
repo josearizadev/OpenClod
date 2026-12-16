@@ -85,6 +85,13 @@ export const en = {
   'LM Studio no ha podido cargar el modelo: {detail}':
     "LM Studio couldn't load the model: {detail}",
   'El nombre del modelo no es válido.': "The model name isn't valid.",
+  'Ollama no está instalado en este equipo.': "Ollama isn't installed on this computer.",
+  'Ollama no ha arrancado. Ábrelo a mano una vez y pulsa Reintentar.':
+    "Ollama didn't start. Open it by hand once and press Retry.",
+  'Ollama no ha respondido al cargar el modelo.': "Ollama didn't respond while loading the model.",
+  'Ollama no ha podido cargar el modelo: {detail}': "Ollama couldn't load the model: {detail}",
+  '{name} no responde. Enciéndelo a mano y pulsa Reintentar.':
+    "{name} isn't responding. Start it by hand and press Retry.",
   'Sin probar': 'Not tested',
   'Servidor accesible · {n} modelos': 'Server reachable · {n} models',
   'El servidor no está encendido o el puerto no es ese.':

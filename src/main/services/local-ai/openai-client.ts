@@ -68,6 +68,10 @@ export interface ChatRequest {
   tools?: ToolDefinition[]
   temperature?: number
   maxTokens?: number
+  /** Memoria de trabajo con la que cargar el modelo (solo Ollama; `chatStream` lo ignora). */
+  numCtx?: number
+  /** Cuánto mantenerlo cargado tras la petición: `"10m"` o `-1` (solo Ollama). */
+  keepAlive?: string | number
 }
 
 export interface ChatOptions {
@@ -89,7 +93,7 @@ export interface ChatResponse {
 
 const MODELS_TIMEOUT_MS = 3000
 /** Tope de lo que se acepta de una respuesta. */
-const MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+export const MAX_RESPONSE_BYTES = 2 * 1024 * 1024
 const MAX_DETAIL = 300
 
 function url(endpoint: Endpoint, path: string): string {
@@ -103,7 +107,7 @@ function headers(endpoint: Endpoint, json: boolean): Record<string, string> {
   return result
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
+export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
@@ -113,7 +117,7 @@ function short(text: string): string {
 }
 
 /** Mensaje de error del cuerpo (`{ error: "…" }` o `{ error: { message } }`) o el texto tal cual. */
-function errorDetail(body: string): string | undefined {
+export function errorDetail(body: string): string | undefined {
   try {
     const json: unknown = JSON.parse(body)
     if (isRecord(json)) {
@@ -132,7 +136,7 @@ function errorDetail(body: string): string | undefined {
  * Controla el tiempo sin datos y la señal de quien llama. `touch()` reinicia la cuenta; `reason`
  * dice por qué se abortó.
  */
-function watchdog(
+export function watchdog(
   idleMs: number,
   outer?: AbortSignal
 ): {
@@ -168,7 +172,7 @@ function watchdog(
   }
 }
 
-function fetchFailure(error: unknown, reason: 'timeout' | 'aborted' | null): ClientError {
+export function fetchFailure(error: unknown, reason: 'timeout' | 'aborted' | null): ClientError {
   if (reason) return { code: reason }
   const cause = error instanceof Error && isRecord(error.cause) ? error.cause : null
   const code = cause && typeof cause.code === 'string' ? cause.code : null
@@ -291,7 +295,7 @@ function applyChunk(
   return null
 }
 
-function parseArgs(raw: string): { args: unknown; argsError: string | null } {
+export function parseArgs(raw: string): { args: unknown; argsError: string | null } {
   if (!raw.trim()) return { args: {}, argsError: null }
   try {
     const args: unknown = JSON.parse(raw)
