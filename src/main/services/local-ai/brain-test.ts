@@ -134,16 +134,17 @@ export async function testBrain(
     allowFreeForeign: deps.allowFreeForeign
   })
   if (!prepared.ok) {
-    push(
-      'load',
-      'fail',
-      null,
-      'blocked' in prepared
-        ? t('Hay otro modelo ocupando la gráfica ({name}). ¿Lo libero?', {
-            name: prepared.blocked.join(', ')
-          })
-        : prepared.error
-    )
+    if ('blocked' in prepared) {
+      steps.push({
+        key: 'load',
+        status: 'fail',
+        ms: null,
+        message: t('Hay otro modelo ocupando la gráfica ({name}). ¿Lo libero?', {
+          name: prepared.blocked.join(', ')
+        }),
+        blocked: prepared.blocked
+      })
+    } else push('load', 'fail', null, prepared.error)
     return result()
   }
   const loadMs = now() - started

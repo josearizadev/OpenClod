@@ -116,6 +116,7 @@ describe('testBrain', () => {
     expect(steps[1]?.message).toBe(
       'Hay otro modelo ocupando la gráfica (Qwen3 Coder 30B). ¿Lo libero?'
     )
+    expect(steps[1]?.blocked).toEqual(['Qwen3 Coder 30B'])
 
     await testBrain(BRAIN, runtime, { allowFreeForeign: true })
     expect(runtime.allowFree).toEqual([undefined, true])

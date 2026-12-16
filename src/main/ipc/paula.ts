@@ -11,6 +11,7 @@ import type { AppStore } from '../services/app-store'
 import type { BrainRuntime } from '../services/local-ai/brain-runtime'
 import { testBrain, toolsVerdict } from '../services/local-ai/brain-test'
 import { DelineanteError } from '../services/local-ai/config'
+import type { MachineMemory } from '../services/local-ai/machine'
 import {
   deleteBrain,
   deleteServer,
@@ -39,6 +40,7 @@ export interface PaulaIpcDeps {
   store: AppStore
   secrets: Secrets
   runtime: BrainRuntime
+  machine: () => Promise<MachineMemory>
   /** Lo que dice el servidor de si el modelo usa herramientas; `null` si no lo dice. */
   toolsHint: (server: ServerId, model: string) => Promise<boolean | null>
   /** Cambiaron los cerebros o los servidores: recalcula la píldora. */
@@ -67,14 +69,15 @@ export function registerPaulaIpc(deps: PaulaIpcDeps): void {
     })
     const tools = toolsVerdict(steps)
     logger.info('local-ai', `Cerebro probado: ${tools ?? 'sin terminar'}`)
-    if (tools && store.get().localAi.brains.some((b) => b.id === brain.id)) {
-      save(setBrainTools(store.get().localAi, brain.id, tools))
-      emitPaulaEvent('paula:brainTested', { id: brain.id, tools, steps })
-    }
+    if (!store.get().localAi.brains.some((b) => b.id === brain.id)) return steps
+    if (tools) save(setBrainTools(store.get().localAi, brain.id, tools))
+    // También sin veredicto: el diálogo que espera la prueba al guardar enseña dónde falló.
+    emitPaulaEvent('paula:brainTested', { id: brain.id, tools, steps })
     return steps
   }
 
-  handle('paula:get', (): PaulaConfig => {
+  handle('paula:get', async (): Promise<PaulaConfig> => {
+    const { vramBytes } = await deps.machine()
     const { paula, brains, servers, lastBrainId, idleUnloadMin } = store.get().localAi
     // `hasKey` según lo que hay de verdad en `keys.json`.
     return {
@@ -87,7 +90,8 @@ export function registerPaulaIpc(deps: PaulaIpcDeps): void {
       },
       lastBrainId,
       idleUnloadMin,
-      safeStorage: secrets.available()
+      safeStorage: secrets.available(),
+      gpuMeasured: vramBytes !== null
     }
   })
 

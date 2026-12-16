@@ -58,6 +58,14 @@ export const usePaulaStore = defineStore('paula', () => {
       null
   )
 
+  /** Lo que se está haciendo ahora («Encendiendo LM Studio…», «Cargando Coder…»), o `null`. */
+  const activity = computed<string | null>(() => {
+    const now = progress.value
+    if (now?.phase === 'starting') return t('Encendiendo {server}…', { server: now.label })
+    if (now?.phase === 'loading') return t('Cargando {brain}…', { brain: now.label })
+    return null
+  })
+
   function brainLabel(id: string): string | null {
     const brain = brains.value.find((b) => b.id === id)
     return brain ? labelOf(brain) : null
@@ -181,6 +189,7 @@ export const usePaulaStore = defineStore('paula', () => {
     models,
     fits,
     progress,
+    activity,
     tests,
     brains,
     defaultBrain,

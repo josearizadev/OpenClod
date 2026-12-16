@@ -871,6 +871,7 @@ app.whenReady().then(() => {
     store,
     secrets,
     runtime,
+    machine: machineMemory,
     toolsHint: async (server, model) => {
       const adapter = serverAdapters().find((a) => a.id === server)
       const models = adapter ? await adapter.listModels() : []

@@ -276,6 +276,8 @@ export interface BrainTestStep {
   ms: number | null
   /** Texto traducido para el usuario. */
   message: string
+  /** Paso `load` que falló porque otros modelos ocupan la gráfica: ofrece liberarlos. */
+  blocked?: string[]
 }
 
 /* ── Encargos (en `userData/delineante/`, no en `state.json`) ── */
@@ -592,6 +594,8 @@ export interface PaulaConfig {
   idleUnloadMin: IdleUnloadMinutes
   /** Se pueden guardar claves cifradas. */
   safeStorage: boolean
+  /** Se pudo medir la memoria de la gráfica; si no, «¿cabe?» solo cuenta con la RAM. */
+  gpuMeasured: boolean
 }
 
 export const ServersInputSchema = z.object({ refresh: z.boolean().optional() }).strict()
@@ -640,6 +644,7 @@ export const FreeMemoryInputSchema = z.object({ jobId: IdSchema, free: z.boolean
 /** Resultado de «Probar» que llega por `paula:brainTested`. */
 export interface BrainTested {
   id: string
-  tools: 'ok' | 'failed'
+  /** `null` = no se llegó a probar si usa herramientas (falló antes). */
+  tools: 'ok' | 'failed' | null
   steps: BrainTestStep[]
 }

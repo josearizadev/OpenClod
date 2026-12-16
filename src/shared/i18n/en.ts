@@ -136,6 +136,100 @@ export const en = {
     "This brain can't work as Paula: it doesn't know how to work with files.",
   'Como mucho, {n} cerebros.': 'At most {n} brains.',
   'Como mucho, {n} servidores compatibles.': 'At most {n} compatible servers.',
+  'Paula necesita LM Studio u Ollama, y no encuentro ninguno en este equipo.':
+    "Paula needs LM Studio or Ollama, and I can't find either on this computer.",
+  'Descargar {name}': 'Download {name}',
+  'Instala uno, ábrelo una vez y vuelve aquí: OpenClod hará el resto.':
+    'Install one, open it once and come back: OpenClod will do the rest.',
+  'Esta versión no tiene lo que OpenClod necesita.':
+    "This version doesn't have what OpenClod needs.",
+  'Liberar ahora': 'Free now',
+  'No he podido medir la gráfica: «¿Cabe?» solo cuenta con la memoria del equipo y todo saldrá como lento.':
+    "I couldn't measure the graphics card: “Does it fit?” only counts the computer's memory and everything will show as slow.",
+  'Cabe bien': 'Fits well',
+  'Cabe pero irá lento': 'Fits but will be slow',
+  'No cabe': "Doesn't fit",
+  'No sé si cabe': 'Not sure if it fits',
+  'Cabe entero en la gráfica: irá rápido.':
+    'It fits entirely on the graphics card: it will be fast.',
+  'Solo cabe repartido entre la gráfica y la memoria del equipo.':
+    "It only fits split between the graphics card and the computer's memory.",
+  'No cabe en este equipo: irá muy lento o no cargará.':
+    "It doesn't fit on this computer: it will be very slow or won't load.",
+  'El servidor no da datos para calcularlo.': "The server doesn't give data to work it out.",
+  'Añadir cerebro': 'Add brain',
+  'Editar cerebro': 'Edit brain',
+  'Probar {name}': 'Test {name}',
+  Probar: 'Test',
+  '¿Eliminar el cerebro «{name}»?': 'Delete the brain “{name}”?',
+  'El modelo sigue en tu equipo; solo se quita de Paula.':
+    'The model stays on your computer; it is only removed from Paula.',
+  'Elige uno de los modelos que ya tienes y ponle un apodo.':
+    'Pick one of the models you already have and give it a nickname.',
+  'Buscar por nombre': 'Search by name',
+  'Ningún modelo coincide.': 'No model matches.',
+  'No hay modelos en {server}.': 'There are no models in {server}.',
+  'Puede que no sepa trabajar con archivos': 'It may not know how to work with files',
+  'No cabe: irá muy lento o no cargará. Puedes guardarlo igualmente.':
+    "It doesn't fit: it will be very slow or won't load. You can save it anyway.",
+  'Al guardarlo, OpenClod comprobará si sabe trabajar con archivos. Si no, quedará marcado «No sirve para Paula».':
+    "When you save it, OpenClod will check whether it knows how to work with files. If not, it will be marked “Can't work as Paula”.",
+  'Instala LM Studio u Ollama para añadir cerebros.': 'Install LM Studio or Ollama to add brains.',
+  Apodo: 'Nickname',
+  'Etiqueta (opcional)': 'Label (optional)',
+  Coder: 'Coder',
+  'Se verá así: {label}': 'It will look like this: {label}',
+  'Límite de respuesta (tokens)': 'Response limit (tokens)',
+  'Tiempo de espera (s)': 'Wait time (s)',
+  'El tiempo de espera cuenta mientras el servidor no envía nada.':
+    'The wait time counts while the server sends nothing.',
+  'Ponle un apodo de 1 a 30 caracteres.': 'Give it a nickname of 1 to 30 characters.',
+  'La etiqueta tiene como mucho 30 caracteres.': 'The label has at most 30 characters.',
+  'Elige un modelo de la lista.': 'Pick a model from the list.',
+  'El límite de respuesta va de 256 a 65536 tokens.':
+    'The response limit goes from 256 to 65536 tokens.',
+  'El tiempo de espera va de 10 a 1800 segundos.': 'The wait time goes from 10 to 1800 seconds.',
+  'Revisa los datos del cerebro.': "Check the brain's details.",
+  'Comprobando que sabe trabajar con archivos: el servidor dice que puede que no sepa.':
+    'Checking that it knows how to work with files: the server says it might not.',
+  'Seguir en segundo plano': 'Continue in the background',
+  'Cerebro cargado': 'Brain loaded',
+  'Trabajo con archivos': 'Working with files',
+  'Probando el cerebro… Cargarlo puede tardar un poco.':
+    'Testing the brain… Loading it may take a while.',
+  'Liberar y reintentar': 'Free it and retry',
+  'Sabe trabajar con archivos.': 'It knows how to work with files.',
+  'No sirve para Paula: no sabe trabajar con archivos.':
+    "Can't work as Paula: it doesn't know how to work with files.",
+  'Encendiendo {server}…': 'Starting {server}…',
+  'Cargando {brain}…': 'Loading {brain}…',
+  'Liberar la gráfica tras': 'Free the graphics card after',
+  'Tiempo sin encargos tras el que el cerebro deja libre la gráfica, aunque cierres OpenClod.':
+    'Time without jobs after which the brain frees the graphics card, even if you close OpenClod.',
+  'No liberar': 'Never',
+  '{n} min': '{n} min',
+  '1 h': '1 h',
+  'Instrucciones de Paula': "Paula's instructions",
+  'Carpetas donde puede escribir': 'Folders she can write to',
+  'En los encargos sin plantilla o con una que no fije las suyas. Puede leer todo el proyecto.':
+    "In jobs without a template, or with one that doesn't set its own. She can read the whole project.",
+  'Revisa los ajustes de Paula.': "Check Paula's settings.",
+  'Paula se llama así en homenaje a una delineante.': 'Paula is named in tribute to a draftswoman.',
+  Servidores: 'Servers',
+  'Otros servidores compatibles': 'Other compatible servers',
+  'Servidores compatibles con la API de OpenAI (llama.cpp, vLLM…). OpenClod no los enciende ni carga sus modelos, y no informan de su contexto: escríbelo a mano.':
+    "Servers compatible with the OpenAI API (llama.cpp, vLLM…). OpenClod doesn't start them or load their models, and they don't report their context: type it in.",
+  'Servidor compatible': 'Compatible server',
+  'Ponle un nombre al servidor.': 'Give the server a name.',
+  'Esta dirección no es de este equipo: el código del proyecto que lea Paula saldrá hacia ese servidor.':
+    "This address isn't on this computer: the project code Paula reads will be sent to that server.",
+  'Restaurar valores por defecto': 'Restore defaults',
+  '¿Restaurar los valores por defecto?': 'Restore the defaults?',
+  'Pasos, archivos y reintentos vuelven a los de serie, y LM Studio y Ollama a su dirección de serie. Las claves y los otros servidores no cambian.':
+    "Steps, files and retries go back to their defaults, and LM Studio and Ollama to their default address. Keys and other servers don't change.",
+  '¿Eliminar el servidor «{name}»?': 'Delete the server “{name}”?',
+  'Se borran también sus {n} cerebros y su clave guardada.':
+    'Its {n} brains and its saved key are deleted too.',
   'Falta la ruta del archivo.': 'The file path is missing.',
   'La ruta no es válida.': 'The path is not valid.',
   '{path} puede tener secretos: no se permite.': '{path} may contain secrets: not allowed.',
@@ -417,68 +511,46 @@ export const en = {
   'Añadir carpeta a {name}': 'Add folder to {name}',
   'Cada lectura, búsqueda o edición cuenta como un paso.':
     'Each read, search or edit counts as one step.',
-  'Carpetas permitidas': 'Allowed folders',
   'Clave (opcional)': 'Key (optional)',
   'Clave guardada': 'Key saved',
   Clave: 'Key',
   'Con aviso': 'With a warning',
-  'Confirma que el código del proyecto puede salir de este equipo.':
-    "Confirm that the project's code may leave this computer.",
   'Contexto (tokens)': 'Context (tokens)',
   Correcto: 'Passed',
   Dirección: 'Address',
-  'Dónde puede escribir en los encargos sin plantilla o con una que no fije las suyas. Puede leer todo el proyecto.':
-    "Where it may write in jobs without a template, or with one that doesn't set its own. It can read the whole project.",
   'El contexto va de 4096 a 1048576 tokens.': 'Context goes from 4096 to 1048576 tokens.',
-  'El servidor no responde o no tiene modelos: puedes escribirlo a mano.':
-    "The server isn't answering or has no models: you can type it in.",
-  'El tiempo máximo cuenta mientras el servidor no envía nada.':
-    'The time limit counts while the server sends nothing.',
-  'El tiempo máximo va de 10 a 1800 segundos.': 'The time limit goes from 10 to 1800 seconds.',
-  'Elige de la lista o escribe su nombre': 'Pick from the list or type its name',
-  'Elige o escribe un modelo.': 'Pick or type a model.',
   'Entiendo que el código saldrá de este equipo': 'I understand the code will leave this computer',
   'Escribe una carpeta del proyecto, relativa y sin «..» (p. ej. src/api).':
     'Enter a relative folder inside the project, without “..” (e.g. src/api).',
-  'Esta dirección no es de este equipo: el código del proyecto que lea el Delineante saldrá hacia ese servidor.':
-    "This address isn't on this computer: the project code the Drafter reads will be sent to that server.",
   'Este equipo no permite guardar claves cifradas, así que no se guardará ninguna. Los servidores locales no suelen necesitarla.':
     "This computer can't store encrypted keys, so none will be saved. Local servers usually don't need one.",
   Falla: 'Failed',
   'IA local': 'Local AI',
-  'La clave guardada se quitará al guardar.': 'The saved key will be removed when you save.',
   'La dirección no es válida: por ejemplo, http://localhost:1234.':
     "The address isn't valid: for example, http://localhost:1234.",
   'La temperatura va de 0 a 2.': 'Temperature goes from 0 to 2.',
   'Las instrucciones pasan de 8000 caracteres.': 'The instructions are over 8000 characters.',
-  'Llamada a herramienta': 'Tool call',
   'Los archivos van de 1 a 200.': 'Files go from 1 to 200.',
   'Los pasos van de 5 a 200.': 'Steps go from 5 to 200.',
   'Los reintentos van de 0 a 3.': 'Retries go from 0 to 3.',
-  'Los tokens de salida van de 256 a 65536.': 'Output tokens go from 256 to 65536.',
   'Normas para todos los encargos, en Markdown: convenciones, estilo, qué no tocar. Cada proyecto añade las de sus plantillas.':
     'Rules for every job, in Markdown: conventions, style, what not to touch. Each project adds those of its templates.',
   Nuevo: 'New',
   'Pasos por encargo': 'Steps per job',
   'Pidiendo los modelos al servidor…': 'Asking the server for its models…',
-  'Ponle un nombre de 1 a 40 caracteres.': 'Give it a name of 1 to 40 characters.',
   'Por ejemplo: usa TypeScript estricto y sigue el estilo de los archivos vecinos.':
     'For example: use strict TypeScript and follow the style of nearby files.',
   Reintentos: 'Retries',
   'Respuesta corta': 'Short reply',
   'Se borra también su clave guardada.': 'Its saved key is deleted too.',
   'Servidor accesible': 'Server reachable',
-  'Servidor fuera de este equipo': 'Server outside this computer',
   'Sin carpetas: no podrá escribir en ninguna.': "No folders: it won't be able to write anywhere.",
   'Solo si el servidor la pide': 'Only if the server asks for one',
   Temperatura: 'Temperature',
   'Tiempo máximo (s)': 'Time limit (s)',
-  'Tokens de salida': 'Output tokens',
   'Veces que vuelve a intentarlo si fallan las comprobaciones.':
     'Times it tries again if the checks fail.',
   'Volver a pedir los modelos': 'Ask for the models again',
-  '{n} modelos en el servidor.': '{n} models on the server.',
-  '{n} modelos': '{n} models',
   'No se pudo eliminar: {error}': "Couldn't delete: {error}",
   'No se pudo probar: {error}': "Couldn't test: {error}",
   'No se pudo liberar: {error}': "Couldn't free it: {error}",
