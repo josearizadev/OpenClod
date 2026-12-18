@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { t } from '../../i18n'
 import {
-  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -23,6 +22,15 @@ defineProps<{
 }>()
 
 const emit = defineEmits<{ confirm: [] }>()
+
+/**
+ * Primero se confirma y después se cierra: quien usa el diálogo suele limpiar su estado al
+ * cerrarse, y si se cerrase antes la confirmación ya no sabría sobre qué actuar.
+ */
+function confirm(): void {
+  emit('confirm')
+  open.value = false
+}
 </script>
 
 <template>
@@ -40,15 +48,16 @@ const emit = defineEmits<{ confirm: [] }>()
           >
             {{ t('Cancelar') }}
           </AlertDialogCancel>
-          <AlertDialogAction
+          <button
+            type="button"
             :class="[
               'h-8 rounded-item px-3 text-on-accent transition-colors duration-150',
               danger ? 'bg-danger hover:opacity-90' : 'btn-primary bg-accent hover:bg-accent-hover'
             ]"
-            @click="emit('confirm')"
+            @click="confirm"
           >
             {{ confirmLabel }}
-          </AlertDialogAction>
+          </button>
         </div>
       </AlertDialogContent>
     </AlertDialogPortal>
