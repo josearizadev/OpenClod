@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createAppStore } from '../../src/main/services/app-store'
 import {
+  PAULA_AVAILABLE,
+  paulaActive,
   BrainSchema,
   CheckCommandSchema,
   DEFAULT_BRAIN,
@@ -223,5 +225,13 @@ describe('state.json con la IA local', () => {
         projectPrefs: { [PROJECT]: { delineante: { otro: 1 } } }
       }).success
     ).toBe(false)
+  })
+})
+
+describe('paulaActive', () => {
+  it('Paula no está disponible: apagada aunque el ajuste diga que sí', () => {
+    expect(PAULA_AVAILABLE).toBe(false)
+    expect(paulaActive({ paula: { enabled: true } })).toBe(false)
+    expect(paulaActive({ paula: { enabled: false } })).toBe(false)
   })
 })

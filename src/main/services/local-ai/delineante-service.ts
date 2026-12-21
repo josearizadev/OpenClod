@@ -97,6 +97,8 @@ export interface DelineanteDeps {
   /** El servidor ha fallado: conviene volver a comprobarlo. */
   onServerError?: () => void
   isIncognito: (sessionId: string) => boolean
+  /** Paula puede trabajar; por defecto, lo que diga su ajuste. */
+  enabled?: () => boolean
   log: Pick<Logger, 'info' | 'warn' | 'error'>
   /** Bucle del agente; se sustituye en los tests. */
   agent?: (conversation: readonly ChatMessage[], options: AgentOptions) => Promise<AgentResult>
@@ -771,7 +773,8 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
     })
 
   function ensureEnabled(): void {
-    if (!deps.store.get().paula.enabled) {
+    const enabled = deps.enabled?.() ?? deps.store.get().paula.enabled
+    if (!enabled) {
       throw new DelineanteError('PAULA_DISABLED', t('Paula está desactivada. Actívala en Ajustes.'))
     }
   }

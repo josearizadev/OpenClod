@@ -1,6 +1,7 @@
 import type { SearchScope } from '../../../shared/search'
 import type { Language } from '../../../shared/i18n'
 import type { SddRole } from '../../../shared/spec'
+import { paulaActive } from '../../../shared/local-ai'
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
 import {
@@ -240,7 +241,7 @@ export const useUiStore = defineStore('ui', () => {
 
   /** Paula (IA local): oculta en toda la app mientras esté desactivada. */
   const paula = ref<Settings['paula']>({ enabled: false })
-  const paulaEnabled = computed(() => paula.value.enabled)
+  const paulaEnabled = computed(() => paulaActive({ paula: paula.value }))
   async function setPaulaEnabled(enabled: boolean): Promise<boolean> {
     const previous = paula.value
     paula.value = { enabled }

@@ -43,7 +43,7 @@ import { stripParentClaudeEnv } from './services/env'
 import { createFileMentions, listProjectFiles } from './services/file-mentions'
 import { emitDelineanteEvent, registerDelineanteIpc } from './ipc/delineante'
 import { emitPaulaEvent, registerPaulaIpc } from './ipc/paula'
-import type { ServerId, ServerInfo } from '../shared/local-ai'
+import { paulaActive, type ServerId, type ServerInfo } from '../shared/local-ai'
 import { createBrainRuntime } from './services/local-ai/brain-runtime'
 import { createDelineanteService } from './services/local-ai/delineante-service'
 import { createJobStore } from './services/local-ai/job-store'
@@ -523,7 +523,7 @@ app.whenReady().then(() => {
     brains: () => store.get().localAi.brains,
     label: serverLabel,
     log: logger,
-    enabled: () => store.get().paula.enabled,
+    enabled: () => paulaActive(store.get()),
     onServers: (servers) => {
       knownServers = servers
       emitPaulaEvent('paula:servers', servers)
@@ -552,6 +552,7 @@ app.whenReady().then(() => {
     notify: (job, agentName) => notifier.onJobDone(job, agentName),
     onServerError: () => void runtime.servers(true),
     isIncognito: (sessionId) => chat.snapshot(sessionId)?.incognito ?? false,
+    enabled: () => paulaActive(store.get()),
     log: logger
   })
   void delineante.init().catch((error) => logger.error('delineante', error))
@@ -710,7 +711,7 @@ app.whenReady().then(() => {
 
   hardenSession()
   /** Paula se activa o desactiva sin reiniciar: con trabajo pendiente, se para y se libera. */
-  let paulaOn = store.get().paula.enabled
+  let paulaOn = paulaActive(store.get())
   const onPaulaToggled = (enabled: boolean): void => {
     if (enabled === paulaOn) return
     paulaOn = enabled
@@ -741,7 +742,7 @@ app.whenReady().then(() => {
         tray = null
       }
       syncTray(settings.window.closeToTray)
-      onPaulaToggled(settings.paula.enabled)
+      onPaulaToggled(paulaActive(settings))
     }
   )
   registerAuthIpc(() =>

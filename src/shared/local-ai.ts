@@ -10,6 +10,17 @@ import { isSafeRelativeDir } from './spec'
 /** Nombre fijo de la IA local. */
 export const PAULA_NAME = 'Paula'
 
+/**
+ * Paula está disponible en esta versión. Con `false` queda apagada y oculta en toda la app, sin
+ * interruptor en Ajustes, aunque `state.json` la tenga activada; el código sigue ahí.
+ */
+export const PAULA_AVAILABLE = false
+
+/** Paula funciona: disponible en esta versión y activada en los ajustes. */
+export function paulaActive(settings: { paula: { enabled: boolean } }): boolean {
+  return PAULA_AVAILABLE && settings.paula.enabled
+}
+
 /** Carpeta relativa al proyecto, con `/` y sin `..`; `.` = todo el proyecto. */
 export const RelDirSchema = z
   .string()

@@ -6,6 +6,7 @@ import { useRoute } from 'vue-router'
 import type { TerminalShells } from '../../../shared/terminal'
 import type { Language } from '../../../shared/i18n'
 import type { NotificationSettings, ShellMenuStatus, SystemInfo } from '../../../shared/types'
+import { PAULA_AVAILABLE } from '../../../shared/local-ai'
 import PaulaSection from '../components/settings/PaulaSection.vue'
 import SettingRow from '../components/settings/SettingRow.vue'
 import SettingSwitch from '../components/settings/SettingSwitch.vue'
@@ -272,7 +273,7 @@ const section =
       </p>
     </section>
 
-    <PaulaSection />
+    <PaulaSection v-if="PAULA_AVAILABLE" />
 
     <section aria-labelledby="ajustes-terminal">
       <h2 id="ajustes-terminal" :class="sectionTitle">{{ t('Terminal') }}</h2>
