@@ -1933,5 +1933,14 @@ export const en = {
   'La carpeta de la spec no existe o no se puede leer. Sus sesiones siguen aquí.':
     "The spec folder doesn't exist or can't be read. Its sessions are still here.",
   'tasks.md no tiene tareas reconocibles.': 'tasks.md has no recognizable tasks.',
-  'Aún no hay tareas.': 'No tasks yet.'
+  'Aún no hay tareas.': 'No tasks yet.',
+  'Paula está desactivada.': 'Paula is turned off.',
+  'Paula está desactivada. Actívala en Ajustes.': 'Paula is turned off. Turn her on in Settings.',
+  'Activar Paula': 'Turn on Paula',
+  'IA local en tu equipo para hacer encargos sin gastar uso de Claude.':
+    'Local AI on your computer that handles jobs without using your Claude usage.',
+  '¿Desactivar Paula?': 'Turn off Paula?',
+  'Se parará el encargo en marcha y se vaciará la cola. Los encargos por revisar se conservan.':
+    'The running job will stop and the queue will be cleared. Jobs awaiting review are kept.',
+  Desactivar: 'Turn off'
 } satisfies Record<string, string>

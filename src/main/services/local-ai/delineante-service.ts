@@ -135,6 +135,11 @@ export interface DelineanteService {
   refreshStatus(): void
   /** Hay un encargo en marcha (para el diálogo de salida). */
   running(): boolean
+  /**
+   * Paula se desactiva: vacía la cola (los nuevos quedan parados, las correcciones vuelven a
+   * revisión) y para el encargo en marcha. No borra nada.
+   */
+  stopAll(): Promise<void>
   /** Para el encargo en marcha sin esperar: al volver a abrir, queda `interrupted`. */
   dispose(): void
   /** Termina cuando la cola está vacía y no hay nada en marcha (tests). */
@@ -765,6 +770,12 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
       }
     })
 
+  function ensureEnabled(): void {
+    if (!deps.store.get().paula.enabled) {
+      throw new DelineanteError('PAULA_DISABLED', t('Paula está desactivada. Actívala en Ajustes.'))
+    }
+  }
+
   /* ── API ── */
 
   return {
@@ -783,6 +794,7 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
 
     create: (input) =>
       exclusive(async () => {
+        ensureEnabled()
         const state = deps.store.get()
         const project = projectOf(state, input.projectId)
         if (project.kind === 'computer') {
@@ -970,6 +982,7 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
 
     correct: (projectId, jobId, feedback) =>
       exclusive(async () => {
+        ensureEnabled()
         const job = await load(projectId, jobId)
         inReview(job)
         await rootOf(projectId)
@@ -990,6 +1003,13 @@ export function createDelineanteService(deps: DelineanteDeps): DelineanteService
     refreshStatus: emitStatus,
 
     running: () => current !== null,
+
+    async stopAll() {
+      // Primero la cola: así, al parar el que está en marcha, no arranca el siguiente.
+      for (const entry of [...queue]) await dequeue(entry.jobId)
+      current?.controller.abort()
+      emitStatus()
+    },
 
     dispose() {
       disposed = true

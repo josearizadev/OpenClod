@@ -141,6 +141,7 @@ describe('AppStore', () => {
       notifications: { ...DEFAULT_NOTIFICATIONS },
       terminal: { ...DEFAULT_TERMINAL },
       window: { closeToTray: false },
+      paula: { enabled: false },
       language: 'system',
       welcomed: false,
       limitsCache: null,
@@ -182,6 +183,7 @@ describe('AppStore', () => {
       notifications: { ...DEFAULT_NOTIFICATIONS },
       terminal: { ...DEFAULT_TERMINAL },
       window: { closeToTray: false },
+      paula: { enabled: false },
       language: 'system',
       welcomed: false,
       limitsCache: null,
@@ -217,6 +219,7 @@ describe('AppStore', () => {
       notifications: { ...DEFAULT_NOTIFICATIONS },
       terminal: { ...DEFAULT_TERMINAL },
       window: { closeToTray: false },
+      paula: { enabled: false },
       language: 'system',
       welcomed: false,
       limitsCache: null,
@@ -336,6 +339,22 @@ describe('AppStore', () => {
     expect(createAppStore(file, { warn }).get().localAi).toEqual(localAi)
   })
 
+  it('Paula llega desactivada, también desde la v1.17 con cerebros', () => {
+    expect(DEFAULT_STATE.paula).toEqual({ enabled: false })
+    const file = join(tempDir(), 'state.json')
+    const fixture = join(__dirname, '..', 'fixtures', 'local-ai', 'state', 'state-v1.17.json')
+    writeFileSync(file, readFileSync(fixture, 'utf8'), 'utf8')
+    const store = createAppStore(file, { warn: vi.fn() })
+    expect(store.get().localAi.brains.length).toBeGreaterThan(0)
+    expect(store.get().paula).toEqual({ enabled: false })
+  })
+
+  it('persiste Paula activada', () => {
+    const file = join(tempDir(), 'state.json')
+    createAppStore(file, { warn: vi.fn() }).set({ paula: { enabled: true } })
+    expect(createAppStore(file, { warn: vi.fn() }).get().paula).toEqual({ enabled: true })
+  })
+
   it('rechaza un proyecto no válido sin cambiar el estado', () => {
     const store = createAppStore(join(tempDir(), 'state.json'), { warn: vi.fn() })
     expect(() => store.set({ projects: [{ ...project, id: 'no-es-uuid' }] })).toThrow()
@@ -355,9 +374,12 @@ describe('settings:set', () => {
       input.safeParse({ chat: { model: 'sonnet', permissionMode: 'plan', rightPanel: 'files' } })
         .success
     ).toBe(true)
+    expect(input.safeParse({ paula: { enabled: true } }).success).toBe(true)
   })
 
   it.each([
+    ['Paula con un valor que no es sí o no', { paula: { enabled: 'si' } }],
+    ['Paula con claves de más', { paula: { enabled: true, brains: [] } }],
     ['projects', { projects: [] }],
     ['sessionMeta', { sessionMeta: {} }],
     ['un filtro incompleto', { viewer: { tools: true } }],

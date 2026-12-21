@@ -79,6 +79,8 @@ export interface BrainRuntimeDeps {
   /** Avisa cuando cambia el estado de los servidores. */
   onServers?: (servers: ServerInfo[]) => void
   focused?: () => boolean
+  /** Paula activada en Ajustes; desactivada, no se habla con ningún servidor. Por defecto, sí. */
+  enabled?: () => boolean
   /** Repite `fn` cada `ms`; devuelve cómo cancelarlo. */
   schedule?: (fn: () => void, ms: number) => () => void
 }
@@ -140,6 +142,12 @@ export function createBrainRuntime(deps: BrainRuntimeDeps): BrainRuntime {
 
   const adapterOf = (server: ServerId): ServerAdapter | undefined =>
     deps.adapters().find((adapter) => adapter.id === server)
+
+  const enabled = (): boolean => deps.enabled?.() ?? true
+  const disabled = (): { ok: false; error: string } => ({
+    ok: false,
+    error: t('Paula está desactivada.')
+  })
 
   const idleSeconds = (): number => Math.max(0, Math.round(deps.idleMinutes() * 60))
 
@@ -218,6 +226,7 @@ export function createBrainRuntime(deps: BrainRuntimeDeps): BrainRuntime {
   }
 
   function poll(): void {
+    if (!enabled()) return
     const known = new Set(deps.adapters().map((adapter) => adapter.id))
     const ids = [...new Set(deps.brains().map((brain) => brain.server))].filter((id) =>
       known.has(id)
@@ -387,11 +396,13 @@ export function createBrainRuntime(deps: BrainRuntimeDeps): BrainRuntime {
 
   return {
     async servers(refresh = false) {
+      if (!enabled()) return []
       if (!refresh && last) return last
       return update()
     },
 
     async ensureServer(server, options = {}) {
+      if (!enabled()) return disabled()
       const adapter = adapterOf(server)
       if (!adapter) return { ok: false, error: t('El servidor de este cerebro ya no existe.') }
       try {
@@ -403,6 +414,10 @@ export function createBrainRuntime(deps: BrainRuntimeDeps): BrainRuntime {
     },
 
     async models(server, onFit, onProgress) {
+      if (!enabled()) {
+        onProgress?.({ phase: 'error', message: disabled().error })
+        return []
+      }
       const adapter = adapterOf(server)
       if (!adapter) return []
       const ready = await ensure(adapter, undefined, onProgress).catch(
@@ -441,7 +456,7 @@ export function createBrainRuntime(deps: BrainRuntimeDeps): BrainRuntime {
       return serial(async () => {
         let result: Prepared
         try {
-          result = await prepareNow(brain, options)
+          result = enabled() ? await prepareNow(brain, options) : disabled()
         } catch (error) {
           deps.log.warn('local-ai', `No se pudo preparar el cerebro: ${String(error)}`)
           result = { ok: false, error: String(error) }

@@ -502,3 +502,40 @@ describe('servers y sondeo', () => {
     expect(rt.idleSeconds()).toBe(600)
   })
 })
+
+describe('Paula desactivada', () => {
+  it('no sondea, no enciende ni carga; al activarla vuelve a hablar con el servidor', async () => {
+    const lm = fakeAdapter({ running: false })
+    let tick: () => void = () => undefined
+    let on = false
+    const rt = runtime([lm], {
+      enabled: () => on,
+      schedule: (fn) => {
+        tick = fn
+        return () => undefined
+      }
+    })
+    rt.start()
+    tick()
+    await flush()
+    expect(await rt.servers(true)).toEqual([])
+    expect(await rt.ensureServer('lmstudio')).toEqual({
+      ok: false,
+      error: 'Paula está desactivada.'
+    })
+    const { events, onProgress } = progress()
+    expect(await rt.prepare(brain(CODER), { onProgress })).toEqual({
+      ok: false,
+      error: 'Paula está desactivada.'
+    })
+    expect(events.at(-1)).toEqual({ phase: 'error', message: 'Paula está desactivada.' })
+    expect(await rt.models('lmstudio', () => undefined)).toEqual([])
+    expect(lm.calls).toEqual([])
+
+    on = true
+    const [info] = await rt.servers(true)
+    expect(info).toMatchObject({ id: 'lmstudio', running: false })
+    expect(lm.calls).toContain('detect')
+    expect(lm.state.running).toBe(false)
+  })
+})

@@ -523,6 +523,7 @@ app.whenReady().then(() => {
     brains: () => store.get().localAi.brains,
     label: serverLabel,
     log: logger,
+    enabled: () => store.get().paula.enabled,
     onServers: (servers) => {
       knownServers = servers
       emitPaulaEvent('paula:servers', servers)
@@ -708,6 +709,21 @@ app.whenReady().then(() => {
     )
 
   hardenSession()
+  /** Paula se activa o desactiva sin reiniciar: con trabajo pendiente, se para y se libera. */
+  let paulaOn = store.get().paula.enabled
+  const onPaulaToggled = (enabled: boolean): void => {
+    if (enabled === paulaOn) return
+    paulaOn = enabled
+    if (enabled) {
+      void runtime.servers(true).finally(() => delineante.refreshStatus())
+      return
+    }
+    void delineante
+      .stopAll()
+      .then(() => runtime.unloadOwned())
+      .catch((error: unknown) => logger.error('delineante', error))
+      .finally(() => delineante.refreshStatus())
+  }
   registerSettingsIpc(
     store,
     () => {
@@ -725,6 +741,7 @@ app.whenReady().then(() => {
         tray = null
       }
       syncTray(settings.window.closeToTray)
+      onPaulaToggled(settings.paula.enabled)
     }
   )
   registerAuthIpc(() =>

@@ -18,7 +18,8 @@ function toSettings({
   usage,
   notifications,
   terminal,
-  window
+  window,
+  paula
 }: State): Settings {
   return {
     theme,
@@ -32,7 +33,8 @@ function toSettings({
     usage,
     notifications,
     terminal,
-    window
+    window,
+    paula
   }
 }
 

@@ -10,6 +10,8 @@ export type ErrorCode =
   | 'INTERNAL'
   /** Paula no tiene ningún cerebro. */
   | 'NO_BRAIN'
+  /** Paula está desactivada en Ajustes. */
+  | 'PAULA_DISABLED'
   /** El sistema no permite guardar claves cifradas. */
   | 'NO_SAFE_STORAGE'
 

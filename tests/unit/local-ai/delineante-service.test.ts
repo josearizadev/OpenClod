@@ -182,6 +182,7 @@ function makeState(): State {
   const localAi = defaultLocalAi()
   return {
     ...structuredClone(DEFAULT_STATE),
+    paula: { enabled: true },
     projects: [
       { id: PROJECT, path: root, name: 'demo', addedAt: '', lastOpenedAt: '' },
       { id: MY_PC, path: tmp, name: 'Mi PC', kind: 'computer', addedAt: '', lastOpenedAt: '' }
@@ -559,6 +560,44 @@ describe('delineante-service', () => {
     await expect(service.create(input())).rejects.toMatchObject({ code: 'NO_BRAIN' })
     expect(service.status().state).toBe('unconfigured')
     expect(await jobs.list(PROJECT)).toEqual([])
+  })
+
+  it('con Paula desactivada no se crea ni se corrige', async () => {
+    scripts.push(write(['src/producto.ts', 'export const Producto = 1\n']))
+    const job = await create()
+    await service.idle()
+    state.paula = { enabled: false }
+    await expect(service.create(input())).rejects.toMatchObject({ code: 'PAULA_DISABLED' })
+    await expect(service.correct(PROJECT, job.id, 'Otra vez')).rejects.toMatchObject({
+      code: 'PAULA_DISABLED'
+    })
+    expect((await service.get(PROJECT, job.id)).status).toBe('review')
+    expect(conversations).toHaveLength(1)
+  })
+
+  it('stopAll vacía la cola y para el encargo en marcha sin borrar nada', async () => {
+    scripts.push(write(['src/producto.ts', 'export const Producto = 1\n']))
+    const reviewed = await create()
+    await service.idle()
+    const blocker = blocking([['src/a.ts', 'a\n']])
+    scripts.push(blocker.script)
+    const running = await create({ mentions: [], request: 'A' })
+    await blocker.started
+    const queued = await create({ mentions: [], request: 'B' })
+    await service.correct(PROJECT, reviewed.id, 'Usa camelCase')
+    expect(service.status().queue).toHaveLength(2)
+
+    await service.stopAll()
+    await service.idle()
+    expect(service.running()).toBe(false)
+    expect(service.status().queue).toEqual([])
+    expect(conversations).toHaveLength(2)
+    expect((await service.get(PROJECT, running.id)).status).toBe('review')
+    expect((await service.get(PROJECT, queued.id)).status).toBe('stopped')
+    const corrected = await service.get(PROJECT, reviewed.id)
+    expect(corrected.status).toBe('review')
+    expect(corrected.files).toHaveLength(1)
+    expect(read('src/producto.ts')).toBe('export const Producto = 1\n')
   })
 
   it('al arrancar recupera los encargos interrumpidos y cuenta los pendientes', async () => {

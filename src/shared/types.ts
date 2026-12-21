@@ -132,7 +132,9 @@ export const SettingsSchema = z.object({
     .strict(),
   notifications: NotificationSettingsSchema,
   terminal: TerminalSettingsSchema,
-  window: WindowSettingsSchema
+  window: WindowSettingsSchema,
+  /** Paula (IA local): desactivada y oculta salvo que el usuario la active en Ajustes. */
+  paula: z.object({ enabled: z.boolean() }).strict()
 })
 export type Settings = z.infer<typeof SettingsSchema>
 
@@ -148,7 +150,8 @@ const DEFAULT_SETTINGS: Settings = {
   usage: { period: '7d', scope: 'all', showCost: false, probe: true },
   notifications: { ...DEFAULT_NOTIFICATIONS },
   terminal: { ...DEFAULT_TERMINAL },
-  window: { closeToTray: false }
+  window: { closeToTray: false },
+  paula: { enabled: false }
 }
 
 /** Proyecto importado: una carpeta en la que se usa Claude Code. */
