@@ -60,7 +60,9 @@ async function load(): Promise<void> {
 watch(projectId, () => void load())
 
 /** Plantillas y comprobaciones del Delineante; no trabaja en «Mi PC». */
-const withDelineante = computed(() => !!project.value && project.value.kind !== 'computer')
+const withDelineante = computed(
+  () => ui.paulaEnabled && !!project.value && project.value.kind !== 'computer'
+)
 watch(
   [projectId, withDelineante],
   ([id, on]) => {
@@ -96,7 +98,7 @@ async function relocate(path?: string): Promise<void> {
 onMounted(() => {
   ui.pageTitle = t('Ajustes del proyecto')
   void load()
-  if (!paula.config) void paula.load()
+  if (ui.paulaEnabled && !paula.config) void paula.load()
 })
 onBeforeUnmount(() => (ui.pageTitle = null))
 

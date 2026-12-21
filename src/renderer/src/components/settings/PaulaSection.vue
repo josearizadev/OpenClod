@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { t } from '../../i18n'
-import { onMounted, ref, watch } from 'vue'
+import { ref, watch } from 'vue'
 import {
   IDLE_UNLOAD_OPTIONS,
   PaulaSettingsSchema,
@@ -8,30 +8,57 @@ import {
   type IdleUnloadMinutes,
   type PaulaSettings
 } from '../../../../shared/local-ai'
+import { useDelineanteStore } from '../../stores/delineante'
 import { usePaulaStore } from '../../stores/paula'
+import { useUiStore } from '../../stores/ui'
+import ConfirmDialog from '../ui/ConfirmDialog.vue'
 import BrainDialog from './BrainDialog.vue'
 import BrainList from './BrainList.vue'
 import DirListInput from './DirListInput.vue'
 import PaulaAdvanced from './PaulaAdvanced.vue'
 import ServerStatusCard from './ServerStatusCard.vue'
 import SettingRow from './SettingRow.vue'
+import SettingSwitch from './SettingSwitch.vue'
 
 /**
- * Ajustes → Paula: el estado de los servidores, los cerebros, cuándo liberar la gráfica, sus
- * instrucciones y carpetas, y «Avanzado». Cada cambio se guarda al momento.
+ * Ajustes → Paula: el interruptor para activarla y, activada, el estado de los servidores, los
+ * cerebros, cuándo liberar la gráfica, sus instrucciones y carpetas, y «Avanzado». Cada cambio se
+ * guarda al momento.
  */
+const ui = useUiStore()
 const paula = usePaulaStore()
+const delineante = useDelineanteStore()
 
-onMounted(async () => {
-  await paula.load()
-  await paula.refreshServers(false)
-  // «¿Cabe?» de los cerebros: solo de los servidores ya encendidos, para no encenderlos al abrir.
-  const used = new Set(paula.brains.map((brain) => brain.server))
-  for (const server of paula.servers) {
-    if (used.has(server.id) && server.running && !server.outdated && !paula.models[server.id])
-      void paula.loadModels(server.id)
+// Al abrir con Paula activada o al activarla.
+watch(
+  () => ui.paulaEnabled,
+  async (enabled) => {
+    if (!enabled) return
+    await paula.load()
+    await paula.refreshServers(false)
+    // «¿Cabe?» de los cerebros: solo de los servidores ya encendidos, para no encenderlos al abrir.
+    const used = new Set(paula.brains.map((brain) => brain.server))
+    for (const server of paula.servers) {
+      if (used.has(server.id) && server.running && !server.outdated && !paula.models[server.id])
+        void paula.loadModels(server.id)
+    }
+  },
+  { immediate: true }
+)
+
+/* ── Activar y desactivar ── */
+
+const confirmOff = ref(false)
+
+/** Desactivar con un encargo en marcha o en cola pide confirmación: se paran. */
+function toggle(enabled: boolean): void {
+  const status = delineante.status
+  if (!enabled && status && (status.running || status.queue.length > 0)) {
+    confirmOff.value = true
+    return
   }
-})
+  void ui.setPaulaEnabled(enabled)
+}
 
 /* ── Ajustes de Paula ── */
 
@@ -124,86 +151,115 @@ const input =
       </p>
     </div>
 
-    <ServerStatusCard />
-
-    <BrainList @add="openBrain(null)" @edit="openBrain" />
-
     <div :class="section">
       <SettingRow
-        :label="t('Liberar la gráfica tras')"
-        :description="
-          t(
-            'Tiempo sin encargos tras el que el cerebro deja libre la gráfica, aunque cierres OpenClod.'
-          )
-        "
-        for="paula-liberar"
+        :label="t('Activar Paula')"
+        :description="t('IA local en tu equipo para hacer encargos sin gastar uso de Claude.')"
+        for="paula-activar"
       >
-        <select
-          id="paula-liberar"
-          :value="paula.config?.idleUnloadMin ?? 10"
-          :disabled="!paula.config"
-          :class="input"
-          @change="
-            paula.setIdle(Number(($event.target as HTMLSelectElement).value) as IdleUnloadMinutes)
-          "
-        >
-          <option v-for="minutes in IDLE_UNLOAD_OPTIONS" :key="minutes" :value="minutes">
-            {{ idleLabel(minutes) }}
-          </option>
-        </select>
+        <SettingSwitch
+          id="paula-activar"
+          :model-value="ui.paulaEnabled"
+          @update:model-value="toggle"
+        />
       </SettingRow>
     </div>
 
-    <template v-if="draft">
-      <div :class="section">
-        <div class="flex flex-col gap-1 py-3">
-          <label for="paula-instrucciones" class="text-sm">
-            {{ t('Instrucciones de Paula') }}
-          </label>
-          <p class="text-xs text-muted">
-            {{
-              t(
-                'Normas para todos los encargos, en Markdown: convenciones, estilo, qué no tocar. Cada proyecto añade las de sus plantillas.'
-              )
-            }}
-          </p>
-          <textarea
-            id="paula-instrucciones"
-            v-model="draft.instructions"
-            rows="5"
-            maxlength="8000"
-            spellcheck="false"
-            :placeholder="
-              t('Por ejemplo: usa TypeScript estricto y sigue el estilo de los archivos vecinos.')
-            "
-            class="w-full resize-y rounded-item border border-border bg-bg px-2 py-1.5 font-mono text-[13px] outline-none placeholder:text-muted focus-visible:border-accent"
-            @change="save()"
-          />
-        </div>
-        <div class="flex flex-col gap-1 py-3">
-          <span class="text-sm">{{ t('Carpetas donde puede escribir') }}</span>
-          <p class="text-xs text-muted">
-            {{
-              t(
-                'En los encargos sin plantilla o con una que no fije las suyas. Puede leer todo el proyecto.'
-              )
-            }}
-          </p>
-          <DirListInput
-            :model-value="draft.allowedDirs"
-            :label="t('Carpetas donde puede escribir')"
-            @update:model-value="save({ allowedDirs: $event })"
-          />
-        </div>
-      </div>
-      <p v-if="draftError" class="-mt-3 text-sm text-danger" role="alert">{{ draftError }}</p>
+    <template v-if="ui.paulaEnabled">
+      <ServerStatusCard />
 
-      <PaulaAdvanced :settings="draft" @save="save" />
+      <BrainList @add="openBrain(null)" @edit="openBrain" />
+
+      <div :class="section">
+        <SettingRow
+          :label="t('Liberar la gráfica tras')"
+          :description="
+            t(
+              'Tiempo sin encargos tras el que el cerebro deja libre la gráfica, aunque cierres OpenClod.'
+            )
+          "
+          for="paula-liberar"
+        >
+          <select
+            id="paula-liberar"
+            :value="paula.config?.idleUnloadMin ?? 10"
+            :disabled="!paula.config"
+            :class="input"
+            @change="
+              paula.setIdle(Number(($event.target as HTMLSelectElement).value) as IdleUnloadMinutes)
+            "
+          >
+            <option v-for="minutes in IDLE_UNLOAD_OPTIONS" :key="minutes" :value="minutes">
+              {{ idleLabel(minutes) }}
+            </option>
+          </select>
+        </SettingRow>
+      </div>
+
+      <template v-if="draft">
+        <div :class="section">
+          <div class="flex flex-col gap-1 py-3">
+            <label for="paula-instrucciones" class="text-sm">
+              {{ t('Instrucciones de Paula') }}
+            </label>
+            <p class="text-xs text-muted">
+              {{
+                t(
+                  'Normas para todos los encargos, en Markdown: convenciones, estilo, qué no tocar. Cada proyecto añade las de sus plantillas.'
+                )
+              }}
+            </p>
+            <textarea
+              id="paula-instrucciones"
+              v-model="draft.instructions"
+              rows="5"
+              maxlength="8000"
+              spellcheck="false"
+              :placeholder="
+                t('Por ejemplo: usa TypeScript estricto y sigue el estilo de los archivos vecinos.')
+              "
+              class="w-full resize-y rounded-item border border-border bg-bg px-2 py-1.5 font-mono text-[13px] outline-none placeholder:text-muted focus-visible:border-accent"
+              @change="save()"
+            />
+          </div>
+          <div class="flex flex-col gap-1 py-3">
+            <span class="text-sm">{{ t('Carpetas donde puede escribir') }}</span>
+            <p class="text-xs text-muted">
+              {{
+                t(
+                  'En los encargos sin plantilla o con una que no fije las suyas. Puede leer todo el proyecto.'
+                )
+              }}
+            </p>
+            <DirListInput
+              :model-value="draft.allowedDirs"
+              :label="t('Carpetas donde puede escribir')"
+              @update:model-value="save({ allowedDirs: $event })"
+            />
+          </div>
+        </div>
+        <p v-if="draftError" class="-mt-3 text-sm text-danger" role="alert">{{ draftError }}</p>
+
+        <PaulaAdvanced :settings="draft" @save="save" />
+      </template>
+      <div v-else class="h-24 animate-pulse rounded-item bg-surface-hover" aria-busy="true" />
+
+      <BrainDialog v-model:open="dialogOpen" :brain="editing" />
     </template>
-    <div v-else class="h-24 animate-pulse rounded-item bg-surface-hover" aria-busy="true" />
 
     <p class="text-xs text-muted">{{ t('Paula se llama así en homenaje a una delineante.') }}</p>
 
-    <BrainDialog v-model:open="dialogOpen" :brain="editing" />
+    <ConfirmDialog
+      v-model:open="confirmOff"
+      :title="t('¿Desactivar Paula?')"
+      :description="
+        t(
+          'Se parará el encargo en marcha y se vaciará la cola. Los encargos por revisar se conservan.'
+        )
+      "
+      :confirm-label="t('Desactivar')"
+      danger
+      @confirm="ui.setPaulaEnabled(false)"
+    />
   </section>
 </template>

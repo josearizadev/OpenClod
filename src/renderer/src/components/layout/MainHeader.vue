@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useTruncated } from '../../composables/useTruncated'
+import { useUiStore } from '../../stores/ui'
 import DelineantePill from '../delineante/DelineantePill.vue'
 import GitChip from '../git/GitChip.vue'
 import UsageMeter from '../usage/UsageMeter.vue'
@@ -9,6 +10,7 @@ const props = defineProps<{
   title: string
 }>()
 
+const ui = useUiStore()
 const titleEl = ref<HTMLElement | null>(null)
 const truncated = useTruncated(titleEl, () => props.title)
 </script>
@@ -32,7 +34,7 @@ const truncated = useTruncated(titleEl, () => props.title)
       {{ title }}
     </h1>
     <div class="header-end col-start-3 row-start-1 flex items-center justify-self-end">
-      <DelineantePill />
+      <DelineantePill v-if="ui.paulaEnabled" />
       <UsageMeter />
       <slot name="actions" />
     </div>

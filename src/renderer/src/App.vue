@@ -286,7 +286,7 @@ onBeforeUnmount(() => {
           </main>
           <Expand axis="x" from="translateX(12px)">
             <DelineantePanel
-              v-if="delineante.panelOpen"
+              v-if="ui.paulaEnabled && delineante.panelOpen"
               :class="
                 overlay ? 'right-panel-overlay absolute inset-y-0 right-0 z-20 shadow-float' : ''
               "

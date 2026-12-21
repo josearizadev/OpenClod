@@ -378,7 +378,9 @@ useShortcut('ctrl+f', openFind)
  * que se ponen al día con cada cambio. No están en el `.jsonl`.
  */
 const delineante = useDelineanteStore()
-const sessionJobs = computed(() => delineante.jobs.filter((j) => j.sessionId === id.value))
+const sessionJobs = computed(() =>
+  ui.paulaEnabled ? delineante.jobs.filter((j) => j.sessionId === id.value) : []
+)
 
 const blocks = computed(() => {
   const p = transcript.payload

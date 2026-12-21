@@ -11,6 +11,7 @@ import {
   type ChatSettings,
   type NotificationSettings,
   type RightPanel,
+  type Settings,
   type TerminalSettings,
   type WindowSettings,
   type Skin,
@@ -134,6 +135,7 @@ export const useUiStore = defineStore('ui', () => {
       notifications.value = result.data.notifications
       terminal.value = result.data.terminal
       windowSettings.value = result.data.window
+      paula.value = result.data.paula
     } else console.error('No se pudieron leer los ajustes:', result.error.message)
   }
 
@@ -234,6 +236,22 @@ export const useUiStore = defineStore('ui', () => {
       terminal.value = previous
       console.error('No se pudieron guardar los ajustes de la terminal:', result.error.message)
     }
+  }
+
+  /** Paula (IA local): oculta en toda la app mientras esté desactivada. */
+  const paula = ref<Settings['paula']>({ enabled: false })
+  const paulaEnabled = computed(() => paula.value.enabled)
+  async function setPaulaEnabled(enabled: boolean): Promise<boolean> {
+    const previous = paula.value
+    paula.value = { enabled }
+    if (!enabled && chat.value.rightPanel === 'delineante') setRightPanel(null)
+    const result = await window.api.settings.set({ paula: { enabled } })
+    if (result.ok) paula.value = result.data.paula
+    else {
+      paula.value = previous
+      console.error('No se pudo guardar el ajuste de Paula:', result.error.message)
+    }
+    return result.ok
   }
 
   /** Ventana: mantener en la bandeja al cerrar. */
@@ -343,6 +361,8 @@ export const useUiStore = defineStore('ui', () => {
     setTerminal,
     windowSettings,
     setWindow,
+    paulaEnabled,
+    setPaulaEnabled,
     aboutOpen,
     toastState,
     toast,

@@ -146,6 +146,10 @@ const kinds = [
     description: t('Un encargo termina y espera tu revisión.')
   }
 ] as const
+/** «Encargos de Paula» solo con Paula activada. */
+const shownKinds = computed(() =>
+  kinds.filter((kind) => kind.key !== 'delineante' || ui.paulaEnabled)
+)
 
 const versions = computed(() => {
   const i = info.value
@@ -342,7 +346,7 @@ const section =
           />
         </SettingRow>
         <SettingRow
-          v-for="kind in kinds"
+          v-for="kind in shownKinds"
           :key="kind.key"
           :label="kind.label"
           :description="kind.description"

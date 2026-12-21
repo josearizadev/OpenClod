@@ -4,6 +4,7 @@ import type { Delegation, LocalCompose } from '../lib/delineante'
 import { useDelineanteStore } from '../stores/delineante'
 import { usePaulaStore } from '../stores/paula'
 import { useProjectsStore } from '../stores/projects'
+import { useUiStore } from '../stores/ui'
 
 /** Encargo que toca archivos de otro pendiente: se pregunta antes de crearlo. */
 export interface PendingOverlap {
@@ -43,6 +44,7 @@ export function useDelegate(opts: {
   const delineante = useDelineanteStore()
   const paula = usePaulaStore()
   const projects = useProjectsStore()
+  const ui = useUiStore()
 
   const project = computed(() => {
     const active = projects.active
@@ -50,16 +52,16 @@ export function useDelegate(opts: {
   })
   // Las plantillas del proyecto; la primera vez el main siembra las de serie.
   watch(
-    () => project.value?.id,
-    (id) => {
-      if (id && !delineante.projects[id]) void delineante.loadProject(id)
+    () => [project.value?.id, ui.paulaEnabled] as const,
+    ([id, enabled]) => {
+      if (id && enabled && !delineante.projects[id]) void delineante.loadProject(id)
     },
     { immediate: true }
   )
 
   const local = computed<LocalCompose | null>(() => {
     const current = project.value
-    if (!current || opts.off?.()) return null
+    if (!current || !ui.paulaEnabled || opts.off?.()) return null
     return {
       templates: delineante.projects[current.id]?.templates ?? [],
       target: { projectId: current.id }
