@@ -78,6 +78,14 @@ export interface ChatServiceDeps {
     folderId: string | undefined,
     options?: { sdd?: SddRole; base?: boolean }
   ) => Promise<string>
+  /**
+   * Carpetas fuera de `cwd` que necesita la sesión (las specs del almacén de OpenClod). Al empezar
+   * llega su carpeta y su papel SDD; al reanudar, el id de la sesión.
+   */
+  extraDirs?: (
+    cwd: string,
+    info: { folderId?: string; sdd?: SddRole; sessionId?: string }
+  ) => Promise<string[]>
   /** Contexto que se fijó al empezar la conversación de `sessionId`, o `null`. */
   appliedContext?: (sessionId: string) => Promise<string | null>
   /** Modelos conocidos: `setModel` solo acepta estos (y `null`). */
@@ -153,9 +161,16 @@ export class ChatService {
             ...(base ? {} : { base: false })
           })
         : ''
+    const addDirs = args.incognito
+      ? []
+      : await this.dirsOf(check.path, {
+          ...(args.folderId ? { folderId: args.folderId } : {}),
+          ...(args.sdd ? { sdd: args.sdd } : {})
+        })
     const session = this.create(
       {
         cwd: check.path,
+        ...(addDirs.length > 0 ? { addDirs } : {}),
         ...(args.model !== undefined ? { model: args.model } : {}),
         ...(args.mode ? { mode: args.mode } : {}),
         chrome: args.chrome ?? this.deps.chromeDefault?.(check.path) ?? false,
@@ -202,6 +217,7 @@ export class ChatService {
         const model = this.validModel(target.model)
         // El contexto con el que empezó: se reenvía igual (fijado).
         const context = await this.appliedOf(target.sessionId)
+        const addDirs = await this.dirsOf(check.path, { sessionId: target.sessionId })
         // Otro mensaje pudo reanudarla mientras se leía el contexto.
         const running = this.bySessionId.get(target.sessionId)
         opened = !running || running.status === 'closed'
@@ -210,6 +226,7 @@ export class ChatService {
           this.create({
             cwd: check.path,
             resume: target.sessionId,
+            ...(addDirs.length > 0 ? { addDirs } : {}),
             ...(model ? { model } : {}),
             chrome: args.chrome ?? this.deps.chromeDefault?.(check.path) ?? false,
             ...(context ? { context } : {})
@@ -247,6 +264,19 @@ export class ChatService {
   private ended(session: ChatSession): void {
     const ids = this.idsOf(session)
     if (ids.length > 0) this.notify(() => this.deps.onSessionEnded?.(ids))
+  }
+
+  /** Carpetas añadidas; un fallo deja la sesión sin ellas, no sin sesión. */
+  private async dirsOf(
+    cwd: string,
+    info: { folderId?: string; sdd?: SddRole; sessionId?: string }
+  ): Promise<string[]> {
+    try {
+      return (await this.deps.extraDirs?.(cwd, info)) ?? []
+    } catch (error) {
+      this.log.error('chat', error)
+      return []
+    }
   }
 
   /** Contexto para una sesión nueva; un fallo deja la sesión sin contexto, no sin sesión. */

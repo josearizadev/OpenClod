@@ -26,16 +26,23 @@ function wrap(locale: Locale, lines: [MessageKey, MessageParams?][]): string {
   ].join('\n\n')
 }
 
+/** Línea para las specs del almacén de OpenClod, fuera del proyecto. */
+const OUTSIDE: [MessageKey] = [
+  'Esa carpeta la guarda OpenClod fuera del proyecto, para que no dependa de la rama: no la añadas a git ni copies la spec al proyecto.'
+]
+
 export interface PlanGuidelinesInput {
-  /** Carpeta de specs, relativa a la del proyecto: `docs/specs`. */
+  /** Carpeta de specs: relativa a la del proyecto (`docs/specs`) o absoluta en el almacén. */
   specsDir: string
+  /** La carpeta de specs es la del almacén de OpenClod. */
+  outside?: boolean
   /** Siguiente número libre (`nextNumber`). */
   next: string
   locale: Locale
 }
 
 /** Pautas para planificar una spec nueva con SDD. */
-export function planGuidelines({ specsDir, next, locale }: PlanGuidelinesInput): string {
+export function planGuidelines({ specsDir, next, locale, outside }: PlanGuidelinesInput): string {
   const id = String(Number(next))
   return wrap(locale, [
     ['## Modo SDD: planificación'],
@@ -46,6 +53,7 @@ export function planGuidelines({ specsDir, next, locale }: PlanGuidelinesInput):
       '1. Crea la spec en una carpeta nueva `{root}/{next}-<nombre>/`: {next} es el siguiente número libre y el nombre, corto, va en minúsculas y con guiones.',
       { root: specsDir, next }
     ],
+    ...(outside ? [OUTSIDE] : []),
     [
       '2. Redacta tres documentos, de uno en uno y en este orden: `requirements.md` (qué y por qué), `design.md` (cómo) y `tasks.md` (las tareas).'
     ],
@@ -70,18 +78,21 @@ export function planGuidelines({ specsDir, next, locale }: PlanGuidelinesInput):
 }
 
 export interface TaskGuidelinesInput {
-  /** Carpeta de la spec, relativa a la del proyecto. */
+  /** Carpeta de la spec: relativa a la del proyecto o absoluta en el almacén. */
   dir: string
+  /** La spec está en el almacén de OpenClod. */
+  outside?: boolean
   n: string
   title: string
   locale: Locale
 }
 
 /** Pautas para hacer la tarea `n` de la spec de `dir`. */
-export function taskGuidelines({ dir, n, title, locale }: TaskGuidelinesInput): string {
+export function taskGuidelines({ dir, n, title, locale, outside }: TaskGuidelinesInput): string {
   return wrap(locale, [
     ['## Modo SDD: tarea {n}', { n }],
     ['Esta conversación es para la tarea {n} («{title}») de la spec `{dir}/`.', { n, title, dir }],
+    ...(outside ? [OUTSIDE] : []),
     [
       '1. Antes de empezar, lee `{dir}/requirements.md`, `{dir}/design.md` y `{dir}/tasks.md`.',
       { dir }

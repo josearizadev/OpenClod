@@ -6,7 +6,9 @@ import { z } from 'zod'
  */
 export const FileTargetSchema = z.union([
   z.object({ sessionId: z.string().min(1).max(100) }).strict(),
-  z.object({ projectId: z.string().uuid() }).strict()
+  z.object({ projectId: z.string().uuid() }).strict(),
+  /** Documentos de la spec de una carpeta SDD (en el proyecto o en el almacén de OpenClod). */
+  z.object({ specFolderId: z.string().uuid() }).strict()
 ])
 export type FileTarget = z.infer<typeof FileTargetSchema>
 

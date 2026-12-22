@@ -77,3 +77,28 @@ describe('taskGuidelines', () => {
     expect(en).not.toMatch(/\{\w+\}/)
   })
 })
+
+describe('spec-guidelines: almacén de OpenClod', () => {
+  it('con la spec fuera del proyecto, ruta absoluta y aviso de no añadirla a git', () => {
+    const plan = planGuidelines({
+      specsDir: 'C:/Users/x/AppData/Roaming/OpenClod/specs/web-a1b2',
+      next: '03',
+      locale: 'es',
+      outside: true
+    })
+    expect(plan).toContain('`C:/Users/x/AppData/Roaming/OpenClod/specs/web-a1b2/03-<nombre>/`')
+    expect(plan).toContain('no la añadas a git')
+    const task = taskGuidelines({
+      dir: '/specs/web/03-x',
+      n: '1',
+      title: 'T',
+      locale: 'en',
+      outside: true
+    })
+    expect(task).toContain('`/specs/web/03-x/requirements.md`')
+    expect(task).toContain("don't add it to git")
+    expect(planGuidelines({ specsDir: 'docs/specs', next: '01', locale: 'es' })).not.toContain(
+      'no la añadas a git'
+    )
+  })
+})

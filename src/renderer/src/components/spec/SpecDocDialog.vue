@@ -20,8 +20,8 @@ import IconButton from '../ui/IconButton.vue'
  * Documento de la spec en la vista previa de archivos (solo lectura). Se relee al cambiar
  * (`version` sube con cada `spec:changed`).
  */
-const props = defineProps<{ projectId: string; version: number }>()
-/** Ruta relativa a la carpeta del proyecto, o `null` para cerrar. */
+const props = defineProps<{ folderId: string; version: number }>()
+/** Ruta relativa a la raíz de la spec (proyecto o almacén), o `null` para cerrar. */
 const file = defineModel<string | null>({ required: true })
 
 const ui = useUiStore()
@@ -33,14 +33,14 @@ async function load(): Promise<void> {
   const path = file.value
   const mine = ++seq
   if (!path) return
-  const result = await window.api.files.read({ target: { projectId: props.projectId }, path })
+  const result = await window.api.files.read({ target: { specFolderId: props.folderId }, path })
   if (mine !== seq) return
   error.value = result.ok ? null : result.error.message
   preview.value = result.ok ? result.data : null
 }
 
 watch(
-  () => [file.value, props.projectId] as const,
+  () => [file.value, props.folderId] as const,
   () => {
     preview.value = null
     error.value = null
@@ -63,7 +63,7 @@ const open = computed({
 async function openInEditor(): Promise<void> {
   if (!file.value) return
   const result = await window.api.files.open({
-    target: { projectId: props.projectId },
+    target: { specFolderId: props.folderId },
     path: file.value,
     how: 'editor'
   })

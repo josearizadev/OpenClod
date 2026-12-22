@@ -1,4 +1,12 @@
-import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { readFile, readdir, realpath, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -13,6 +21,7 @@ import {
   type SpecEvent,
   type SpecFs
 } from '../../src/main/services/spec-service'
+import { createSpecStore } from '../../src/main/services/spec-store'
 
 const SPECS = join(__dirname, '../fixtures/specs')
 const PROJECT_ID = '6f1c2b4e-8d3a-4f5b-9c7e-1a2b3c4d5e6f'
@@ -44,9 +53,11 @@ class FakeWatcher {
   }
 }
 
-/** Proyecto temporal con las specs de los fixtures en `docs/specs`. */
-function setup(): {
+/** Proyecto temporal con las specs de los fixtures en `docs/specs`; con `store`, almacén vacío. */
+function setup(opts: { store?: boolean } = {}): {
   root: string
+  /** Raíz del almacén de specs (solo con `store`). */
+  storeRoot: string
   path: string
   specs: string
   store: ReturnType<typeof createAppStore>
@@ -80,6 +91,16 @@ function setup(): {
     activeProjectId: PROJECT_ID
   })
   const projects = createProjectsService({ store, reader: null, claudeDir: () => join(root, 'c') })
+  const storeRoot = join(root, 'userdata', 'specs')
+  const specStore = opts.store
+    ? createSpecStore({
+        store,
+        defaultRoot: storeRoot,
+        claudeDir: () => join(root, 'c'),
+        trash: async () => {},
+        log: quiet
+      })
+    : undefined
   const reads: string[] = []
   const fs: SpecFs = {
     realpath: (p) => realpath(p),
@@ -95,6 +116,7 @@ function setup(): {
   const service = createSpecService({
     store,
     projects,
+    ...(specStore ? { specStore } : {}),
     fs,
     log: quiet,
     windowMs: 30,
@@ -113,7 +135,20 @@ function setup(): {
   const idle = async (): Promise<void> => {
     for (let i = 0; i < 5; i++) await service.whenIdle()
   }
-  return { root, path, specs, store, projects, service, reads, events, watchers, live, idle }
+  return {
+    root,
+    storeRoot,
+    path,
+    specs,
+    store,
+    projects,
+    service,
+    reads,
+    events,
+    watchers,
+    live,
+    idle
+  }
 }
 
 const wait = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms))
@@ -235,10 +270,18 @@ describe('spec-service: carpetas SDD', () => {
     ])
     // Sin requirements.md, el título sale del nombre de la carpeta.
     expect(list.find((c) => c.dir.endsWith('100-ultima'))?.title).toBe('Ultima')
-    expect(await service.nextNumber(PROJECT_ID)).toEqual({ next: '101', specsDir: 'docs/specs' })
+    expect(await service.nextNumber(PROJECT_ID)).toEqual({
+      next: '101',
+      specsDir: 'docs/specs',
+      place: 'project'
+    })
     rmSync(specs, { recursive: true })
     expect(await service.candidates(PROJECT_ID)).toEqual([])
-    expect(await service.nextNumber(PROJECT_ID)).toEqual({ next: '01', specsDir: 'docs/specs' })
+    expect(await service.nextNumber(PROJECT_ID)).toEqual({
+      next: '01',
+      specsDir: 'docs/specs',
+      place: 'project'
+    })
   })
 
   it('createFolder: nombre del título, idempotente y solo para specs que existen', async () => {
@@ -395,6 +438,11 @@ describe('spec-service: vigilancia', () => {
     expect(store.get().sessionMeta['plan-1']?.folderId).toBe(store.get().sessionFolders[0]?.id)
   })
 
+  it('sin almacén las specs nuevas siguen yendo al proyecto aunque el ajuste diga OpenClod', async () => {
+    const { service } = setup()
+    expect(service.location(PROJECT_ID)).toBe('project')
+  })
+
   it('dispose cierra la vigilancia y no avisa de cambios pendientes', async () => {
     const { specs, service, events, live, watchers } = setup()
     await service.createFolder(PROJECT_ID, 'docs/specs/07-exportar-notas')
@@ -405,3 +453,68 @@ describe('spec-service: vigilancia', () => {
     expect(watchers.every((w) => w.closed)).toBe(true)
   })
 })
+
+describe('spec-service: almacén de OpenClod', () => {
+  it('la planificación crea la subcarpeta del almacén y adopta ahí la spec nueva', async () => {
+    const { store, service, live, idle, events } = setup({ store: true })
+    expect(service.location(PROJECT_ID)).toBe('app')
+    await service.planStarted(PROJECT_ID, 'plan-1')
+    const { specsDir, place, next } = await service.nextNumber(PROJECT_ID)
+    expect(place).toBe('app')
+    expect(next).toBe('01')
+    const root = await realpath(specsDir)
+    expect(live().paths).toEqual([root])
+    mkdirSync(join(root, '01-nueva'))
+    writeFileSync(join(root, '01-nueva', 'requirements.md'), '# Fase 1 — Cosa nueva · Requisitos\n')
+    live().fire('addDir', join(root, '01-nueva'))
+    await idle()
+    const [folder] = store.get().sessionFolders
+    expect(folder?.spec).toEqual({ dir: '01-nueva', store: 'app' })
+    expect(events[0]).toMatchObject({ channel: 'spec:created', payload: { moved: true } })
+    const view = await service.read(folder?.id as string)
+    expect(view.missing).toBe(false)
+    expect(view.absolute).toBe(join(root, '01-nueva'))
+    expect(await service.fileRoot(folder?.id as string)).toBe(root)
+    // Las candidatas incluyen las del almacén y las del proyecto.
+    const list = await service.candidates(PROJECT_ID)
+    expect(list[0]).toMatchObject({ dir: '01-nueva', store: 'app', hasFolder: true })
+    expect(list.some((c) => c.dir.startsWith('docs/specs/') && c.store === undefined)).toBe(true)
+  })
+
+  it('con «En el proyecto» en el proyecto, planifica en su carpeta de specs', async () => {
+    const { store, service } = setup({ store: true })
+    store.set({ projectPrefs: { [PROJECT_ID]: { specsLocation: 'project' } } })
+    expect(service.location(PROJECT_ID)).toBe('project')
+    expect((await service.nextNumber(PROJECT_ID)).specsDir).toBe('docs/specs')
+  })
+
+  it('rechaza nombres de spec del almacén con varios segmentos o «..»', async () => {
+    const { service } = setup({ store: true })
+    await service.planStarted(PROJECT_ID, 'plan-1')
+    await rejection(service.createFolder(PROJECT_ID, 'docs/specs/07-exportar-notas', 'app'))
+    await rejection(service.createFolder(PROJECT_ID, '..', 'app'))
+  })
+
+  it('«Llevar a OpenClod» copia la spec, reenlaza la carpeta y deja el original', async () => {
+    const { specs, service } = setup({ store: true })
+    const folder = await service.createFolder(PROJECT_ID, 'docs/specs/07-exportar-notas')
+    const before = await service.read(folder.id)
+    const moved = await service.copyToStore(folder.id)
+    expect(moved.spec).toEqual({ dir: '07-exportar-notas', store: 'app' })
+    const after = await service.read(folder.id)
+    expect(after.tasks).toEqual(before.tasks)
+    expect(after.absolute).toBeDefined()
+    expect(statSyncSafe(join(specs, '07-exportar-notas', 'tasks.md'))).toBe(true)
+    // Otra carpeta de la misma spec del proyecto no puede pisar la copia.
+    const again = await service.createFolder(PROJECT_ID, 'docs/specs/07-exportar-notas')
+    expect((await rejection(service.copyToStore(again.id))).code).toBe('INVALID_ARGS')
+  })
+})
+
+function statSyncSafe(path: string): boolean {
+  try {
+    return statSync(path).isFile()
+  } catch {
+    return false
+  }
+}

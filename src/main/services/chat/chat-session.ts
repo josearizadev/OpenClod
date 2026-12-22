@@ -121,6 +121,8 @@ export interface ChatSessionInit {
   incognito?: boolean
   /** Contexto de OpenClod que se añade al system prompt de Claude Code (fijo para la sesión). */
   context?: string
+  /** Carpetas fuera de `cwd` a las que Claude puede acceder (`--add-dir`): specs del almacén. */
+  addDirs?: string[]
 }
 
 /**
@@ -147,6 +149,8 @@ export class ChatSession {
   readonly incognito: boolean
   /** Contexto añadido al system prompt; el mismo en cada relanzamiento del proceso. */
   readonly context: string
+  /** Carpetas añadidas (`additionalDirectories`); las mismas en cada relanzamiento. */
+  readonly addDirs: string[]
   status: ChatStatus = 'idle'
   model: string | null
   mode: ChatMode
@@ -214,6 +218,7 @@ export class ChatSession {
     this.cwd = init.cwd
     this.incognito = init.incognito === true
     this.context = init.context ?? ''
+    this.addDirs = init.addDirs ?? []
     this.sessionId = init.resume ?? null
     this.model = init.model ?? null
     this.mode = init.mode ?? 'default'
@@ -489,6 +494,7 @@ export class ChatSession {
       ...(this.incognito ? { persistSession: false } : {}),
       ...(this.sessionId && !this.incognito ? { resume: this.sessionId } : {}),
       ...(this.model ? { model: this.model } : {}),
+      ...(this.addDirs.length > 0 ? { additionalDirectories: this.addDirs } : {}),
       // El prompt de Claude Code más el contexto de OpenClod (sin él, el mismo prompt por defecto).
       ...(this.context
         ? { systemPrompt: { type: 'preset', preset: 'claude_code', append: this.context } }

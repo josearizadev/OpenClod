@@ -25,6 +25,18 @@ export const SpecDirSchema = z
   .max(512)
   .refine(isSafeRelativeDir, { message: 'Ruta no válida: relativa, con «/» y sin «..».' })
 
+/** Sitio de las specs: la carpeta del proyecto o el almacén de OpenClod (fuera de los repos). */
+export const SpecPlaceSchema = z.enum(['app', 'project'])
+export type SpecPlace = z.infer<typeof SpecPlaceSchema>
+
+/** Spec del almacén: `store: 'app'`; sin campo, la spec está en la carpeta del proyecto. */
+export const SpecStoreFlagSchema = z.literal('app')
+
+/** `true` si `name` es un único segmento de ruta seguro (nombre de una spec o subcarpeta). */
+export function isSafeName(name: string): boolean {
+  return name.length <= 200 && !name.includes('/') && isSafeRelativeDir(name)
+}
+
 /** Número de tarea tal cual en el archivo: `4` o `2.3`. */
 export const TaskNumberSchema = z
   .string()
@@ -69,8 +81,10 @@ export interface SpecTask {
 }
 
 export interface SpecView {
-  /** Relativa a la carpeta del proyecto, con `/`. */
+  /** Relativa a la carpeta del proyecto (o, en el almacén, a la subcarpeta del proyecto), con `/`. */
   dir: string
+  /** Ruta absoluta de la spec si está en el almacén de OpenClod. */
+  absolute?: string
   title: string
   /** Siempre las cuatro, en orden. */
   stages: SpecStage[]
@@ -84,8 +98,10 @@ export interface SpecView {
 
 /** Spec de la carpeta de specs del proyecto («Nueva carpeta SDD…»). */
 export interface SpecCandidate {
-  /** Relativa a la carpeta del proyecto, con `/`. */
+  /** Relativa a la carpeta del proyecto, con `/` (en el almacén, el nombre de la spec). */
   dir: string
+  /** Está en el almacén de OpenClod. */
+  store?: 'app'
   title: string
   /** Ya hay una carpeta SDD del proyecto enlazada a ella. */
   hasFolder: boolean
@@ -96,12 +112,44 @@ const IdSchema = z.string().uuid()
 export const SpecFolderInputSchema = z.object({ folderId: IdSchema }).strict()
 export const SpecProjectInputSchema = z.object({ projectId: IdSchema }).strict()
 export const SpecCreateFolderInputSchema = z
-  .object({ projectId: IdSchema, dir: SpecDirSchema })
+  .object({ projectId: IdSchema, dir: SpecDirSchema, store: SpecStoreFlagSchema.optional() })
   .strict()
 /** `dir: null` convierte la carpeta SDD en una carpeta normal. */
 export const SpecRelinkInputSchema = z
-  .object({ folderId: IdSchema, dir: SpecDirSchema.nullable() })
+  .object({
+    folderId: IdSchema,
+    dir: SpecDirSchema.nullable(),
+    store: SpecStoreFlagSchema.optional()
+  })
   .strict()
+
+// --- Almacén de specs de OpenClod ---
+
+/** Subcarpeta del almacén de un proyecto que ya no está en OpenClod. */
+export interface OrphanStore {
+  /** Nombre de la subcarpeta. */
+  name: string
+  projectName: string
+  projectPath: string
+  specs: number
+  bytes: number
+}
+
+export interface SpecStoreInfo {
+  /** Raíz efectiva del almacén. */
+  root: string
+  isDefault: boolean
+  /** La raíz existe y es una carpeta. */
+  available: boolean
+}
+
+export const SpecStoreSetRootInputSchema = z
+  .object({ root: z.string().trim().min(1).max(1024).nullable(), move: z.boolean() })
+  .strict()
+export const SpecStoreTrashInputSchema = z
+  .object({ names: z.array(z.string().max(200).refine(isSafeName)).min(1).max(1000) })
+  .strict()
+export const SpecStoreOpenInputSchema = z.object({ projectId: IdSchema.optional() }).strict()
 
 /** Algún `.md` de la spec de la carpeta SDD cambió, se creó o se borró. */
 export interface SpecChangedEvent {

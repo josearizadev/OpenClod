@@ -1,10 +1,12 @@
 import { watch as chokidarWatch } from 'chokidar'
-import { readdir, readFile, realpath, stat } from 'node:fs/promises'
+import { cp, readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import {
   DEFAULT_SPECS_DIR,
+  isSafeName,
   isSafeRelativeDir,
   type SpecCandidate,
+  type SpecPlace,
   type SpecChangedEvent,
   type SpecCreatedEvent,
   type SpecView
@@ -17,12 +19,13 @@ import { isInside, pathKey } from './paths'
 import type { ProjectsService } from './projects'
 import { nextNumber } from './spec-guidelines'
 import { readSpec, titleOf, type SpecFiles } from './spec-reader'
+import type { SpecStore } from './spec-store'
 import { t } from '../i18n'
 
 /**
- * Specs del modo SDD en disco: resuelve rutas seguras dentro de la carpeta de specs del proyecto,
- * lee los tres documentos de una spec y crea o reenlaza carpetas SDD. Solo lee: nunca escribe en
- * la spec ni fuera de `state.json`.
+ * Specs del modo SDD en disco: resuelve rutas seguras dentro de la carpeta de specs del proyecto
+ * o de su subcarpeta en el almacén de OpenClod (`SpecStore`), lee los tres documentos de una spec y
+ * crea o reenlaza carpetas SDD. No escribe en las specs salvo al copiar una al almacén.
  *
  * Vigilancia: un único watcher (`depth: 0`) con las specs de las carpetas SDD del proyecto activo
  * y, mientras haya sesiones de planificación vivas, la carpeta de specs de sus proyectos (o, si aún
@@ -84,6 +87,8 @@ const FILE_EVENTS = new Set(['add', 'change', 'unlink'])
 export interface SpecServiceOptions {
   store: AppStore
   projects: ProjectsService
+  /** Almacén de OpenClod; sin él, todas las specs están en el proyecto. */
+  specStore?: SpecStore
   emit?: (event: SpecEvent) => void
   fs?: SpecFs
   createWatcher?: CreateSpecWatcher
@@ -95,17 +100,30 @@ export interface SpecServiceOptions {
 export interface SpecService {
   /** Carpeta de specs del proyecto, relativa a la suya: la de sus ajustes o `docs/specs`. */
   specsDir(projectId: string): string
-  /** Ruta real de la carpeta de specs, o `null` si no existe o sale de la carpeta del proyecto. */
-  specsRoot(project: Project): Promise<string | null>
+  /** Dónde se guardan las specs nuevas del proyecto: sus ajustes o los generales. */
+  location(projectId: string): SpecPlace
+  /**
+   * Ruta real de la carpeta de specs (en `place`), o `null` si no existe o sale de su base. Con
+   * `app` y `create`, crea la subcarpeta del proyecto en el almacén.
+   */
+  specsRoot(project: Project, place?: SpecPlace, create?: boolean): Promise<string | null>
   /** Ruta real de la spec `dir`, o `null` si no existe o no queda dentro de la carpeta de specs. */
-  resolveDir(project: Project, dir: string): Promise<string | null>
+  resolveDir(project: Project, dir: string, place?: SpecPlace): Promise<string | null>
+  /** Carpeta desde la que se leen los documentos de la spec de una carpeta SDD (vista previa). */
+  fileRoot(folderId: string): Promise<string | null>
   read(folderId: string): Promise<SpecView>
   candidates(projectId: string): Promise<SpecCandidate[]>
-  nextNumber(projectId: string): Promise<{ next: string; specsDir: string }>
+  /** Siguiente número libre en el sitio de las specs nuevas; con `app`, `specsDir` es absoluta. */
+  nextNumber(
+    projectId: string,
+    create?: boolean
+  ): Promise<{ next: string; specsDir: string; place: SpecPlace }>
   /** Carpeta SDD de la spec `dir`; si ya la hay, la devuelve. */
-  createFolder(projectId: string, dir: string): Promise<SessionFolder>
+  createFolder(projectId: string, dir: string, place?: SpecPlace): Promise<SessionFolder>
   /** Enlaza la carpeta a otra spec; `null` la convierte en carpeta normal. */
-  relink(folderId: string, dir: string | null): Promise<SessionFolder>
+  relink(folderId: string, dir: string | null, place?: SpecPlace): Promise<SessionFolder>
+  /** Copia la spec del proyecto al almacén y enlaza la carpeta a la copia (el original no se toca). */
+  copyToStore(folderId: string): Promise<SessionFolder>
   /** Recalcula qué se vigila: al cambiar de proyecto activo o tocar sus carpetas. */
   refresh(): Promise<void>
   /** Empieza una sesión de planificación SDD: se vigila la carpeta de specs de su proyecto. */
@@ -123,7 +141,7 @@ interface Cached {
 }
 
 export function createSpecService(options: SpecServiceOptions): SpecService {
-  const { store, projects } = options
+  const { store, projects, specStore } = options
   const fs = options.fs ?? nodeFs
   const log = options.log ?? defaultLogger
   const createWatcher = options.createWatcher ?? defaultCreateWatcher
@@ -134,6 +152,8 @@ export function createSpecService(options: SpecServiceOptions): SpecService {
   const plans = new Map<string, string>()
   /** Specs ya vistas en la carpeta de specs de cada proyecto con planificación viva. */
   const known = new Map<string, Set<string>>()
+  /** Sitio en que planifica cada proyecto con planificación viva (fijado al empezar). */
+  const planPlace = new Map<string, SpecPlace>()
   /** Lo vigilado, por clave de ruta: spec → carpetas SDD; raíz o carpeta superior → proyecto. */
   let specDirs = new Map<string, string[]>()
   let roots = new Map<string, string>()
@@ -165,6 +185,20 @@ export function createSpecService(options: SpecServiceOptions): SpecService {
     return dir && isSafeRelativeDir(dir) ? dir : DEFAULT_SPECS_DIR
   }
 
+  function location(projectId: string): SpecPlace {
+    if (!specStore) return 'project'
+    const state = store.get()
+    return state.projectPrefs[projectId]?.specsLocation ?? state.specs.location
+  }
+
+  function placeOf(spec: { store?: 'app' | undefined }): SpecPlace {
+    return spec.store === 'app' ? 'app' : 'project'
+  }
+
+  function storeFlag(place: SpecPlace): { store?: 'app' } {
+    return place === 'app' ? { store: 'app' } : {}
+  }
+
   async function real(path: string): Promise<string | null> {
     try {
       return await fs.realpath(path)
@@ -185,18 +219,36 @@ export function createSpecService(options: SpecServiceOptions): SpecService {
     return join(project.path, ...dir.split('/'))
   }
 
-  async function specsRoot(project: Project): Promise<string | null> {
+  async function specsRoot(
+    project: Project,
+    place: SpecPlace = 'project',
+    create = false
+  ): Promise<string | null> {
+    if (place === 'app') {
+      if (!specStore) return null
+      const dir = await specStore.projectDir(project, create).catch((error: unknown) => {
+        log.warn('spec', `Almacén de specs no disponible: ${error}`)
+        return null
+      })
+      const root = dir ? await real(dir) : null
+      return root && (await isDir(root)) ? root : null
+    }
     const base = await real(project.path)
     const root = await real(absolute(project, specsDir(project.id)))
     if (!base || !root || !isInside(root, base) || !(await isDir(root))) return null
     return root
   }
 
-  async function resolveDir(project: Project, dir: string): Promise<string | null> {
-    if (!isSafeRelativeDir(dir)) return null
-    const root = await specsRoot(project)
+  /** `dir` es relativa a la carpeta del proyecto o, en el almacén, el nombre de la spec. */
+  async function resolveDir(
+    project: Project,
+    dir: string,
+    place: SpecPlace = 'project'
+  ): Promise<string | null> {
+    if (place === 'app' ? !isSafeName(dir) : !isSafeRelativeDir(dir)) return null
+    const root = await specsRoot(project, place)
     if (!root) return null
-    const target = await real(absolute(project, dir))
+    const target = await real(place === 'app' ? join(root, dir) : absolute(project, dir))
     if (!target || pathKey(target) === pathKey(root) || !isInside(target, root)) return null
     return (await isDir(target)) ? target : null
   }
@@ -234,10 +286,12 @@ export function createSpecService(options: SpecServiceOptions): SpecService {
     return `${pathKey(dir)}|${parts.join('|')}`
   }
 
-  function folderOf(folderId: string): SessionFolder & { spec: { dir: string } } {
+  type SpecFolder = SessionFolder & { spec: NonNullable<SessionFolder['spec']> }
+
+  function folderOf(folderId: string): SpecFolder {
     const folder = store.get().sessionFolders.find((f) => f.id === folderId)
     if (!folder?.spec) throw new SpecError('NOT_FOUND', t('La carpeta SDD no existe.'))
-    return folder as SessionFolder & { spec: { dir: string } }
+    return folder as SpecFolder
   }
 
   /** Subcarpetas de primer nivel de la carpeta de specs con nombre válido, en orden natural. */
@@ -253,23 +307,40 @@ export function createSpecService(options: SpecServiceOptions): SpecService {
     }
   }
 
-  async function titleFor(project: Project, dir: string): Promise<string> {
-    const path = await resolveDir(project, dir)
+  async function titleFor(project: Project, dir: string, place: SpecPlace): Promise<string> {
+    const path = await resolveDir(project, dir, place)
     return titleOf(dir, path ? await readDoc(path, 'requirements') : undefined)
   }
 
-  function linkedFolder(projectId: string, dir: string, except?: string): SessionFolder | null {
-    return projects.folders(projectId).find((f) => f.spec?.dir === dir && f.id !== except) ?? null
+  function linkedFolder(
+    projectId: string,
+    dir: string,
+    place: SpecPlace,
+    except?: string
+  ): SessionFolder | null {
+    return (
+      projects
+        .folders(projectId)
+        .find((f) => f.spec?.dir === dir && placeOf(f.spec) === place && f.id !== except) ?? null
+    )
   }
 
-  async function ensureFolder(projectId: string, dir: string): Promise<SessionFolder> {
+  async function ensureFolder(
+    projectId: string,
+    dir: string,
+    place: SpecPlace
+  ): Promise<SessionFolder> {
     const project = projects.get(projectId)
-    const existing = linkedFolder(projectId, dir)
+    const existing = linkedFolder(projectId, dir, place)
     if (existing) return existing
-    if (!(await resolveDir(project, dir))) {
+    if (!(await resolveDir(project, dir, place))) {
       throw new SpecError('NOT_FOUND', t('La spec no existe en la carpeta de specs.'))
     }
-    return projects.createFolder({ projectId, name: await titleFor(project, dir), spec: { dir } })
+    return projects.createFolder({
+      projectId,
+      name: await titleFor(project, dir, place),
+      spec: { dir, ...storeFlag(place) }
+    })
   }
 
   // --- Vigilancia ---
@@ -334,7 +405,9 @@ export function createSpecService(options: SpecServiceOptions): SpecService {
   }
 
   /** La carpeta existente más cercana a la de specs, sin salir de la del proyecto. */
-  async function existingAncestor(project: Project): Promise<string | null> {
+  async function existingAncestor(project: Project, place: SpecPlace): Promise<string | null> {
+    // La subcarpeta del almacén se crea al empezar a planificar.
+    if (place === 'app') return null
     const base = await real(project.path)
     if (!base) return null
     const parts = specsDir(project.id).split('/')
@@ -364,7 +437,7 @@ export function createSpecService(options: SpecServiceOptions): SpecService {
     if (active) {
       for (const folder of projects.folders(active.id)) {
         if (!folder.spec) continue
-        const dir = await resolveDir(active, folder.spec.dir)
+        const dir = await resolveDir(active, folder.spec.dir, placeOf(folder.spec))
         if (!dir) continue
         const key = pathKey(dir)
         nextSpecs.set(key, [...(nextSpecs.get(key) ?? []), folder.id])
@@ -374,8 +447,9 @@ export function createSpecService(options: SpecServiceOptions): SpecService {
     for (const projectId of new Set(plans.values())) {
       const project = find(projectId)
       if (!project) continue
-      const root = await specsRoot(project)
-      const target = root ?? (await existingAncestor(project))
+      const place = planPlace.get(projectId) ?? 'project'
+      const root = await specsRoot(project, place)
+      const target = root ?? (await existingAncestor(project, place))
       if (!target) continue
       const map = root ? nextRoots : nextAncestors
       map.set(pathKey(target), projectId)
@@ -398,9 +472,14 @@ export function createSpecService(options: SpecServiceOptions): SpecService {
     return enqueue(rebuild)
   }
 
-  async function namesIn(project: Project): Promise<string[]> {
-    const root = await specsRoot(project)
+  async function namesIn(project: Project, place: SpecPlace): Promise<string[]> {
+    const root = await specsRoot(project, place)
     return root ? specNames(root) : []
+  }
+
+  /** `dir` de la spec `name` en la carpeta de specs de `place`. */
+  function dirFor(projectId: string, name: string, place: SpecPlace): string {
+    return place === 'app' ? name : `${specsDir(projectId)}/${name}`
   }
 
   /** Compara las specs de la carpeta de specs con las ya vistas y adopta las nuevas. */
@@ -408,21 +487,22 @@ export function createSpecService(options: SpecServiceOptions): SpecService {
     const project = find(projectId)
     const seen = known.get(projectId)
     if (!project || !seen || disposed) return
-    const names = await namesIn(project)
+    const place = planPlace.get(projectId) ?? 'project'
+    const names = await namesIn(project, place)
     known.set(projectId, new Set(names))
     for (const name of names) {
-      if (!seen.has(name)) await adopt(projectId, `${specsDir(projectId)}/${name}`)
+      if (!seen.has(name)) await adopt(projectId, dirFor(projectId, name, place), place)
     }
   }
 
   /** Spec nueva escrita por una sesión de planificación: su carpeta SDD y, si toca, la sesión. */
-  async function adopt(projectId: string, dir: string): Promise<void> {
-    if (linkedFolder(projectId, dir)) return
+  async function adopt(projectId: string, dir: string, place: SpecPlace): Promise<void> {
+    if (linkedFolder(projectId, dir, place)) return
     const conversationId = [...plans].filter(([, p]) => p === projectId).pop()?.[0]
     if (!conversationId) return
     let folder: SessionFolder
     try {
-      folder = await ensureFolder(projectId, dir)
+      folder = await ensureFolder(projectId, dir, place)
     } catch (error) {
       log.warn('spec', `No se pudo crear la carpeta SDD de ${dir}: ${error}`)
       return
@@ -441,15 +521,48 @@ export function createSpecService(options: SpecServiceOptions): SpecService {
     void refresh()
   }
 
+  async function relinkTo(
+    folderId: string,
+    dir: string | null,
+    place: SpecPlace
+  ): Promise<SessionFolder> {
+    const current = store.get().sessionFolders.find((f) => f.id === folderId)
+    if (!current) throw new SpecError('NOT_FOUND', t('La carpeta no existe.'))
+    cache.delete(folderId)
+    if (dir !== null) {
+      if (linkedFolder(current.projectId, dir, place, folderId)) {
+        throw new SpecError('INVALID_ARGS', t('Esa spec ya tiene su carpeta SDD.'))
+      }
+      if (!(await resolveDir(projects.get(current.projectId), dir, place))) {
+        throw new SpecError('NOT_FOUND', t('La spec no existe en la carpeta de specs.'))
+      }
+    }
+    const folder = projects.updateFolder({
+      id: folderId,
+      spec: dir === null ? null : { dir, ...storeFlag(place) }
+    })
+    await refresh()
+    return folder
+  }
+
   return {
     specsDir,
+    location,
     specsRoot,
     resolveDir,
+
+    async fileRoot(folderId) {
+      const folder = folderOf(folderId)
+      const project = projects.get(folder.projectId)
+      const place = placeOf(folder.spec)
+      return place === 'app' ? specsRoot(project, 'app') : project.path
+    },
 
     async read(folderId) {
       const folder = folderOf(folderId)
       const { dir } = folder.spec
-      const path = await resolveDir(projects.get(folder.projectId), dir)
+      const place = placeOf(folder.spec)
+      const path = await resolveDir(projects.get(folder.projectId), dir, place)
       if (!path) {
         cache.delete(folderId)
         return readSpec(dir, {}, true)
@@ -463,57 +576,79 @@ export function createSpecService(options: SpecServiceOptions): SpecService {
         if (text !== undefined) files[name] = text
       }
       const view = readSpec(dir, files)
+      if (place === 'app') view.absolute = path
       cache.set(folderId, { key, view })
       return view
     },
 
     async candidates(projectId) {
       const project = projects.get(projectId)
-      const root = await specsRoot(project)
-      if (!root) return []
-      const base = specsDir(projectId)
-      return Promise.all(
-        (await specNames(root)).map(async (name) => {
-          const dir = `${base}/${name}`
-          return {
+      const out: SpecCandidate[] = []
+      for (const place of ['app', 'project'] as const) {
+        const root = await specsRoot(project, place)
+        if (!root) continue
+        for (const name of await specNames(root)) {
+          const dir = dirFor(projectId, name, place)
+          out.push({
             dir,
-            title: await titleFor(project, dir),
-            hasFolder: linkedFolder(projectId, dir) !== null
-          }
-        })
-      )
+            ...storeFlag(place),
+            title: await titleFor(project, dir, place),
+            hasFolder: linkedFolder(projectId, dir, place) !== null
+          })
+        }
+      }
+      return out
     },
 
-    async nextNumber(projectId) {
+    async nextNumber(projectId, create = false) {
       const project = projects.get(projectId)
-      const root = await specsRoot(project)
+      const place = location(projectId)
+      const root = await specsRoot(project, place, create)
+      if (place === 'app') {
+        const absolutePath =
+          root ?? (await specStore?.projectDir(project, false).catch(() => null)) ?? null
+        return {
+          next: nextNumber(root ? await specNames(root) : []),
+          specsDir: (absolutePath ?? specStore?.root() ?? '').replace(/\\/g, '/'),
+          place
+        }
+      }
       return {
         next: nextNumber(root ? await specNames(root) : []),
-        specsDir: specsDir(projectId)
+        specsDir: specsDir(projectId),
+        place
       }
     },
 
-    async createFolder(projectId, dir) {
-      const folder = await ensureFolder(projectId, dir)
+    async createFolder(projectId, dir, place = 'project') {
+      const folder = await ensureFolder(projectId, dir, place)
       await refresh()
       return folder
     },
 
-    async relink(folderId, dir) {
-      const current = store.get().sessionFolders.find((f) => f.id === folderId)
-      if (!current) throw new SpecError('NOT_FOUND', t('La carpeta no existe.'))
-      cache.delete(folderId)
-      if (dir !== null) {
-        if (linkedFolder(current.projectId, dir, folderId)) {
-          throw new SpecError('INVALID_ARGS', t('Esa spec ya tiene su carpeta SDD.'))
-        }
-        if (!(await resolveDir(projects.get(current.projectId), dir))) {
-          throw new SpecError('NOT_FOUND', t('La spec no existe en la carpeta de specs.'))
-        }
+    relink: (folderId, dir, place = 'project') => relinkTo(folderId, dir, place),
+
+    async copyToStore(folderId) {
+      const folder = folderOf(folderId)
+      if (placeOf(folder.spec) === 'app') return folder
+      const project = projects.get(folder.projectId)
+      const source = await resolveDir(project, folder.spec.dir, 'project')
+      if (!source) throw new SpecError('NOT_FOUND', t('La spec no existe en la carpeta de specs.'))
+      const root = await specsRoot(project, 'app', true)
+      if (!root) {
+        throw new SpecError('NOT_FOUND', t('El almacén de specs de OpenClod no está disponible.'))
       }
-      const folder = projects.updateFolder({ id: folderId, spec: dir === null ? null : { dir } })
-      await refresh()
-      return folder
+      const name = folder.spec.dir.split('/').pop() ?? folder.spec.dir
+      const target = join(root, name)
+      if (await real(target)) {
+        throw new SpecError(
+          'INVALID_ARGS',
+          t('Ya hay una spec «{name}» en OpenClod: no se ha copiado.', { name })
+        )
+      }
+      await cp(source, target, { recursive: true, errorOnExist: true, force: false })
+      log.info('spec', `Spec ${folder.spec.dir} copiada al almacén`)
+      return relinkTo(folderId, name, 'app')
     },
 
     refresh,
@@ -524,7 +659,13 @@ export function createSpecService(options: SpecServiceOptions): SpecService {
         if (!project) return
         plans.delete(conversationId)
         plans.set(conversationId, projectId)
-        if (!known.has(projectId)) known.set(projectId, new Set(await namesIn(project)))
+        if (!known.has(projectId)) {
+          const place = location(projectId)
+          // La subcarpeta del almacén se crea ya: Claude escribirá ahí la spec.
+          if (place === 'app') await specsRoot(project, 'app', true)
+          planPlace.set(projectId, place)
+          known.set(projectId, new Set(await namesIn(project, place)))
+        }
         await rebuild()
       })
     },
@@ -536,7 +677,10 @@ export function createSpecService(options: SpecServiceOptions): SpecService {
         // Una spec recién creada que aún no se había visto también cuenta.
         await scan(projectId)
         plans.delete(conversationId)
-        if (![...plans.values()].includes(projectId)) known.delete(projectId)
+        if (![...plans.values()].includes(projectId)) {
+          known.delete(projectId)
+          planPlace.delete(projectId)
+        }
         await rebuild()
       })
     },

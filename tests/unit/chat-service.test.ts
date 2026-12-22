@@ -274,6 +274,36 @@ describe('ChatService', () => {
     expect(calls).toEqual([[id, { cwd, folderId, context: 'CONTEXTO+task', sdd: task }]])
   })
 
+  it('carpetas extra: additionalDirectories al empezar y al reanudar; nunca en incógnito', async () => {
+    const root = tempDir()
+    const cwd = join(root, 'p')
+    mkdirSync(cwd)
+    const asked: unknown[] = []
+    const { service, queries } = setup(
+      { a: { sessionId: 'a', cwd } },
+      {
+        extraDirs: async (_cwd, info) => {
+          asked.push(info)
+          if (info.sessionId === 'a') return ['/almacen/a']
+          return info.sdd ? ['/almacen/plan'] : []
+        }
+      }
+    )
+    await service.start({ cwd, text: 'x', sdd: { role: 'plan' } })
+    await service.start({ cwd, text: 'y' })
+    await service.start({ cwd, text: 'z', incognito: true })
+    await service.send({ sessionId: 'a', text: 'sigue' })
+    await flush()
+    expect(queries[0]!.options.additionalDirectories).toEqual(['/almacen/plan'])
+    expect(queries[1]!.options.additionalDirectories).toBeUndefined()
+    expect(queries[2]!.options.additionalDirectories).toBeUndefined()
+    expect(queries[3]!.options).toMatchObject({
+      resume: 'a',
+      additionalDirectories: ['/almacen/a']
+    })
+    expect(asked).toEqual([{ sdd: { role: 'plan' } }, {}, { sessionId: 'a' }])
+  })
+
   it('SDD con incógnito se rechaza sin abrir proceso', async () => {
     const { service, root, queries } = setup()
     await expect(

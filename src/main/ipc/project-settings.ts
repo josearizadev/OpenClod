@@ -1,5 +1,5 @@
 import type { AppProjectPrefs } from '../../shared/project-settings'
-import { DEFAULT_SPECS_DIR, isSafeRelativeDir } from '../../shared/spec'
+import { DEFAULT_SPECS_DIR, isSafeRelativeDir, type SpecPlace } from '../../shared/spec'
 import type { AppStore } from '../services/app-store'
 import { FileAccessError, resolveRoot, type RootDeps } from '../services/file-access'
 import { logger } from '../services/logger'
@@ -7,6 +7,7 @@ import {
   ProjectSettingsError,
   withChromePref,
   withSpecsDirPref,
+  withSpecsLocationPref,
   readProjectSettings,
   writeProjectSettings
 } from '../services/project-settings'
@@ -26,18 +27,25 @@ async function guarded<T>(fn: () => Promise<T>): Promise<T> {
 
 export interface ProjectSettingsIpcDeps extends RootDeps {
   store: AppStore
+  /** Sitio efectivo de las specs nuevas del proyecto. */
+  specsLocation: (projectId: string) => SpecPlace
+  /** Subcarpeta del proyecto en el almacén, si existe. */
+  specsStorePath: (projectId: string) => Promise<string | null>
   /** Cambió la carpeta de specs de un proyecto: hay que vigilar otra. */
   onSpecsDirChanged?: (projectId: string) => void
 }
 
 /** Canales de los ajustes del proyecto. */
 export function registerProjectSettingsIpc(deps: ProjectSettingsIpcDeps): void {
-  const prefsOf = (projectId: string): AppProjectPrefs => {
+  const prefsOf = async (projectId: string): Promise<AppProjectPrefs> => {
     const prefs = deps.store.get().projectPrefs[projectId]
     const specsDir = prefs?.specsDir
     return {
       chrome: prefs?.chrome ?? false,
-      specsDir: specsDir && isSafeRelativeDir(specsDir) ? specsDir : DEFAULT_SPECS_DIR
+      specsDir: specsDir && isSafeRelativeDir(specsDir) ? specsDir : DEFAULT_SPECS_DIR,
+      specsLocation: prefs?.specsLocation ?? null,
+      specsEffective: deps.specsLocation(projectId),
+      specsStorePath: await deps.specsStorePath(projectId).catch(() => null)
     }
   }
   const checkProject = (projectId: string): void => {
@@ -50,7 +58,7 @@ export function registerProjectSettingsIpc(deps: ProjectSettingsIpcDeps): void {
       readProjectSettings(
         await resolveRoot({ projectId }, deps),
         deps.claudeDir(),
-        prefsOf(projectId)
+        await prefsOf(projectId)
       )
     )
   )
@@ -62,7 +70,7 @@ export function registerProjectSettingsIpc(deps: ProjectSettingsIpcDeps): void {
         deps.claudeDir(),
         patch,
         expectedHash,
-        prefsOf(projectId)
+        await prefsOf(projectId)
       )
       if (result.ok) logger.info('project-settings', 'Ajustes del proyecto guardados')
       return result
@@ -82,6 +90,16 @@ export function registerProjectSettingsIpc(deps: ProjectSettingsIpcDeps): void {
     const state = deps.store.get()
     deps.store.set({ projectPrefs: withSpecsDirPref(state.projectPrefs, projectId, specsDir) })
     logger.info('project-settings', 'Carpeta de specs cambiada')
+    deps.onSpecsDirChanged?.(projectId)
+  })
+
+  handle('projectSettings:setSpecsLocation', ({ projectId, location }) => {
+    checkProject(projectId)
+    const state = deps.store.get()
+    deps.store.set({
+      projectPrefs: withSpecsLocationPref(state.projectPrefs, projectId, location)
+    })
+    logger.info('project-settings', 'Sitio de las specs cambiado')
     deps.onSpecsDirChanged?.(projectId)
   })
 }

@@ -25,13 +25,19 @@ export interface RootDeps {
   /** Carpeta de la sesión (índice, `resumeTarget` o chat activo). */
   sessionCwd(sessionId: string): string | null
   projectPath(projectId: string): string | null
+  /** Carpeta de la que se leen los documentos de la spec de una carpeta SDD. */
+  specFolderRoot?(folderId: string): Promise<string | null>
   claudeDir(): string
 }
 
 /** Raíz real (sin enlaces) del destino; lanza si no existe o es la carpeta de Claude Code. */
 export async function resolveRoot(target: FileTarget, deps: RootDeps): Promise<string> {
   const root =
-    'sessionId' in target ? deps.sessionCwd(target.sessionId) : deps.projectPath(target.projectId)
+    'sessionId' in target
+      ? deps.sessionCwd(target.sessionId)
+      : 'projectId' in target
+        ? deps.projectPath(target.projectId)
+        : ((await deps.specFolderRoot?.(target.specFolderId).catch(() => null)) ?? null)
   if (!root) throw new FileAccessError('NOT_FOUND', t('No se encontró la carpeta'))
   const checked = await checkCwd(root, deps.claudeDir())
   if (!checked.ok) {

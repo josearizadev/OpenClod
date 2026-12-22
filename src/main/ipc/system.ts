@@ -51,7 +51,9 @@ export function registerSystemIpc(opts: {
       title:
         input?.purpose === 'claudeDir'
           ? t('Elegir la carpeta de Claude Code')
-          : t('Elegir carpeta de trabajo'),
+          : input?.purpose === 'specsRoot'
+            ? t('Elegir la carpeta de specs de OpenClod')
+            : t('Elegir carpeta de trabajo'),
       properties: ['openDirectory']
     }
     const owner = BrowserWindow.fromWebContents(event.sender)

@@ -1,7 +1,7 @@
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { ProjectPrefs } from '../../shared/types'
-import { DEFAULT_SPECS_DIR } from '../../shared/spec'
+import { DEFAULT_SPECS_DIR, type SpecPlace } from '../../shared/spec'
 import type {
   AppProjectPrefs,
   ProjectSettings,
@@ -123,7 +123,10 @@ export async function readProjectSettings(
     shared: layerOf(sharedPath, shared),
     user: layerOf(userPath, user),
     chrome: prefs.chrome ?? false,
-    specsDir: prefs.specsDir ?? DEFAULT_SPECS_DIR
+    specsDir: prefs.specsDir ?? DEFAULT_SPECS_DIR,
+    specsLocation: prefs.specsLocation ?? null,
+    specsEffective: prefs.specsEffective ?? 'app',
+    specsStorePath: prefs.specsStorePath ?? null
   }
 }
 
@@ -220,6 +223,18 @@ export function withChromePref(
   return withPrefs(prefs, projectId, (next) => {
     if (enabled) next.chrome = true
     else delete next.chrome
+  })
+}
+
+/** Dónde guarda `projectId` sus specs nuevas; `null` sigue el ajuste general. */
+export function withSpecsLocationPref(
+  prefs: Record<string, ProjectPrefs>,
+  projectId: string,
+  location: SpecPlace | null
+): Record<string, ProjectPrefs> {
+  return withPrefs(prefs, projectId, (next) => {
+    if (location) next.specsLocation = location
+    else delete next.specsLocation
   })
 }
 

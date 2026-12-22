@@ -30,7 +30,9 @@ const router = useRouter()
 const candidates = ref<SpecCandidate[] | null>(null)
 const specsDir = ref('')
 const error = ref<string | null>(null)
+/** Clave de la elegida: `app:` o `project:` y su `dir`. */
 const target = ref<string | null>(null)
+const keyOf = (item: SpecCandidate): string => `${item.store ?? 'project'}:${item.dir}`
 const busy = ref(false)
 
 const relinking = computed(() => {
@@ -70,17 +72,17 @@ function numberOf(dir: string): string {
 }
 
 async function confirm(): Promise<void> {
-  const dir = target.value
+  const item = candidates.value?.find((c) => keyOf(c) === target.value)
   const request = spec.picker
-  if (!dir || !request || busy.value) return
+  if (!item || !request || busy.value) return
   busy.value = true
   if (request.mode === 'relink') {
-    const ok = await spec.relink(request.folderId, dir)
+    const ok = await spec.relink(request.folderId, item.dir, item.store)
     busy.value = false
     if (ok) spec.picker = null
     return
   }
-  const folder = await spec.createFolder(dir)
+  const folder = await spec.createFolder(item.dir, item.store)
   busy.value = false
   if (!folder) return
   spec.picker = null
@@ -131,14 +133,14 @@ async function confirm(): Promise<void> {
           </p>
           <button
             v-for="item in candidates ?? []"
-            :key="item.dir"
+            :key="keyOf(item)"
             type="button"
             role="radio"
-            :aria-checked="target === item.dir"
+            :aria-checked="target === keyOf(item)"
             :disabled="item.hasFolder"
             class="flex min-h-10 w-full items-center gap-2.5 rounded-item px-2 py-1 text-left transition-colors duration-150 enabled:hover:bg-surface-hover disabled:opacity-50"
-            :class="target === item.dir ? 'bg-surface-hover ring-1 ring-accent' : ''"
-            @click="target = item.dir"
+            :class="target === keyOf(item) ? 'bg-surface-hover ring-1 ring-accent' : ''"
+            @click="target = keyOf(item)"
             @dblclick="confirm"
           >
             <ClipboardList
@@ -156,6 +158,12 @@ async function confirm(): Promise<void> {
                 {{ item.dir }}
               </span>
             </span>
+            <span
+              v-if="item.store === 'app'"
+              class="shrink-0 rounded-full border border-border px-1.5 text-xs text-muted"
+              :title="t('Guardada en OpenClod: no depende de la rama')"
+              >OpenClod</span
+            >
             <span v-if="item.hasFolder" class="shrink-0 text-xs text-muted">
               {{ t('Ya tiene carpeta') }}
             </span>

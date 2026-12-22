@@ -106,11 +106,11 @@ export const useSpecStore = defineStore('spec', () => {
     ui.toast(message, { tone: 'danger' })
   }
 
-  /** Carpeta SDD de una spec de la carpeta de specs; si ya la tiene, la misma. */
-  async function createFolder(dir: string): Promise<SessionFolder | null> {
+  /** Carpeta SDD de una spec (del proyecto o, con `store`, del almacén); si ya la tiene, la misma. */
+  async function createFolder(dir: string, store?: 'app'): Promise<SessionFolder | null> {
     const projectId = projects.activeId
     if (!projectId) return null
-    const result = await window.api.spec.createFolder(projectId, dir)
+    const result = await window.api.spec.createFolder(projectId, dir, store)
     if (!result.ok) {
       fail(result.error.message)
       return null
@@ -121,9 +121,9 @@ export const useSpecStore = defineStore('spec', () => {
   }
 
   /** Enlaza la carpeta a otra spec o, con `null`, la convierte en carpeta normal. */
-  async function relink(folderId: string, dir: string | null): Promise<boolean> {
-    const before = folders.byId(folderId)?.spec?.dir ?? null
-    const result = await window.api.spec.relink(folderId, dir)
+  async function relink(folderId: string, dir: string | null, store?: 'app'): Promise<boolean> {
+    const before = folders.byId(folderId)?.spec ?? null
+    const result = await window.api.spec.relink(folderId, dir, store)
     if (!result.ok) {
       fail(result.error.message)
       return false
@@ -134,8 +134,24 @@ export const useSpecStore = defineStore('spec', () => {
     // Convertirla no toca sus sesiones ni la spec: se puede volver a enlazar.
     else if (before)
       ui.toast(t('«{name}» ya es una carpeta normal', { name: result.data.name }), {
-        action: { label: t('Deshacer'), run: () => void relink(folderId, before) }
+        action: { label: t('Deshacer'), run: () => void relink(folderId, before.dir, before.store) }
       })
+    return true
+  }
+
+  /** Copia la spec de la carpeta al almacén de OpenClod y la enlaza a la copia. */
+  async function copyToStore(folderId: string): Promise<boolean> {
+    const result = await window.api.spec.copyToStore(folderId)
+    if (!result.ok) {
+      fail(result.error.message)
+      return false
+    }
+    set(folderId, null)
+    await folders.load()
+    void load(folderId)
+    ui.toast(
+      t('Spec copiada a OpenClod: ya no depende de la rama. El original sigue en el proyecto.')
+    )
     return true
   }
 
@@ -205,6 +221,7 @@ export const useSpecStore = defineStore('spec', () => {
     picker,
     createFolder,
     relink,
+    copyToStore,
     init
   }
 })

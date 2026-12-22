@@ -11,6 +11,7 @@ import {
   ClipboardList,
   Ellipsis,
   FileText,
+  FolderInput,
   FolderOpen,
   Link2,
   MessageSquare,
@@ -124,8 +125,16 @@ const menuItem =
           />
           <div class="min-w-0 flex-1">
             <h2 class="font-serif text-2xl leading-tight">{{ view?.title ?? folder.name }}</h2>
-            <p class="mt-1 truncate font-mono text-xs text-muted" :title="folder.spec.dir">
-              {{ folder.spec.dir }}
+            <p
+              class="mt-1 truncate font-mono text-xs text-muted"
+              :title="view?.absolute ?? folder.spec.dir"
+            >
+              <span
+                v-if="folder.spec.store === 'app'"
+                class="mr-1.5 rounded-full border border-border px-1.5 py-px font-sans"
+                :title="t('Guardada en OpenClod: no depende de la rama')"
+                >OpenClod</span
+              >{{ view?.absolute ?? folder.spec.dir }}
             </p>
           </div>
           <button
@@ -164,6 +173,14 @@ const menuItem =
                 <DropdownMenuItem :class="menuItem" @select="spec.relink(folder.id, null)">
                   <FolderOpen :size="16" :stroke-width="1.75" aria-hidden="true" />
                   {{ t('Convertir en carpeta normal') }}
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  v-if="folder.spec.store !== 'app' && view && !view.missing"
+                  :class="menuItem"
+                  @select="spec.copyToStore(folder.id)"
+                >
+                  <FolderInput :size="16" :stroke-width="1.75" aria-hidden="true" />
+                  {{ t('Llevar a OpenClod') }}
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenuPortal>
@@ -332,7 +349,7 @@ const menuItem =
           </details>
         </template>
 
-        <SpecDocDialog v-model="doc" :project-id="folder.projectId" :version="docVersion" />
+        <SpecDocDialog v-model="doc" :folder-id="folder.id" :version="docVersion" />
       </template>
     </div>
   </div>

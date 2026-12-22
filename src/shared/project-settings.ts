@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import type { MessageKey } from './i18n'
 import { SavedChatModeSchema } from './chat'
-import { SpecDirSchema } from './spec'
+import { SpecDirSchema, SpecPlaceSchema, type SpecPlace } from './spec'
 
 /**
  * Ajustes del proyecto: permisos, modo por defecto y coautoría de Git de los
@@ -56,10 +56,19 @@ export interface ProjectSettings {
   chrome: boolean
   /** Carpeta de specs del modo SDD, relativa a la del proyecto (preferencia de la app). */
   specsDir: string
+  /** Dónde guarda el proyecto sus specs nuevas; `null` = como en los ajustes generales. */
+  specsLocation: SpecPlace | null
+  /** Sitio efectivo (el del proyecto o el general). */
+  specsEffective: SpecPlace
+  /** Subcarpeta del proyecto en el almacén de OpenClod, si ya existe. */
+  specsStorePath: string | null
 }
 
 /** Preferencias de la app que acompañan a los ajustes del proyecto. */
-export type AppProjectPrefs = Pick<ProjectSettings, 'chrome' | 'specsDir'>
+export type AppProjectPrefs = Pick<
+  ProjectSettings,
+  'chrome' | 'specsDir' | 'specsLocation' | 'specsEffective' | 'specsStorePath'
+>
 
 export type ProjectSettingsWrite =
   | { ok: true; settings: ProjectSettings }
@@ -95,6 +104,11 @@ export const ProjectChromeInputSchema = z
 /** `null` vuelve a la carpeta por defecto (`docs/specs`). */
 export const ProjectSpecsDirInputSchema = z
   .object({ projectId: ProjectIdSchema, specsDir: SpecDirSchema.nullable() })
+  .strict()
+
+/** `null` vuelve a seguir el ajuste general. */
+export const ProjectSpecsLocationInputSchema = z
+  .object({ projectId: ProjectIdSchema, location: SpecPlaceSchema.nullable() })
   .strict()
 
 /** Valor efectivo: el archivo personal manda sobre el compartido y este sobre el del usuario. */
