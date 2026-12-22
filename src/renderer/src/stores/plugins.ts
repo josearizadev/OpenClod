@@ -1,7 +1,18 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import type { InstalledPlugin, PluginOpResult } from '../../../shared/plugins'
+import type {
+  AvailablePlugin,
+  InstalledPlugin,
+  Marketplace,
+  PluginOpResult
+} from '../../../shared/plugins'
 import { t } from '../i18n'
+import {
+  ALL_MARKETPLACES,
+  filterAvailable,
+  installWithConfirmation,
+  type AvailableSort
+} from '../lib/plugins'
 import { router } from '../router'
 import { useTerminalStore } from './terminal'
 import { useUiStore } from './ui'
@@ -36,6 +47,7 @@ export const usePluginsStore = defineStore('plugins', () => {
   const filter = ref<InstalledFilter>('all')
 
   const selected = computed(() => installed.value.find((p) => p.id === selectedId.value) ?? null)
+  const installedIds = computed(() => new Set(installed.value.map((p) => p.id)))
 
   const filtered = computed(() => {
     const text = query.value.trim().toLocaleLowerCase()
@@ -121,6 +133,64 @@ export const usePluginsStore = defineStore('plugins', () => {
     }
   }
 
+  // --- Explorar: se carga al abrir la pestaña; el main lo guarda en memoria -------------
+
+  const available = ref<AvailablePlugin[]>([])
+  const availableLoaded = ref(false)
+  const availableLoading = ref(false)
+  const availableError = ref<string | null>(null)
+  const marketplaces = ref<Marketplace[]>([])
+  const exploreMarketplace = ref(ALL_MARKETPLACES)
+  const exploreSort = ref<AvailableSort>('installs')
+
+  const filteredAvailable = computed(() =>
+    filterAvailable(available.value, {
+      query: query.value,
+      marketplace: exploreMarketplace.value,
+      sort: exploreSort.value
+    })
+  )
+
+  /** Con la lista de instalados ya leída manda ella: la marca del catálogo puede ser vieja. */
+  function isInstalled(plugin: AvailablePlugin): boolean {
+    return loaded.value ? installedIds.value.has(plugin.id) : plugin.installed
+  }
+
+  let availableInFlight: Promise<void> | null = null
+  /** Solo cuenta la última lectura: un «Actualizar» deja sin efecto la que estaba en curso. */
+  let availableTicket = 0
+
+  async function loadAvailable(refresh = false): Promise<void> {
+    if (availableInFlight && !refresh) return availableInFlight
+    const mine = ++availableTicket
+    availableLoading.value = true
+    const run = (async () => {
+      const [result, markets] = await Promise.all([
+        window.api.plugins.available(refresh),
+        window.api.plugins.marketplaces()
+      ])
+      if (mine !== availableTicket) return
+      availableLoading.value = false
+      availableLoaded.value = true
+      if (markets.ok) marketplaces.value = markets.data
+      if (!result.ok) {
+        availableError.value = result.error.message
+        return
+      }
+      availableError.value = null
+      available.value = result.data
+      if (
+        exploreMarketplace.value !== ALL_MARKETPLACES &&
+        !result.data.some((p) => p.marketplace === exploreMarketplace.value)
+      )
+        exploreMarketplace.value = ALL_MARKETPLACES
+    })().finally(() => {
+      if (mine === availableTicket) availableInFlight = null
+    })
+    availableInFlight = run
+    return run
+  }
+
   // --- Operaciones ----------------------------------------------------------------------
 
   function setBusy(key: string, on: boolean): void {
@@ -188,6 +258,58 @@ export const usePluginsStore = defineStore('plugins', () => {
     ui.toast(t('Plugin desinstalado'))
   }
 
+  /** Comando del marketplace que espera la confirmación del usuario (R42.13). */
+  const commandPrompt = ref<{ id: string; command: string } | null>(null)
+  let answerPrompt: ((accepted: boolean) => void) | null = null
+
+  function askCommand(id: string, command: string): Promise<boolean> {
+    answerPrompt?.(false)
+    commandPrompt.value = { id, command }
+    return new Promise((resolve) => (answerPrompt = resolve))
+  }
+
+  function answerCommand(accepted: boolean): void {
+    const resolve = answerPrompt
+    answerPrompt = null
+    commandPrompt.value = null
+    resolve?.(accepted)
+  }
+
+  /**
+   * Instala en el ámbito de usuario. Si Claude Code pide aceptar un comando, lo enseña aparte y
+   * solo acepta ese. Al terminar, abre su ficha y, si le faltan opciones, ofrece «Configurar».
+   */
+  async function install(plugin: AvailablePlugin): Promise<void> {
+    const { id } = plugin
+    if (isBusy(id)) return
+    setBusy(id, true)
+    let result: Awaited<ReturnType<typeof installWithConfirmation>>
+    try {
+      result = await installWithConfirmation(
+        async (acceptSha) => {
+          const response = await window.api.plugins.install(acceptSha ? { id, acceptSha } : { id })
+          if (response.ok) return response.data
+          ui.toast(response.error.message, { tone: 'danger' })
+          return null
+        },
+        (command) => askCommand(id, command)
+      )
+    } finally {
+      setBusy(id, false)
+    }
+    if (result?.kind === 'error') ui.toast(result.message, { tone: 'danger' })
+    if (result?.kind !== 'ok') return
+
+    await refresh()
+    if (installedIds.value.has(id)) selectedId.value = id
+    const missing = result.missingOptions ?? 0
+    if (missing > 0)
+      ui.toast(t('«{name}» instalado; tiene opciones sin configurar', { name: plugin.name }), {
+        action: { label: t('Configurar'), run: () => void configure(id) }
+      })
+    else ui.toast(t('«{name}» instalado', { name: plugin.name }))
+  }
+
   /** «Configurar»: `claude plugin configure <id>` en la terminal integrada. */
   async function configure(id: string): Promise<void> {
     const opened = await terminal.open('plugin-configure', undefined, id)
@@ -220,6 +342,20 @@ export const usePluginsStore = defineStore('plugins', () => {
     query,
     filter,
     filtered,
+    installedIds,
+    available,
+    availableLoaded,
+    availableLoading,
+    availableError,
+    marketplaces,
+    exploreMarketplace,
+    exploreSort,
+    filteredAvailable,
+    isInstalled,
+    loadAvailable,
+    commandPrompt,
+    answerCommand,
+    install,
     refresh,
     watchView,
     isBusy,

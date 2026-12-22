@@ -9,7 +9,7 @@ import PluginRow from './PluginRow.vue'
 
 /** Pestaña «Instalados»: filtro por estado, «Actualizar todos» y una fila por plugin. */
 const store = usePluginsStore()
-const emit = defineEmits<{ uninstall: [plugin: InstalledPlugin] }>()
+const emit = defineEmits<{ uninstall: [plugin: InstalledPlugin]; explore: [] }>()
 
 const FILTERS: { value: InstalledFilter; label: string }[] = [
   { value: 'all', label: t('Todos') },
@@ -87,9 +87,16 @@ const segmentItem =
       <li v-for="n in 4" :key="n" class="h-12 animate-pulse rounded-item bg-surface-hover" />
     </ul>
 
-    <p v-else-if="store.installed.length === 0" class="py-8 text-center text-muted">
-      {{ t('Aún no tienes plugins') }}
-    </p>
+    <div v-else-if="store.installed.length === 0" class="flex flex-col items-center gap-3 py-8">
+      <p class="text-muted">{{ t('Aún no tienes plugins') }}</p>
+      <button
+        type="button"
+        class="btn-primary h-8 rounded-item bg-accent px-3 text-on-accent transition-colors duration-150 hover:bg-accent-hover"
+        @click="emit('explore')"
+      >
+        {{ t('Explorar plugins') }}
+      </button>
+    </div>
 
     <p v-else-if="store.filtered.length === 0" class="py-8 text-center text-muted">
       {{ t('Ningún plugin coincide con el filtro') }}

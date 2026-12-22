@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import { t } from '../i18n'
 import { LoaderCircle, RefreshCw, Search } from 'lucide-vue-next'
-import { onMounted, onUnmounted, ref } from 'vue'
-import type { InstalledPlugin } from '../../../shared/plugins'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import type { AvailablePlugin, InstalledPlugin } from '../../../shared/plugins'
+import AvailableList from '../components/plugins/AvailableList.vue'
+import CommandAcceptDialog from '../components/plugins/CommandAcceptDialog.vue'
 import PluginDetailPanel from '../components/plugins/PluginDetailPanel.vue'
+import PluginInstallDialog from '../components/plugins/PluginInstallDialog.vue'
 import PluginList from '../components/plugins/PluginList.vue'
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue'
 import Expand from '../components/ui/Expand.vue'
@@ -16,9 +19,35 @@ import { usePluginsStore } from '../stores/plugins'
  */
 const store = usePluginsStore()
 
-type Tab = 'installed'
-const TABS: { id: Tab; label: string }[] = [{ id: 'installed', label: t('Instalados') }]
+type Tab = 'installed' | 'explore'
+const TABS: { id: Tab; label: string }[] = [
+  { id: 'installed', label: t('Instalados') },
+  { id: 'explore', label: t('Explorar') }
+]
 const tab = ref<Tab>('installed')
+
+function tabCount(id: Tab): number | null {
+  if (id === 'installed') return store.loaded ? store.installed.length : null
+  return store.availableLoaded && !store.availableError ? store.available.length : null
+}
+
+/** «Actualizar» vuelve a leer lo de la pestaña abierta; en Explorar, sin la caché del main. */
+const refreshing = computed(() =>
+  tab.value === 'explore' ? store.availableLoading : store.loading
+)
+
+function refreshTab(): void {
+  if (tab.value === 'explore') void store.loadAvailable(true)
+  else void store.refresh()
+}
+
+const installing = ref<AvailablePlugin | null>(null)
+const installOpen = ref(false)
+
+function askInstall(plugin: AvailablePlugin): void {
+  installing.value = plugin
+  installOpen.value = true
+}
 
 let stop: (() => void) | null = null
 onMounted(() => (stop = store.watchView()))
@@ -60,11 +89,8 @@ function confirmUninstall(): void {
               @click="tab = item.id"
             >
               {{ item.label }}
-              <span
-                v-if="item.id === 'installed' && store.loaded"
-                class="text-xs text-muted tabular-nums"
-              >
-                ({{ store.installed.length }})
+              <span v-if="tabCount(item.id) !== null" class="text-xs text-muted tabular-nums">
+                ({{ tabCount(item.id) }})
               </span>
             </button>
           </div>
@@ -85,15 +111,21 @@ function confirmUninstall(): void {
             />
           </label>
           <IconButton
-            :icon="store.loading ? LoaderCircle : RefreshCw"
+            :icon="refreshing ? LoaderCircle : RefreshCw"
             :label="t('Actualizar')"
-            :disabled="store.loading"
-            :class="store.loading ? '[&_svg]:motion-safe:animate-spin' : ''"
-            @click="store.refresh()"
+            :disabled="refreshing"
+            :class="refreshing ? '[&_svg]:motion-safe:animate-spin' : ''"
+            @click="refreshTab"
           />
         </div>
 
-        <PluginList v-if="tab === 'installed'" role="tabpanel" @uninstall="askUninstall" />
+        <PluginList
+          v-if="tab === 'installed'"
+          role="tabpanel"
+          @uninstall="askUninstall"
+          @explore="tab = 'explore'"
+        />
+        <AvailableList v-else-if="tab === 'explore'" role="tabpanel" @install="askInstall" />
       </div>
     </div>
 
@@ -105,6 +137,13 @@ function confirmUninstall(): void {
         @uninstall="store.selected && askUninstall(store.selected)"
       />
     </Expand>
+
+    <PluginInstallDialog
+      v-model:open="installOpen"
+      :plugin="installing"
+      @install="store.install($event)"
+    />
+    <CommandAcceptDialog />
 
     <ConfirmDialog
       v-model:open="removeOpen"

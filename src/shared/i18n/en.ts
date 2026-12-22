@@ -2021,5 +2021,51 @@ export const en = {
   Falta: 'Missing',
   'Falta (obligatoria)': 'Missing (required)',
   'Se configuran en la terminal; OpenClod no ve sus valores.':
-    "They're set in the terminal; OpenClod doesn't see their values."
+    "They're set in the terminal; OpenClod doesn't see their values.",
+  Explorar: 'Explore',
+  'Explorar plugins': 'Explore plugins',
+  Instalar: 'Install',
+  'Instalando…': 'Installing…',
+  Instalado: 'Installed',
+  'Instalar {name}': 'Install {name}',
+  Oficial: 'Official',
+  Ordenar: 'Sort',
+  'Más instalados': 'Most installed',
+  'Filtrar por marketplace': 'Filter by marketplace',
+  'Todos los marketplaces': 'All marketplaces',
+  'Cargando plugins disponibles': 'Loading available plugins',
+  'Tus marketplaces no ofrecen ningún plugin': "Your marketplaces don't offer any plugins",
+  'Plugins disponibles': 'Available plugins',
+  'Mostrar más ({n} de {total})': 'Show more ({n} of {total})',
+  '1 instalación': '1 install',
+  '{n} instalaciones': '{n} installs',
+  'Dentro del marketplace': 'Inside the marketplace',
+  Repositorio: 'Repository',
+  Ruta: 'Path',
+  'Rama o etiqueta': 'Branch or tag',
+  Commit: 'Commit',
+  'Paquete de npm': 'npm package',
+  'Comando del marketplace': 'Marketplace command',
+  Origen: 'Source',
+  Id: 'Id',
+  'Incluye hooks, que ejecutan comandos en tu equipo cuando pasan cosas en la sesión.':
+    'Includes hooks, which run commands on your computer when things happen in the session.',
+  'Incluye servidores MCP, que se ejecutan en tu equipo o se conectan a servicios.':
+    'Includes MCP servers, which run on your computer or connect to services.',
+  'Se instala ejecutando un comando del marketplace; te lo enseñaremos antes.':
+    "It's installed by running a command from the marketplace; you'll see it first.",
+  'Este marketplace no es el oficial de Anthropic: nadie de Anthropic revisa sus plugins.':
+    "This isn't Anthropic's official marketplace: no one at Anthropic reviews its plugins.",
+  '¿Instalar «{name}»?': 'Install “{name}”?',
+  'Se instala para ti, en todos los proyectos. Revisa de dónde viene antes.':
+    "It's installed for you, in every project. Check where it comes from first.",
+  'No se puede saber qué incluye hasta instalarlo; al terminar verás su ficha.':
+    "What it includes can't be known until it's installed; you'll see its details when it's done.",
+  '¿Ejecutar este comando?': 'Run this command?',
+  'Para instalar {id}, el marketplace pide ejecutar este comando en tu equipo, con tus permisos. Acéptalo solo si sabes lo que hace.':
+    'To install {id}, the marketplace asks to run this command on your computer, with your permissions. Only accept it if you know what it does.',
+  'Ejecutar e instalar': 'Run and install',
+  '«{name}» instalado': '“{name}” installed',
+  '«{name}» instalado; tiene opciones sin configurar':
+    '“{name}” installed; it has options to set up'
 } satisfies Record<string, string>
