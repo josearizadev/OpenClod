@@ -20,6 +20,7 @@ import {
 import { DEFAULT_SPECS_DIR, isSafeRelativeDir } from '../../../shared/spec'
 import ChecksSection from '../components/delineante/ChecksSection.vue'
 import TemplatesSection from '../components/delineante/TemplatesSection.vue'
+import ProjectPluginsSection from '../components/plugins/ProjectPluginsSection.vue'
 import SettingRow from '../components/settings/SettingRow.vue'
 import SettingSwitch from '../components/settings/SettingSwitch.vue'
 import { useDelineanteStore } from '../stores/delineante'
@@ -634,6 +635,12 @@ const select = 'h-8 rounded-item border border-border bg-surface px-2 text-sm di
         </form>
       </section>
     </template>
+
+    <ProjectPluginsSection
+      v-if="project && project.kind !== 'computer'"
+      :project-id="projectId"
+      :missing="project.missing"
+    />
 
     <template v-if="withDelineante">
       <TemplatesSection :project-id="projectId" />

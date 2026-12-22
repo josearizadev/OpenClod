@@ -2102,5 +2102,13 @@ export const en = {
     'Claude Code also uninstalls the plugins that come from it and deletes their options and data:',
   'Sus plugins dejan de aparecer en Explorar. Puedes volver a añadirlo cuando quieras.':
     'Its plugins stop showing up in Explore. You can add it back whenever you want.',
-  'Plugins que se desinstalan': 'Plugins that get uninstalled'
+  'Plugins que se desinstalan': 'Plugins that get uninstalled',
+  'Los plugins instalados, tal como los ve este proyecto. Desactivar uno aquí solo afecta a este proyecto: se guarda en su archivo personal, que no se versiona. Se aplica a las sesiones del proyecto.':
+    'Installed plugins, as this project sees them. Turning one off here only affects this project: it is saved in its personal file, which is not versioned. It applies to the project sessions.',
+  'No se encuentra la carpeta del proyecto: no se pueden cambiar sus plugins.':
+    "The project folder can't be found: its plugins can't be changed.",
+  'No hay plugins instalados.': 'No plugins installed.',
+  'Del repositorio': 'From the repository',
+  'Activo en este proyecto': 'On in this project',
+  'Activo en este proyecto: {name}': 'On in this project: {name}'
 } satisfies Record<string, string>
