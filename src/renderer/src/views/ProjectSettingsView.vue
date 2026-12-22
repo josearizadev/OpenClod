@@ -23,6 +23,7 @@ import TemplatesSection from '../components/delineante/TemplatesSection.vue'
 import ProjectPluginsSection from '../components/plugins/ProjectPluginsSection.vue'
 import SettingRow from '../components/settings/SettingRow.vue'
 import SettingSwitch from '../components/settings/SettingSwitch.vue'
+import StatusesSection from '../components/settings/StatusesSection.vue'
 import { useDelineanteStore } from '../stores/delineante'
 import { usePaulaStore } from '../stores/paula'
 import { useProjectsStore } from '../stores/projects'
@@ -316,6 +317,33 @@ async function saveSpecsDir(): Promise<void> {
   if (settings.value) settings.value = { ...settings.value, specsDir: dir }
 }
 
+/** Ajuste general de dónde guardar las specs (para la opción «Como en los ajustes generales»). */
+const generalSpecs = ref<'app' | 'project' | null>(null)
+void window.api.settings.get().then((r) => {
+  if (r.ok) generalSpecs.value = r.data.specs.location
+})
+
+/** Sitio de las specs nuevas: `''` = como en los ajustes generales. */
+async function setSpecsLocation(value: string): Promise<void> {
+  const location = value === 'app' || value === 'project' ? value : null
+  const result = await window.api.projectSettings.setSpecsLocation(projectId.value, location)
+  if (!result.ok)
+    return ui.toast(t('No se pudo guardar: {error}', { error: result.error.message }), {
+      tone: 'danger'
+    })
+  // El sitio efectivo y la carpeta del almacén los calcula el main.
+  const fresh = await window.api.projectSettings.read(projectId.value)
+  if (fresh.ok && settings.value) {
+    const { specsLocation, specsEffective, specsStorePath } = fresh.data
+    settings.value = { ...settings.value, specsLocation, specsEffective, specsStorePath }
+  }
+}
+
+async function openSpecsStore(): Promise<void> {
+  const result = await window.api.specStore.open(projectId.value)
+  if (!result.ok) ui.toast(result.error.message, { tone: 'danger' })
+}
+
 function resetSpecsDir(): void {
   specsInput.value = DEFAULT_SPECS_DIR
   void saveSpecsDir()
@@ -600,7 +628,68 @@ const select = 'h-8 rounded-item border border-border bg-surface px-2 text-sm di
             )
           }}
         </p>
-        <form :class="section" class="flex flex-col gap-2 py-3" @submit.prevent="saveSpecsDir">
+        <div :class="section" class="mb-2">
+          <SettingRow
+            :label="t('Dónde guardar las specs')"
+            :description="
+              settings.specsEffective === 'app'
+                ? t('En OpenClod, fuera del proyecto: no dependen de la rama ni de git.')
+                : t('En la carpeta de specs del proyecto: se versionan con él.')
+            "
+            for="proyecto-specs-sitio"
+          >
+            <select
+              id="proyecto-specs-sitio"
+              :value="settings.specsLocation ?? ''"
+              class="h-8 rounded-item border border-border bg-surface px-2 text-sm"
+              @change="setSpecsLocation(($event.target as HTMLSelectElement).value)"
+            >
+              <option value="">
+                {{
+                  t('Como en los ajustes generales ({place})', {
+                    place:
+                      (generalSpecs ??
+                        (settings.specsLocation === null ? settings.specsEffective : null)) ===
+                      'project'
+                        ? t('En el proyecto')
+                        : t('En OpenClod')
+                  })
+                }}
+              </option>
+              <option value="app">{{ t('En OpenClod') }}</option>
+              <option value="project">{{ t('En el proyecto') }}</option>
+            </select>
+          </SettingRow>
+          <SettingRow
+            v-if="settings.specsEffective === 'app'"
+            :label="t('Carpeta en OpenClod')"
+            :description="
+              settings.specsStorePath
+                ? ''
+                : t('Se crea la primera vez que planificas con SDD en este proyecto.')
+            "
+          >
+            <template v-if="settings.specsStorePath" #extra>
+              <p class="mt-1 truncate font-mono text-xs" :title="settings.specsStorePath">
+                {{ settings.specsStorePath }}
+              </p>
+            </template>
+            <button
+              v-if="settings.specsStorePath"
+              type="button"
+              class="inline-flex h-8 items-center gap-1.5 rounded-item border border-border px-3 text-sm hover:bg-surface-hover"
+              @click="openSpecsStore"
+            >
+              {{ t('Abrir carpeta') }}
+            </button>
+          </SettingRow>
+        </div>
+        <form
+          v-if="settings.specsEffective === 'project'"
+          :class="section"
+          class="flex flex-col gap-2 py-3"
+          @submit.prevent="saveSpecsDir"
+        >
           <label for="proyecto-specs" class="text-sm">{{ t('Carpeta de specs') }}</label>
           <div class="flex gap-2">
             <input
@@ -635,6 +724,8 @@ const select = 'h-8 rounded-item border border-border bg-surface px-2 text-sm di
         </form>
       </section>
     </template>
+
+    <StatusesSection v-if="project" :project-id="projectId" />
 
     <ProjectPluginsSection
       v-if="project && project.kind !== 'computer'"

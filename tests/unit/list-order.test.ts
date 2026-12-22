@@ -6,7 +6,7 @@ import {
   visibleOrder,
   type RowKey
 } from '../../src/renderer/src/lib/list-order'
-import type { ListContent } from '../../src/renderer/src/lib/sessions-groups'
+import type { ListContent, StatusContent } from '../../src/renderer/src/lib/sessions-groups'
 import type { SessionListItem } from '../../src/shared/projects'
 import type { SessionFolder } from '../../src/shared/types'
 
@@ -137,5 +137,47 @@ describe('parseKey', () => {
   it('tipo e id', () => {
     expect(parseKey('f:abc')).toEqual({ kind: 'folder', id: 'abc' })
     expect(parseKey('s:x:y')).toEqual({ kind: 'session', id: 'x:y' })
+  })
+})
+
+describe('visibleOrder con estados', () => {
+  const grouped: StatusContent = {
+    favorites: { folders: [], sessions: [item('f1')] },
+    groups: [
+      {
+        statusId: 'dev',
+        folders: [{ folder: folder('a'), items: [item('a1')], activity: '' }],
+        sessions: [item('d1')]
+      },
+      { statusId: 'test', folders: [], sessions: [item('t1')] },
+      {
+        statusId: null,
+        folders: [{ folder: folder('b', true), items: [item('b1')], activity: '' }],
+        sessions: [item('n1')]
+      }
+    ]
+  }
+
+  it('recorre las secciones de estado en orden, tras «Favoritas»', () => {
+    expect(visibleOrder(grouped, open)).toEqual([
+      's:f1',
+      'f:a',
+      's:a1',
+      's:d1',
+      's:t1',
+      'f:b',
+      's:n1'
+    ])
+  })
+
+  it('una sección de estado plegada no aporta filas; «Carpetas» y «Sesiones» no cuentan', () => {
+    expect(
+      visibleOrder(grouped, {
+        favorites: true,
+        folders: true,
+        sessions: true,
+        status: (id) => id === 'dev' || id === null
+      })
+    ).toEqual(['s:t1'])
   })
 })

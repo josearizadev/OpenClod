@@ -26,16 +26,21 @@ const props = defineProps<{
   noIconLabel: string
   /** Iconos que no se ofrecen (p. ej. el de carpeta, que ya es el predeterminado). */
   exclude?: readonly ProjectIconId[]
+  /** Sin las opciones «sin icono» y «sin color» (p. ej. estados, que siempre llevan los dos). */
+  required?: boolean
 }>()
 
 const icon = defineModel<ProjectIconId | null>('icon', { required: true })
 const color = defineModel<ProjectColor | null>('color', { required: true })
 
 const ICON_OPTIONS: readonly (ProjectIconId | null)[] = [
-  null,
+  ...(props.required ? [] : [null]),
   ...PROJECT_ICONS.filter((i) => !props.exclude?.includes(i))
 ]
-const COLOR_OPTIONS: readonly (ProjectColor | null)[] = [null, ...PROJECT_COLORS]
+const COLOR_OPTIONS: readonly (ProjectColor | null)[] = [
+  ...(props.required ? [] : [null]),
+  ...PROJECT_COLORS
+]
 
 /** Flechas dentro de un grupo de opciones: mueve la elegida, como un `radiogroup`. */
 function onArrows<T>(

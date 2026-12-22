@@ -10,10 +10,11 @@ import { Archive, ArchiveRestore, Pencil, SquarePen, Star, StarOff, Trash2 } fro
 import { computed } from 'vue'
 import type { SessionFolder } from '../../../../shared/types'
 import { useFoldersStore } from '../../stores/folders'
+import StatusSubmenu from './StatusSubmenu.vue'
 
 /**
- * Acciones de una carpeta: Nueva sesión en esta carpeta · Editar… · Favorita · Archivar ·
- * Eliminar…. Archivada: Editar… · Favorita · Desarchivar · Eliminar….
+ * Acciones de una carpeta: Nueva sesión en esta carpeta · Editar… · Favorita · Estado ▸ ·
+ * Archivar · Eliminar…. Archivada: Editar… · Favorita · Desarchivar · Eliminar….
  */
 const props = defineProps<{ kind: 'dropdown' | 'context'; folder: SessionFolder }>()
 
@@ -64,6 +65,7 @@ const itemClass =
     />
     {{ folder.favorite ? t('Quitar de favoritas') : t('Marcar como favorita') }}
   </component>
+  <StatusSubmenu v-if="!folder.archived" :kind="kind" :folder-ids="[folder.id]" />
   <component
     :is="Item"
     v-if="folder.archived"

@@ -28,13 +28,14 @@ import {
 import { computed } from 'vue'
 import { useSessionsStore } from '../../stores/sessions'
 import FolderSubmenu from './FolderSubmenu.vue'
+import StatusSubmenu from './StatusSubmenu.vue'
 import { useTabsStore } from '../../stores/tabs'
 import { useTerminalStore } from '../../stores/terminal'
 import { useUiStore } from '../../stores/ui'
 
 /**
  * Acciones de una sesión: Renombrar… · Favorita · Archivar/Desarchivar · Personalizar… ·
- * Mover a carpeta ▸ / Sacar de la carpeta (en la lista) ·
+ * Mover a carpeta ▸ / Sacar de la carpeta · Estado ▸ (en la lista) ·
  * Copiar id · Eliminar…. Lo usan el botón ⋯ y el menú contextual de la fila, y el ⋯ de
  * la cabecera; `kind` elige los primitivos de Reka del menú que lo contiene. En la lista, si la sesión es parte de una selección de varias, el menú actúa
  * sobre toda la selección y solo ofrece lo que vale para varias.
@@ -212,6 +213,7 @@ const itemClass =
       <FolderOutput :size="16" :stroke-width="1.75" aria-hidden="true" />
       {{ t('Sacar de la carpeta') }}
     </component>
+    <StatusSubmenu v-if="inList" :kind="kind" :session-ids="targets" />
     <component :is="Item" :class="itemClass" @select="askMove">
       <FolderInput :size="16" :stroke-width="1.75" aria-hidden="true" />
       {{ t('Mover a proyecto…') }}
@@ -260,6 +262,7 @@ const itemClass =
       <FolderOutput :size="16" :stroke-width="1.75" aria-hidden="true" />
       {{ t('Sacar de la carpeta') }}
     </component>
+    <StatusSubmenu v-if="inList" :kind="kind" :session-ids="targets" />
     <component :is="Separator" class="my-1 h-px bg-border" />
     <component :is="Item" v-if="inList" :class="itemClass" @select="tabs.openInNewTab(sessionId)">
       <PanelTop :size="16" :stroke-width="1.75" aria-hidden="true" />

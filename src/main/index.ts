@@ -35,6 +35,7 @@ import { emitSpecEvent, registerSpecIpc } from './ipc/spec'
 import { createProjectContext } from './services/project-context'
 import { createSpecService } from './services/spec-service'
 import { nextNumber, planGuidelines, taskGuidelines } from './services/spec-guidelines'
+import { createSpecStore } from './services/spec-store'
 import { DEFAULT_SPECS_DIR, type SddRole } from '../shared/spec'
 import { pathKey } from './services/paths'
 import { registerTerminalIpc } from './ipc/terminal'
@@ -84,6 +85,8 @@ import { effectiveThemeSource } from './theme-source'
 import { createMainWindow, hardenSession, setWindowSkin } from './window'
 import { autoUpdater } from 'electron-updater'
 import { registerUpdateIpc } from './ipc/update'
+import { registerStatusesIpc } from './ipc/statuses'
+import { createStatusesService } from './services/statuses'
 import { createAppUpdater } from './services/updater'
 import { mainLocale, setMainLocale, t } from './i18n'
 import { registerAuthIpc } from './ipc/auth'
@@ -227,10 +230,18 @@ app.whenReady().then(() => {
     store,
     trash: (path) => shell.trashItem(path)
   })
+  // Almacén de specs de OpenClod: specs fuera de los repositorios, independientes de la rama.
+  const specStore = createSpecStore({
+    store,
+    defaultRoot: join(app.getPath('userData'), 'specs'),
+    claudeDir,
+    trash: (path) => shell.trashItem(path)
+  })
   // Modo SDD: specs de las carpetas SDD y specs nuevas de las sesiones de planificación.
   const specService = createSpecService({
     store,
     projects: projectsService,
+    specStore,
     emit: emitSpecEvent
   })
   const refreshSpecs = (): void => void specService.refresh()
@@ -243,14 +254,19 @@ app.whenReady().then(() => {
   ): Promise<string> => {
     const locale = mainLocale()
     if (sdd.role === 'plan') {
-      const { next, specsDir } = projectId
-        ? await specService.nextNumber(projectId)
-        : { next: nextNumber([]), specsDir: DEFAULT_SPECS_DIR }
-      return planGuidelines({ specsDir, next, locale })
+      const { next, specsDir, place } = projectId
+        ? await specService.nextNumber(projectId, true)
+        : { next: nextNumber([]), specsDir: DEFAULT_SPECS_DIR, place: 'project' }
+      return planGuidelines({ specsDir, next, locale, outside: place === 'app' })
     }
     if (!folder?.spec) {
       logger.warn('spec', 'Tarea SDD fuera de una carpeta SDD: sin pautas')
       return ''
+    }
+    if (folder.spec.store === 'app') {
+      const root = await specService.fileRoot(folder.id)
+      const dir = (root ? join(root, folder.spec.dir) : folder.spec.dir).replace(/\\/g, '/')
+      return taskGuidelines({ dir, n: sdd.n, title: sdd.title, locale, outside: true })
     }
     return taskGuidelines({ dir: folder.spec.dir, n: sdd.n, title: sdd.title, locale })
   }
@@ -280,6 +296,31 @@ app.whenReady().then(() => {
       folder: base ? folder : null,
       ...(guidelines ? { guidelines } : {})
     })
+  }
+  /**
+   * Carpetas fuera del proyecto que necesita una sesión: la subcarpeta del almacén de specs si
+   * planifica con las specs en OpenClod o si su carpeta SDD sigue una spec del almacén.
+   */
+  const specStoreDirs = async (
+    cwd: string,
+    info: { folderId?: string; sdd?: SddRole; sessionId?: string }
+  ): Promise<string[]> => {
+    const state = store.get()
+    const conversationId = info.sessionId
+      ? (projectsService.conversationsOf([info.sessionId])[0] ?? info.sessionId)
+      : null
+    const meta = conversationId ? state.sessionMeta[conversationId] : undefined
+    const sdd = info.sdd ?? meta?.sdd
+    const folderId = info.folderId ?? meta?.folderId
+    const project = state.projects.find((p) => pathKey(p.path) === pathKey(cwd))
+    if (!project) return []
+    const folder = state.sessionFolders.find((f) => f.id === folderId && f.projectId === project.id)
+    const wanted =
+      folder?.spec?.store === 'app' ||
+      (sdd?.role === 'plan' && specService.location(project.id) === 'app')
+    if (!wanted) return []
+    const dir = await specService.specsRoot(project, 'app', sdd?.role === 'plan')
+    return dir ? [dir] : []
   }
   /** Proyecto de una conversación: el de su carpeta de sesiones o el de su carpeta de trabajo. */
   const projectOfSession = (conversationId: string, cwd: string | null): string | null => {
@@ -443,6 +484,7 @@ app.whenReady().then(() => {
       }
       return composed.text
     },
+    extraDirs: specStoreDirs,
     appliedContext: (sessionId) =>
       projectContext.readApplied(projectsService.conversationsOf([sessionId])[0] ?? sessionId),
     onCatalog: (catalog) => {
@@ -624,6 +666,8 @@ app.whenReady().then(() => {
       for (const w of BrowserWindow.getAllWindows())
         if (!w.webContents.isDestroyed()) w.webContents.send('update:status', status)
     },
+    skipped: () => store.get().update.skippedVersion,
+    saveSkipped: (version) => store.set({ update: { skippedVersion: version } }),
     log: logger
   })
   app.on('will-quit', () => updater.dispose())
@@ -683,6 +727,7 @@ app.whenReady().then(() => {
   const rootDeps = {
     claudeDir,
     projectPath: (id: string) => store.get().projects.find((p) => p.id === id)?.path ?? null,
+    specFolderRoot: (folderId: string) => specService.fileRoot(folderId),
     sessionCwd: (id: string) =>
       projectsService.session(id)?.cwd ??
       transcripts.resumeTarget(id)?.cwd ??
@@ -870,7 +915,11 @@ app.whenReady().then(() => {
       }
     : undefined
   registerProjectsIpc(projectsService, transcripts, follower, trash, move, relocate, refreshSpecs)
-  registerSpecIpc(specService)
+  registerStatusesIpc(createStatusesService({ store, projects: projectsService }))
+  registerSpecIpc(specService, specStore, {
+    project: (projectId) => projectsService.get(projectId),
+    onRootChanged: refreshSpecs
+  })
   registerFilesIpc({
     ...rootDeps,
     git,
@@ -878,7 +927,16 @@ app.whenReady().then(() => {
     projects: projectsService,
     transcripts
   })
-  registerProjectSettingsIpc({ ...rootDeps, store, onSpecsDirChanged: refreshSpecs })
+  registerProjectSettingsIpc({
+    ...rootDeps,
+    store,
+    onSpecsDirChanged: refreshSpecs,
+    specsLocation: (projectId) => specService.location(projectId),
+    specsStorePath: async (projectId) => {
+      const project = store.get().projects.find((p) => p.id === projectId)
+      return project ? specService.specsRoot(project, 'app') : null
+    }
+  })
   registerContextIpc({
     service: projectContext,
     projectExists: (id) => store.get().projects.some((p) => p.id === id),

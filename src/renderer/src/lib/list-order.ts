@@ -1,5 +1,6 @@
 import type { ComputedRef, InjectionKey } from 'vue'
-import type { ListContent } from './sessions-groups'
+import type { SessionListItem } from '../../../shared/projects'
+import type { FolderGroup, ListContent, StatusContent } from './sessions-groups'
 
 /** Fila de la lista: carpeta (`f:<id>`) o sesión (`s:<id>`). */
 export type RowKey = `f:${string}` | `s:${string}`
@@ -16,27 +17,45 @@ export function parseKey(key: RowKey): { kind: 'folder' | 'session'; id: string 
 }
 
 /**
- * Filas visibles en el orden en que se pintan: «Favoritas» (carpetas y sesiones), «Carpetas» y
- * «Sesiones»; cada carpeta con sus sesiones si está desplegada. Una sección plegada no aporta filas.
+ * Filas visibles en el orden en que se pintan: «Favoritas» (carpetas y sesiones) y luego «Carpetas»
+ * y «Sesiones» o, agrupada por estado, cada sección de estado (carpetas y sesiones); cada carpeta
+ * con sus sesiones si está desplegada. Una sección plegada no aporta filas (`status` dice si lo
+ * está la de un estado; `null` = «Sin estado»).
  */
 export function visibleOrder(
-  content: ListContent,
-  collapsed: { favorites: boolean; folders: boolean; sessions: boolean }
+  content: ListContent | StatusContent,
+  collapsed: {
+    favorites: boolean
+    folders: boolean
+    sessions: boolean
+    status?: (statusId: string | null) => boolean
+  }
 ): RowKey[] {
   const out: RowKey[] = []
-  const pushFolders = (groups: ListContent['folders']): void => {
+  const pushFolders = (groups: readonly FolderGroup[]): void => {
     for (const group of groups) {
       out.push(folderKey(group.folder.id))
       if (!group.folder.collapsed)
         for (const item of group.items) out.push(sessionKey(item.sessionId))
     }
   }
+  const pushSessions = (items: readonly SessionListItem[]): void => {
+    for (const item of items) out.push(sessionKey(item.sessionId))
+  }
   if (!collapsed.favorites) {
     pushFolders(content.favorites.folders)
-    for (const item of content.favorites.sessions) out.push(sessionKey(item.sessionId))
+    pushSessions(content.favorites.sessions)
+  }
+  if ('groups' in content) {
+    for (const group of content.groups) {
+      if (collapsed.status?.(group.statusId)) continue
+      pushFolders(group.folders)
+      pushSessions(group.sessions)
+    }
+    return out
   }
   if (!collapsed.folders) pushFolders(content.folders)
-  if (!collapsed.sessions) for (const item of content.sessions) out.push(sessionKey(item.sessionId))
+  if (!collapsed.sessions) pushSessions(content.sessions)
   return out
 }
 

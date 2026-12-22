@@ -29,7 +29,7 @@ import {
 } from './index-queries'
 import { isInside, normalizePath, pathKey } from './paths'
 import { normalizeTags } from '../../shared/tags'
-import { isSafeRelativeDir, type SddRole } from '../../shared/spec'
+import { isSafeName, isSafeRelativeDir, type SddRole } from '../../shared/spec'
 import { t } from '../i18n'
 
 /**
@@ -118,8 +118,8 @@ export interface FolderCreate {
   color?: ProjectColor | undefined
   context?: string | undefined
   tags?: string[] | undefined
-  /** Carpeta SDD: la spec que sigue, relativa a la carpeta del proyecto. */
-  spec?: { dir: string } | undefined
+  /** Carpeta SDD: la spec que sigue (relativa al proyecto o, con `store: 'app'`, al almacén). */
+  spec?: FolderSpec | undefined
 }
 
 /** `null` en icono o color lo quita; `tags` sustituye la lista (vacía la borra). */
@@ -135,7 +135,7 @@ export interface FolderPatch {
   archived?: boolean | undefined
   favorite?: boolean | undefined
   /** Otra spec; `null` la convierte en carpeta normal. */
-  spec?: { dir: string } | null | undefined
+  spec?: FolderSpec | null | undefined
 }
 
 /** `title` vacío o `null` vuelve al título calculado; `null` en el resto, lo quita. */
@@ -153,11 +153,15 @@ export interface SessionPatch {
   sdd?: null | undefined
 }
 
-type MetaPatch = Omit<SessionPatch, 'sessionId' | 'sdd'> & { sdd?: SddRole | null | undefined }
+/** Cambio de los datos propios; `statusId` lo pone el servicio de estados. */
+export type MetaPatch = Omit<SessionPatch, 'sessionId' | 'sdd'> & {
+  sdd?: SddRole | null | undefined
+  statusId?: string | null | undefined
+}
 
 type Looks = { favorite: boolean; hidden: boolean } & Pick<
   SessionListItem,
-  'icon' | 'color' | 'folderId' | 'tags' | 'sdd'
+  'icon' | 'color' | 'folderId' | 'tags' | 'sdd' | 'statusId'
 >
 
 /**
@@ -177,7 +181,8 @@ function withMeta<T extends IndexedListItem | IndexedDetail>(
     ...(meta?.color ? { color: meta.color } : {}),
     ...(meta?.folderId && folderOk(meta.folderId) ? { folderId: meta.folderId } : {}),
     ...(meta?.tags && meta.tags.length > 0 ? { tags: [...meta.tags] } : {}),
-    ...(meta?.sdd ? { sdd: { ...meta.sdd } } : {})
+    ...(meta?.sdd ? { sdd: { ...meta.sdd } } : {}),
+    ...(meta?.statusId ? { statusId: meta.statusId } : {})
   }
   delete out.conversationId
   if (meta?.title) {
@@ -209,11 +214,12 @@ function byRecent(a: Project, b: Project): number {
 
 /** Nombre de carpeta: sin espacios a los lados y con un máximo de 100 caracteres. */
 /** Spec de una carpeta SDD: ruta relativa segura, con `/`. */
-function cleanSpec(spec: { dir: string }): { dir: string } {
-  if (!isSafeRelativeDir(spec.dir)) {
-    throw new ProjectError('INVALID_ARGS', t('La ruta de la spec no es válida.'))
-  }
-  return { dir: spec.dir }
+type FolderSpec = NonNullable<SessionFolder['spec']>
+
+function cleanSpec(spec: FolderSpec): FolderSpec {
+  const ok = spec.store === 'app' ? isSafeName(spec.dir) : isSafeRelativeDir(spec.dir)
+  if (!ok) throw new ProjectError('INVALID_ARGS', t('La ruta de la spec no es válida.'))
+  return spec.store === 'app' ? { dir: spec.dir, store: 'app' } : { dir: spec.dir }
 }
 
 function cleanName(name: string): string {
@@ -223,7 +229,7 @@ function cleanName(name: string): string {
 }
 
 /** `all` con la entrada `conversationId` cambiada; una entrada sin datos se borra. */
-function metaWith(
+export function metaWith(
   all: Record<string, SessionMeta>,
   conversationId: string,
   patch: MetaPatch,
@@ -246,6 +252,9 @@ function metaWith(
   // El papel SDD lo pone el chat al nacer la sesión: otros cambios no lo quitan.
   const sdd = patch.sdd === undefined ? current?.sdd : patch.sdd
   if (sdd) next.sdd = sdd
+  // El estado se conserva al entrar o salir de una carpeta: solo lo cambia quien lo pasa.
+  const statusId = patch.statusId === undefined ? current?.statusId : patch.statusId
+  if (statusId) next.statusId = statusId
   const rest = Object.fromEntries(Object.entries(all).filter(([key]) => key !== conversationId))
   return Object.keys(next).length > 0
     ? { ...rest, [conversationId]: { ...next, updatedAt: at } }
@@ -516,7 +525,8 @@ export function createProjectsService(options: ProjectsServiceOptions): Projects
         color,
         folderId,
         tags,
-        sdd
+        sdd,
+        statusId
       } = withMeta(detail, sessionMeta[conversationId], folderExists)
       return {
         sessionId: id,
@@ -532,7 +542,8 @@ export function createProjectsService(options: ProjectsServiceOptions): Projects
         ...(color ? { color } : {}),
         ...(folderId ? { folderId } : {}),
         ...(tags ? { tags } : {}),
-        ...(sdd ? { sdd } : {})
+        ...(sdd ? { sdd } : {}),
+        ...(statusId ? { statusId } : {})
       }
     },
 

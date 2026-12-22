@@ -14,6 +14,7 @@ import { computed, ref, watch } from 'vue'
 import { FOLDER_CONTEXT_MAX, type ProjectColor, type ProjectIcon } from '../../../../shared/types'
 import { useFoldersStore } from '../../stores/folders'
 import { useSessionsStore } from '../../stores/sessions'
+import { useStatusesStore } from '../../stores/statuses'
 import MarkdownContent from '../transcript/MarkdownContent.vue'
 import LookPicker from '../ui/LookPicker.vue'
 import TagInput from '../ui/TagInput.vue'
@@ -25,6 +26,7 @@ import SessionLook from './SessionLook.vue'
  */
 const folders = useFoldersStore()
 const sessions = useSessionsStore()
+const statuses = useStatusesStore()
 
 const open = computed({
   get: () => folders.editing !== null,
@@ -80,9 +82,13 @@ async function save(): Promise<void> {
     if (folder && folders.createWith.length > 0) {
       await sessions.setFolderMany(folders.createWith, folder.id)
     }
+    if (folder && folders.createStatusId) {
+      await statuses.assign(folders.createStatusId, { folderIds: [folder.id] })
+    }
     saving.value = false
     if (folder) {
       folders.createWith = []
+      folders.createStatusId = null
       folders.editing = null
     }
     return

@@ -21,34 +21,45 @@ import {
 } from 'lucide-vue-next'
 import { computed, inject, nextTick, ref, watch } from 'vue'
 import { folderKey, LIST_ORDER } from '../../lib/list-order'
-import { draggedSessions, isSessionsDrag, sessionsDrag } from '../../lib/session-drag'
+import { useListDrop } from '../../composables/useListDrop'
+import { dropZoneClass, FOLDERS_DRAG_TYPE, listDrag } from '../../lib/session-drag'
 import type { FolderGroup } from '../../lib/sessions-groups'
 import type { SessionListItem as SessionListItemData } from '../../../../shared/projects'
 import { useFoldersStore } from '../../stores/folders'
 import { useSelectionStore } from '../../stores/selection'
 import { useSessionsStore } from '../../stores/sessions'
 import { useSpecStore } from '../../stores/spec'
+import { useStatusesStore } from '../../stores/statuses'
 import { useRoute, useRouter } from 'vue-router'
 import FolderMenu from './FolderMenu.vue'
 import TagChips from './TagChips.vue'
 import SelectionMenu from './SelectionMenu.vue'
 import SessionListItem from './SessionListItem.vue'
 import SessionLook from './SessionLook.vue'
+import StatusIcon from './StatusIcon.vue'
 import Expand from '../ui/Expand.vue'
 import MotionList from '../ui/MotionList.vue'
 
 /**
- * Carpeta de la lista: cabecera (chevrón, icono, nombre, etiquetas, nº de sesiones y acciones) y
- * sus sesiones, unidas por una guía vertical. El chevrón siempre pliega; el resto de la cabecera
- * pliega con un clic normal (en una carpeta SDD, abre la vista de su spec) y selecciona con
- * `Ctrl`/`Mayús`. Soltar sesiones encima las mete en ella, salvo si está archivada (`archived`).
+ * Carpeta de la lista: cabecera (chevrón, icono, nombre, nº de sesiones y acciones; debajo, si las
+ * tiene, sus etiquetas) y sus sesiones, unidas por una guía vertical. El chevrón siempre pliega; el
+ * resto de la cabecera pliega con un clic normal (en una carpeta SDD, abre la vista de su spec) y selecciona con
+ * `Ctrl`/`Mayús`. Soltar sesiones encima las mete en ella, salvo si está archivada (`archived`); la
+ * cabecera se arrastra a una sección de estado (con las demás carpetas seleccionadas).
  */
-const props = defineProps<{ group: FolderGroup; now: Date; archived?: boolean }>()
+const props = defineProps<{
+  group: FolderGroup
+  now: Date
+  archived?: boolean
+  /** Con estados activos, el de la carpeta junto al nombre (en «Favoritas»). */
+  showStatus?: boolean
+}>()
 
 const folders = useFoldersStore()
 const sessions = useSessionsStore()
 const selection = useSelectionStore()
 const spec = useSpecStore()
+const statuses = useStatusesStore()
 const route = useRoute()
 const router = useRouter()
 const order = inject(
@@ -57,6 +68,9 @@ const order = inject(
 )
 
 const key = computed(() => folderKey(props.group.folder.id))
+const status = computed(() =>
+  props.showStatus && statuses.enabled ? statuses.byId(props.group.folder.statusId) : undefined
+)
 const selected = computed(() => folders.isSelected(props.group.folder.id))
 /** La selección tiene más elementos que esta carpeta: el menú es el de la selección. */
 const selectionMenu = computed(() => selected.value && selection.count > 1)
@@ -90,44 +104,36 @@ function onMenuOpen(open: boolean): void {
   if (open) selection.onContextMenu(key.value)
 }
 
-// --- Soltar sesiones ------------------------------------------------
-const over = ref(false)
-let depth = 0
+// --- Arrastrar la carpeta (a un estado) ---------------------------
+/** Las archivadas no se arrastran (no hay estados en «Archivadas»). */
+const draggable = computed(() => !props.archived && !props.group.folder.archived)
+
+/** La carpeta o, si está seleccionada, todas las seleccionadas. */
+function onDragStart(event: DragEvent): void {
+  if (!event.dataTransfer || !draggable.value) return
+  const ids = selected.value ? [...folders.selected] : [props.group.folder.id]
+  event.dataTransfer.setData(FOLDERS_DRAG_TYPE, JSON.stringify(ids))
+  event.dataTransfer.effectAllowed = 'move'
+  listDrag.value = {
+    sessions: false,
+    folders: true,
+    inFolder: false,
+    favorite: folders.items.some((f) => ids.includes(f.id) && f.favorite)
+  }
+}
+
+function onDragEnd(): void {
+  listDrag.value = null
+}
+
+// --- Soltar sesiones (las carpetas no se anidan) -------------------
+const drop = useListDrop(
+  () => (props.archived ? [] : ['sessions']),
+  ({ sessionIds }) => void moveInto(sessionIds)
+)
+const over = drop.over
 /** Destino posible mientras se arrastran sesiones. */
-const dropTarget = computed(() => !props.archived && sessionsDrag.value !== null)
-
-function onDragEnter(event: DragEvent): void {
-  if (props.archived || !isSessionsDrag(event)) return
-  event.preventDefault()
-  depth += 1
-  over.value = true
-}
-
-function onDragOver(event: DragEvent): void {
-  if (props.archived || !isSessionsDrag(event)) return
-  event.preventDefault()
-  if (event.dataTransfer) event.dataTransfer.dropEffect = 'move'
-}
-
-function onDragLeave(): void {
-  if (props.archived) return
-  depth = Math.max(0, depth - 1)
-  if (depth === 0) over.value = false
-}
-
-function onDrop(event: DragEvent): void {
-  if (props.archived) return
-  depth = 0
-  over.value = false
-  // La fila arrastrada puede desmontarse al moverse y no recibir `dragend`.
-  sessionsDrag.value = null
-  const ids = draggedSessions(event)
-  if (!ids) return
-  event.preventDefault()
-  // Dentro de la carpeta no se propaga al bloque de «sacar de la carpeta».
-  event.stopPropagation()
-  void moveInto(ids)
-}
+const dropTarget = computed(() => !props.archived && listDrag.value?.sessions === true)
 
 /** Las mete en la carpeta; las favoritas dejan de serlo (si no, seguirían en «Favoritas»). */
 async function moveInto(ids: string[]): Promise<void> {
@@ -160,30 +166,24 @@ const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-
   <div
     ref="root"
     class="mt-0.5 rounded-item border transition-colors duration-150"
-    :class="
-      over
-        ? 'border-transparent bg-surface-hover ring-1 ring-accent'
-        : dropTarget
-          ? 'border-dashed border-border'
-          : 'border-transparent'
-    "
-    @dragenter="onDragEnter"
-    @dragover="onDragOver"
-    @dragleave="onDragLeave"
-    @drop="onDrop"
+    :class="dropZoneClass(over, dropTarget)"
+    v-on="drop.handlers"
   >
     <ContextMenuRoot @update:open="onMenuOpen">
       <ContextMenuTrigger as-child>
         <div
-          class="group relative flex h-8 items-center rounded-item transition-colors duration-150"
+          class="group relative flex items-start rounded-item transition-colors duration-150"
           :class="[
             selected ? 'bg-selected' : specOpen ? 'bg-surface-hover' : 'hover:bg-surface-hover',
             group.folder.archived ? 'opacity-60' : ''
           ]"
+          :draggable="draggable || undefined"
+          @dragstart="onDragStart"
+          @dragend="onDragEnd"
         >
           <button
             type="button"
-            class="no-drag inline-flex size-6 shrink-0 items-center justify-center rounded-[6px] text-muted transition-colors duration-150 hover:text-text"
+            class="no-drag mt-1 inline-flex size-6 shrink-0 items-center justify-center rounded-[6px] text-muted transition-colors duration-150 hover:text-text"
             :aria-expanded="!group.folder.collapsed"
             :aria-label="
               group.folder.collapsed
@@ -202,61 +202,67 @@ const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-
           <button
             type="button"
             data-folder-header
-            class="no-drag @container flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-item pr-8 text-left"
+            class="no-drag flex min-w-0 flex-1 flex-col rounded-item text-left"
             :aria-selected="selected || undefined"
             :aria-current="specOpen ? 'page' : undefined"
             :title="group.folder.name"
             @mousedown="onHeaderMouseDown"
             @click="onHeaderClick"
           >
-            <SessionLook
-              v-if="group.folder.icon || group.folder.color"
-              :icon="group.folder.icon"
-              :color="group.folder.color"
-              :size="16"
-            />
-            <ClipboardList
-              v-else-if="isSpec"
-              :size="16"
-              :stroke-width="1.75"
-              class="shrink-0 text-muted"
-              :aria-label="t('Carpeta SDD')"
-            />
-            <component
-              :is="group.folder.collapsed ? Folder : FolderOpen"
-              v-else
-              :size="16"
-              :stroke-width="1.75"
-              class="shrink-0 text-muted"
-              aria-hidden="true"
-            />
-            <Star
-              v-if="group.folder.favorite"
-              :size="12"
-              :stroke-width="1.75"
-              class="shrink-0 fill-current text-accent-text"
-              :aria-label="t('Favorita')"
-            />
-            <span class="min-w-0 truncate font-medium">{{ group.folder.name }}</span>
-            <span
-              v-if="progress"
-              class="shrink-0 rounded-full bg-surface-hover px-1.5 text-xs text-muted tabular-nums"
-              :title="t('{done} de {total} tareas hechas', progress)"
-              >{{ progress.done }}/{{ progress.total }}</span
-            >
-            <TagChips :tags="group.folder.tags ?? []" />
-            <Archive
-              v-if="group.folder.archived"
-              :size="12"
-              :stroke-width="1.75"
-              class="shrink-0 text-muted"
-              :aria-label="t('Archivada')"
-            />
-            <span
-              class="ml-auto shrink-0 pl-0.5 text-xs text-muted tabular-nums"
-              :aria-label="t('{n} sesiones', { n: group.items.length })"
-              >{{ group.items.length }}</span
-            >
+            <span class="flex h-8 min-w-0 items-center gap-1.5 pr-8">
+              <SessionLook
+                v-if="group.folder.icon || group.folder.color"
+                :icon="group.folder.icon"
+                :color="group.folder.color"
+                :size="16"
+              />
+              <ClipboardList
+                v-else-if="isSpec"
+                :size="16"
+                :stroke-width="1.75"
+                class="shrink-0 text-muted"
+                :aria-label="t('Carpeta SDD')"
+              />
+              <component
+                :is="group.folder.collapsed ? Folder : FolderOpen"
+                v-else
+                :size="16"
+                :stroke-width="1.75"
+                class="shrink-0 text-muted"
+                aria-hidden="true"
+              />
+              <Star
+                v-if="group.folder.favorite"
+                :size="12"
+                :stroke-width="1.75"
+                class="shrink-0 fill-current text-accent-text"
+                :aria-label="t('Favorita')"
+              />
+              <span class="min-w-0 truncate font-medium">{{ group.folder.name }}</span>
+              <StatusIcon v-if="status !== undefined" :status="status" :size="12" label />
+              <span
+                v-if="progress"
+                class="shrink-0 rounded-full bg-surface-hover px-1.5 text-xs text-muted tabular-nums"
+                :title="t('{done} de {total} tareas hechas', progress)"
+                >{{ progress.done }}/{{ progress.total }}</span
+              >
+              <Archive
+                v-if="group.folder.archived"
+                :size="12"
+                :stroke-width="1.75"
+                class="shrink-0 text-muted"
+                :aria-label="t('Archivada')"
+              />
+              <span
+                class="ml-auto shrink-0 pl-0.5 text-xs text-muted tabular-nums"
+                :aria-label="t('{n} sesiones', { n: group.items.length })"
+                >{{ group.items.length }}</span
+              >
+            </span>
+            <!-- Alineadas con el nombre: el icono (16 px) más el hueco (6 px). -->
+            <span v-if="group.folder.tags?.length" class="flex min-w-0 pr-2 pb-1 pl-[22px]">
+              <TagChips :tags="group.folder.tags" fill />
+            </span>
           </button>
           <DropdownMenuRoot @update:open="onMenuOpen">
             <DropdownMenuTrigger

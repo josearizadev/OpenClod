@@ -5,7 +5,7 @@ import Expand from '../ui/Expand.vue'
 
 /**
  * Sección de la lista («Carpetas», «Sesiones»): título plegable con contador y un hueco a la
- * derecha para acciones (`actions`). El contenido va en el slot por defecto.
+ * derecha para acciones (`actions`); `icon`, antes del título. El contenido va en el slot por defecto.
  */
 defineProps<{ title: string; count?: number | undefined; folded: boolean }>()
 const emit = defineEmits<{ toggle: [] }>()
@@ -30,6 +30,7 @@ const id = useId()
             :class="folded ? '' : 'rotate-90'"
             aria-hidden="true"
           />
+          <slot name="icon" />
           <span class="truncate">{{ title }}</span>
           <span v-if="count !== undefined" class="tabular-nums opacity-80">{{ count }}</span>
         </button>

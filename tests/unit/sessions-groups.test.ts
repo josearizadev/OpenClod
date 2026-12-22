@@ -3,7 +3,11 @@ import {
   activeContent,
   archivedContent,
   archivedCount,
-  filterByTags,
+  filterList,
+  NO_STATUS,
+  statusContent,
+  statusCounts,
+  statusResolver,
   tagUsage,
   type ListContent
 } from '../../src/renderer/src/lib/sessions-groups'
@@ -182,11 +186,14 @@ describe('etiquetas en la lista', () => {
 
   it('sin claves devuelve el mismo contenido', () => {
     const content = activeContent(items, folders)
-    expect(filterByTags(content, new Set())).toBe(content)
+    expect(filterList(content, { tags: new Set(), statuses: new Set() })).toBe(content)
   })
 
   it('sesiones con alguna; carpeta etiquetada entera; carpeta por sesiones solo con esas', () => {
-    const filtered = filterByTags(activeContent(items, folders), new Set(['backend']))
+    const filtered = filterList(activeContent(items, folders), {
+      tags: new Set(['backend']),
+      statuses: new Set()
+    })
     expect(ids(filtered)).toEqual({
       favorites: ['fav-si'],
       folders: [
@@ -198,7 +205,10 @@ describe('etiquetas en la lista', () => {
   })
 
   it('«alguna» de varias, y también en la vista de archivadas', () => {
-    const active = filterByTags(activeContent(items, folders), new Set(['frontend', 'otra']))
+    const active = filterList(activeContent(items, folders), {
+      tags: new Set(['frontend', 'otra']),
+      statuses: new Set()
+    })
     expect(ids(active)).toMatchObject({
       folders: expect.arrayContaining([
         ['mixta', ['en-mixta-si', 'en-mixta-no']],
@@ -206,7 +216,10 @@ describe('etiquetas en la lista', () => {
       ]),
       sessions: ['suelta-no']
     })
-    const archived = filterByTags(archivedContent(items, folders), new Set(['backend']))
+    const archived = filterList(archivedContent(items, folders), {
+      tags: new Set(['backend']),
+      statuses: new Set()
+    })
     expect(ids(archived)).toEqual({
       favorites: [],
       folders: [['archivada', ['en-archivada']]],
@@ -219,5 +232,146 @@ describe('etiquetas en la lista', () => {
       { key: 'backend', tag: 'Backend', count: 6 },
       { key: 'frontend', tag: 'frontend', count: 2 }
     ])
+  })
+})
+
+describe('estados en la lista', () => {
+  const statuses = [{ id: 'dev' }, { id: 'test' }, { id: 'prod' }]
+  const stFolder = (id: string, extra: Partial<SessionFolder> = {}): SessionFolder => ({
+    id,
+    projectId: 'p',
+    name: id,
+    context: '',
+    createdAt: now.toISOString(),
+    ...extra
+  })
+  const folders = [
+    stFolder('f-dev', { statusId: 'dev', tags: ['prod'] }),
+    stFolder('f-test', { statusId: 'test' }),
+    stFolder('f-borrado', { statusId: 'borrado' }),
+    stFolder('f-fav', { statusId: 'test', favorite: true }),
+    stFolder('f-arch', { statusId: 'dev', archived: true })
+  ]
+  const items = [
+    item('s-dev', 0, { statusId: 'dev' }),
+    item('s-test', 1, { statusId: 'test', tags: ['prod'] }),
+    item('s-test-2', 2, { statusId: 'test' }),
+    item('s-borrado', 0, { statusId: 'borrado' }),
+    item('s-nada', 0),
+    // En carpeta: su estado propio no cuenta, va con el de la carpeta.
+    item('en-dev', 0, { folderId: 'f-dev', statusId: 'prod' }),
+    item('en-test', 0, { folderId: 'f-test', tags: ['prod'] }),
+    item('fav-suelta', 0, { favorite: true, statusId: 'prod' }),
+    item('fav-en-dev', 0, { favorite: true, folderId: 'f-dev' }),
+    item('en-fav', 0, { folderId: 'f-fav' }),
+    // Carpeta inexistente: es suelta y usa su estado.
+    item('huerfana', 0, { folderId: 'no-existe', statusId: 'prod' })
+  ]
+  type Groups = ReturnType<typeof statusContent>['groups']
+  const shape = (groups: Groups): unknown =>
+    groups.map((g) => [g.statusId, g.folders.map((f) => f.folder.id), sid(g.sessions)])
+
+  it('un grupo por estado en su orden y «Sin estado» al final, aunque estén vacíos', () => {
+    const c = statusContent(items, folders, statuses)
+    expect(shape(c.groups)).toEqual([
+      ['dev', ['f-dev'], ['s-dev']],
+      ['test', ['f-test'], ['s-test', 's-test-2']],
+      ['prod', [], ['huerfana']],
+      [null, ['f-borrado'], ['s-borrado', 's-nada']]
+    ])
+    expect(shape(statusContent([], [], statuses).groups)).toEqual([
+      ['dev', [], []],
+      ['test', [], []],
+      ['prod', [], []],
+      [null, [], []]
+    ])
+  })
+
+  it('favoritas fuera de los estados, como en activeContent; sesiones en carpeta con la carpeta', () => {
+    const c = statusContent(items, folders, statuses)
+    expect(c.favorites).toEqual(activeContent(items, folders).favorites)
+    expect(sid(c.groups[0]?.folders[0]?.items ?? [])).toEqual(['en-dev'])
+    expect(c.groups.flatMap((g) => g.folders).map((f) => f.folder.id)).not.toContain('f-arch')
+  })
+
+  it('estado efectivo: el de la carpeta existente; desconocido, «Sin estado»', () => {
+    const status = statusResolver(folders, statuses)
+    expect(status.session({ folderId: 'f-dev', statusId: 'prod' })).toBe('dev')
+    expect(status.session({ folderId: 'f-borrado', statusId: 'prod' })).toBe(NO_STATUS)
+    expect(status.session({ folderId: 'no-existe', statusId: 'prod' })).toBe('prod')
+    expect(status.session({ statusId: 'borrado' })).toBe(NO_STATUS)
+    expect(status.folder({})).toBe(NO_STATUS)
+  })
+
+  const filter = (tags: string[], marked: string[]): Parameters<typeof filterList>[1] => ({
+    tags: new Set(tags),
+    statuses: new Set(marked),
+    resolve: statusResolver(folders, statuses)
+  })
+
+  it('«o» entre estados: solo las secciones marcadas, y favoritas por su estado efectivo', () => {
+    const c = filterList(statusContent(items, folders, statuses), filter([], ['test', NO_STATUS]))
+    expect(shape(c.groups)).toEqual([
+      ['test', ['f-test'], ['s-test', 's-test-2']],
+      [null, ['f-borrado'], ['s-borrado', 's-nada']]
+    ])
+    expect(c.favorites.folders.map((f) => f.folder.id)).toEqual(['f-fav'])
+    expect(sid(c.favorites.sessions)).toEqual([])
+    const dev = filterList(statusContent(items, folders, statuses), filter([], ['dev']))
+    expect(sid(dev.favorites.sessions)).toEqual(['fav-en-dev'])
+  })
+
+  it('«y» entre estados y etiquetas; dentro de una carpeta, solo por etiqueta', () => {
+    const c = filterList(statusContent(items, folders, statuses), filter(['prod'], ['dev', 'test']))
+    expect(shape(c.groups)).toEqual([
+      ['dev', ['f-dev'], []],
+      ['test', ['f-test'], ['s-test']]
+    ])
+    expect(sid(c.groups[1]?.folders[0]?.items ?? [])).toEqual(['en-test'])
+  })
+
+  it('también sobre la vista sin grupos (archivadas o sin estados)', () => {
+    const c = filterList(activeContent(items, folders), filter([], ['prod']))
+    expect(c.folders).toEqual([])
+    expect(sid(c.sessions)).toEqual(['huerfana'])
+    expect(sid(c.favorites.sessions)).toEqual(['fav-suelta'])
+  })
+
+  it('statusCounts: sueltas y carpetas de cada sección más las favoritas por su estado', () => {
+    const c = statusContent(items, folders, statuses)
+    const counts = statusCounts(c, statusResolver(folders, statuses))
+    // test: f-test, s-test, s-test-2 y la favorita f-fav; dev: f-dev, s-dev y fav-en-dev (por su
+    // carpeta); prod: huerfana y fav-suelta.
+    expect(Object.fromEntries(counts)).toEqual({ dev: 3, test: 4, prod: 2, [NO_STATUS]: 3 })
+  })
+
+  it('sin nada marcado, el mismo contenido', () => {
+    const c = statusContent(items, folders, statuses)
+    expect(filterList(c, filter([], []))).toBe(c)
+  })
+
+  it('agrupa y filtra 2.000 sesiones en menos de 16 ms', () => {
+    const many = Array.from({ length: 200 }, (_, i) =>
+      stFolder(`f${i}`, { statusId: statuses[i % 3]?.id, tags: i % 2 ? ['prod'] : [] })
+    )
+    const list2000 = Array.from({ length: 2000 }, (_, i) =>
+      item(`s${i}`, i % 30, {
+        statusId: statuses[i % 4]?.id,
+        tags: i % 5 ? [] : ['prod'],
+        favorite: i % 50 === 0,
+        ...(i % 3 ? {} : { folderId: `f${i % 200}` })
+      })
+    )
+    const run = (): void => {
+      filterList(statusContent(list2000, many, statuses), {
+        tags: new Set(['prod']),
+        statuses: new Set(['dev', NO_STATUS]),
+        resolve: statusResolver(many, statuses)
+      })
+    }
+    run() // en frío la primera vez (JIT)
+    const start = performance.now()
+    run()
+    expect(performance.now() - start).toBeLessThan(16)
   })
 })

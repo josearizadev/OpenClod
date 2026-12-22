@@ -322,6 +322,29 @@ describe('aspecto y carpetas de las sesiones', () => {
     expect(store.get().sessionMeta['sesion-nueva']).toBeUndefined()
   })
 
+  it('el estado llega a la lista y a la ficha y se conserva al entrar y salir de una carpeta', async () => {
+    const { store, service, nube } = await setup()
+    const statusId = '3c0f6a1e-2b4d-4e8f-9a1b-2c3d4e5f6a7b'
+    store.set({ sessionMeta: { [ORIGIN]: { statusId, updatedAt: '2026-10-14T11:00:00.000Z' } } })
+    expect(service.sessions(nube).find((s) => s.sessionId === CONTINUATION)?.statusId).toBe(
+      statusId
+    )
+    expect(service.session(CONTINUATION)?.statusId).toBe(statusId)
+    const folder = service.createFolder({ projectId: nube, name: 'Tarea' })
+    expect(service.update({ sessionId: CONTINUATION, folderId: folder.id })?.statusId).toBe(
+      statusId
+    )
+    service.update({ sessionId: CONTINUATION, folderId: null })
+    // Solo con el estado, la entrada no se borra.
+    expect(store.get().sessionMeta[ORIGIN]).toEqual({
+      statusId,
+      updatedAt: '2026-10-14T12:00:00.000Z'
+    })
+    expect(service.sessions(nube).find((s) => s.sessionId === NUBE_RECENT)?.statusId).toBe(
+      undefined
+    )
+  })
+
   it('validación zod de sessions:update y folders:*', () => {
     const update = invokeContract['sessions:update'].input
     expect(update.safeParse({ sessionId: 'x', icon: 'rocket' }).success).toBe(true)

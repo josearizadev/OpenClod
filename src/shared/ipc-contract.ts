@@ -78,6 +78,7 @@ import { TAG_COUNT } from './tags'
 import {
   ProjectChromeInputSchema,
   ProjectSpecsDirInputSchema,
+  ProjectSpecsLocationInputSchema,
   ProjectSettingsReadInputSchema,
   ProjectSettingsWriteInputSchema,
   type ProjectSettings,
@@ -96,6 +97,12 @@ import {
   SpecFolderInputSchema,
   SpecProjectInputSchema,
   SpecRelinkInputSchema,
+  SpecStoreOpenInputSchema,
+  SpecStoreSetRootInputSchema,
+  SpecStoreTrashInputSchema,
+  type OrphanStore,
+  type SpecPlace,
+  type SpecStoreInfo,
   type SpecCandidate,
   type SpecChangedEvent,
   type SpecCreatedEvent,
@@ -171,6 +178,7 @@ import {
   type PluginOption
 } from './plugins'
 import type { UpdateStatus } from './update'
+import { ProjectStatusesSchema } from './statuses'
 import type { AuthStatus } from './auth'
 import type { Locale } from './i18n'
 
@@ -197,7 +205,7 @@ export const invokeContract = {
   },
   'system:pickFolder': {
     input: z
-      .object({ purpose: z.enum(['workdir', 'claudeDir']) })
+      .object({ purpose: z.enum(['workdir', 'claudeDir', 'specsRoot']) })
       .strict()
       .optional(),
     output: z.string().nullable()
@@ -357,6 +365,33 @@ export const invokeContract = {
     input: z.object({ id: z.string().uuid() }).strict(),
     output: z.void()
   },
+  /** Estados del proyecto; `null` = nunca activados. */
+  'statuses:get': {
+    input: z.object({ projectId: z.string().uuid() }).strict(),
+    output: ProjectStatusesSchema.nullable()
+  },
+  /** Guarda la configuración entera; la primera activación sin estados crea los de ejemplo. */
+  'statuses:set': {
+    input: z.object({ projectId: z.string().uuid(), statuses: ProjectStatusesSchema }).strict(),
+    output: ProjectStatusesSchema
+  },
+  /** Asigna (o quita con `null`) el estado a carpetas y sesiones sueltas en lote. */
+  'statuses:assign': {
+    input: z
+      .object({
+        projectId: z.string().uuid(),
+        statusId: z.string().uuid().nullable(),
+        folderIds: z.array(z.string().uuid()).max(2000),
+        sessionIds: z.array(z.string().min(1).max(100)).max(500),
+        /** Además saca las sesiones de su carpeta y quita la favorita a todo. */
+        detach: z.boolean().optional()
+      })
+      .strict()
+      .refine((p) => p.folderIds.length + p.sessionIds.length > 0, {
+        message: 'Faltan carpetas o sesiones'
+      }),
+    output: z.void()
+  },
   /** Mover conversaciones enteras a la papelera del sistema. */
   'sessions:trash': {
     input: z.object({ sessionIds: z.array(z.string().min(1).max(100)).min(1).max(500) }).strict(),
@@ -433,6 +468,11 @@ export const invokeContract = {
   'projectSettings:setChrome': { input: ProjectChromeInputSchema, output: z.void() },
   /** Carpeta de specs del modo SDD (preferencia de la app). */
   'projectSettings:setSpecsDir': { input: ProjectSpecsDirInputSchema, output: z.void() },
+  /** Dónde guarda el proyecto sus specs nuevas (preferencia de la app). */
+  'projectSettings:setSpecsLocation': {
+    input: ProjectSpecsLocationInputSchema,
+    output: z.void()
+  },
   // Modo SDD: specs de solo lectura y carpetas SDD.
   'spec:read': { input: SpecFolderInputSchema, output: z.custom<SpecView>() },
   'spec:candidates': { input: SpecProjectInputSchema, output: z.custom<SpecCandidate[]>() },
@@ -441,8 +481,21 @@ export const invokeContract = {
   /** Siguiente número de spec y carpeta de specs (vista previa del contexto). */
   'spec:nextNumber': {
     input: SpecProjectInputSchema,
-    output: z.custom<{ next: string; specsDir: string }>()
+    output: z.custom<{ next: string; specsDir: string; place: SpecPlace }>()
   },
+  /** Copia la spec de la carpeta SDD al almacén de OpenClod y la enlaza a la copia. */
+  'spec:copyToStore': { input: SpecFolderInputSchema, output: SessionFolderSchema },
+  // Almacén de specs de OpenClod.
+  'specStore:info': { input: z.void(), output: z.custom<SpecStoreInfo>() },
+  'specStore:hasSpecs': { input: z.void(), output: z.boolean() },
+  'specStore:orphans': { input: z.void(), output: z.custom<OrphanStore[]>() },
+  'specStore:setRoot': {
+    input: SpecStoreSetRootInputSchema,
+    output: z.object({ skipped: z.array(z.string()) })
+  },
+  'specStore:trash': { input: SpecStoreTrashInputSchema, output: z.void() },
+  /** Abre la raíz del almacén o, con `projectId`, la subcarpeta del proyecto. */
+  'specStore:open': { input: SpecStoreOpenInputSchema, output: z.void() },
   'sessions:export': {
     input: SessionExportInputSchema,
     output: z.object({ path: z.string() }).nullable()
@@ -620,6 +673,11 @@ export const invokeContract = {
   // Actualizaciones de la app.
   'update:status': { input: z.void(), output: z.custom<UpdateStatus>() },
   'update:check': { input: z.void(), output: z.void() },
+  /** Omite una versión (no se avisa ni se instala al salir); `null` deja de omitir. */
+  'update:skip': {
+    input: z.object({ version: z.string().max(50).nullable() }).strict(),
+    output: z.void()
+  },
   /** Reinicia para instalar; con trabajo vivo, antes pide confirmar (`app:closeRequest`). */
   'update:install': { input: z.void(), output: z.void() }
 } as const
@@ -684,7 +742,7 @@ export interface Api {
     ping(msg: string): Promise<Result<InvokeOutput<'system:ping'>>>
     info(): Promise<Result<InvokeOutput<'system:info'>>>
     pickFolder(
-      purpose?: 'workdir' | 'claudeDir'
+      purpose?: 'workdir' | 'claudeDir' | 'specsRoot'
     ): Promise<Result<InvokeOutput<'system:pickFolder'>>>
     pickFiles(): Promise<Result<InvokeOutput<'system:pickFiles'>>>
     shellMenu(): Promise<Result<InvokeOutput<'system:shellMenu'>>>
@@ -746,18 +804,39 @@ export interface Api {
     setChrome(projectId: string, enabled: boolean): Promise<Result<void>>
     /** `null` vuelve a `docs/specs`. */
     setSpecsDir(projectId: string, specsDir: string | null): Promise<Result<void>>
+    /** `null` sigue el ajuste general. */
+    setSpecsLocation(projectId: string, location: SpecPlace | null): Promise<Result<void>>
   }
   /** Modo SDD. */
   spec: {
     read(folderId: string): Promise<Result<InvokeOutput<'spec:read'>>>
     candidates(projectId: string): Promise<Result<InvokeOutput<'spec:candidates'>>>
-    createFolder(projectId: string, dir: string): Promise<Result<InvokeOutput<'spec:createFolder'>>>
+    createFolder(
+      projectId: string,
+      dir: string,
+      store?: 'app'
+    ): Promise<Result<InvokeOutput<'spec:createFolder'>>>
     /** `dir: null` la convierte en carpeta normal. */
-    relink(folderId: string, dir: string | null): Promise<Result<InvokeOutput<'spec:relink'>>>
+    relink(
+      folderId: string,
+      dir: string | null,
+      store?: 'app'
+    ): Promise<Result<InvokeOutput<'spec:relink'>>>
     nextNumber(projectId: string): Promise<Result<InvokeOutput<'spec:nextNumber'>>>
+    copyToStore(folderId: string): Promise<Result<InvokeOutput<'spec:copyToStore'>>>
     /** Devuelven la función para desuscribirse. */
     onChanged(callback: (event: EventPayload<'spec:changed'>) => void): () => void
     onCreated(callback: (event: EventPayload<'spec:created'>) => void): () => void
+  }
+  /** Almacén de specs de OpenClod. */
+  specStore: {
+    info(): Promise<Result<InvokeOutput<'specStore:info'>>>
+    hasSpecs(): Promise<Result<boolean>>
+    orphans(): Promise<Result<InvokeOutput<'specStore:orphans'>>>
+    /** `root: null` vuelve a la de por defecto; `move` se lleva las specs. */
+    setRoot(root: string | null, move: boolean): Promise<Result<InvokeOutput<'specStore:setRoot'>>>
+    trash(names: string[]): Promise<Result<void>>
+    open(projectId?: string): Promise<Result<void>>
   }
   projects: {
     list(): Promise<Result<InvokeOutput<'projects:list'>>>
@@ -788,6 +867,15 @@ export interface Api {
     create(input: InvokeInput<'folders:create'>): Promise<Result<InvokeOutput<'folders:create'>>>
     update(input: InvokeInput<'folders:update'>): Promise<Result<InvokeOutput<'folders:update'>>>
     remove(id: string): Promise<Result<void>>
+  }
+  /** Estados de carpetas y sesiones de un proyecto. */
+  statuses: {
+    get(projectId: string): Promise<Result<InvokeOutput<'statuses:get'>>>
+    set(
+      projectId: string,
+      statuses: InvokeInput<'statuses:set'>['statuses']
+    ): Promise<Result<InvokeOutput<'statuses:set'>>>
+    assign(input: InvokeInput<'statuses:assign'>): Promise<Result<void>>
   }
   sessions: {
     list(projectId: string): Promise<Result<InvokeOutput<'sessions:list'>>>
@@ -935,6 +1023,7 @@ export interface Api {
   update: {
     status(): Promise<Result<InvokeOutput<'update:status'>>>
     check(): Promise<Result<void>>
+    skip(version: string | null): Promise<Result<void>>
     install(): Promise<Result<void>>
     /** Devuelve la función para desuscribirse. */
     onStatus(callback: (status: EventPayload<'update:status'>) => void): () => void

@@ -240,7 +240,7 @@ export const useSessionsStore = defineStore('sessions', () => {
     tagsRequest.value = [...sessionIds]
   }
 
-  // --- Filtro por etiqueta ---------------------------------------
+  // --- Filtro por etiqueta y estado ------------------------------
   /** Etiquetas marcadas (claves `tagKey`) por proyecto; solo en memoria. */
   const tagFilters = ref<Record<string, string[]>>({})
   const filterKeys = computed(() => tagFilters.value[projects.activeId ?? ''] ?? [])
@@ -259,8 +259,31 @@ export const useSessionsStore = defineStore('sessions', () => {
     setFilterKeys(keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key])
   }
 
-  function clearTagFilter(): void {
+  /**
+   * Estados marcados (id o `NO_STATUS`) por proyecto; solo en memoria. Sin filtrar: los que ya no
+   * existen los quita `statuses.filterKeys`.
+   */
+  const statusFilters = ref<Record<string, string[]>>({})
+  const statusFilter = computed(() => statusFilters.value[projects.activeId ?? ''] ?? [])
+
+  function setFilterStatuses(keys: readonly string[]): void {
+    const id = projects.activeId
+    if (!id) return
+    const next = { ...statusFilters.value }
+    if (keys.length > 0) next[id] = [...keys]
+    else delete next[id]
+    statusFilters.value = next
+  }
+
+  function toggleFilterStatus(key: string): void {
+    const keys = statusFilter.value
+    setFilterStatuses(keys.includes(key) ? keys.filter((k) => k !== key) : [...keys, key])
+  }
+
+  /** Quita el filtro entero: etiquetas y estados. */
+  function clearFilter(): void {
     setFilterKeys([])
+    setFilterStatuses([])
   }
 
   /** Entradas que esperan «Personalizar…» (un solo diálogo, en `App.vue`). */
@@ -334,7 +357,9 @@ export const useSessionsStore = defineStore('sessions', () => {
     filterKeys,
     setFilterKeys,
     toggleFilterTag,
-    clearTagFilter,
+    statusFilter,
+    toggleFilterStatus,
+    clearFilter,
     lookRequest,
     askLook,
     trashRequest,

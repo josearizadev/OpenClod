@@ -19,7 +19,9 @@ function toSettings({
   notifications,
   terminal,
   window,
-  paula
+  paula,
+  specs,
+  update
 }: State): Settings {
   return {
     theme,
@@ -34,7 +36,9 @@ function toSettings({
     notifications,
     terminal,
     window,
-    paula
+    paula,
+    specs,
+    update
   }
 }
 

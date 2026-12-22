@@ -52,7 +52,9 @@ export const SessionListItemSchema = z.object({
   /** Etiquetas del usuario (solo si tiene). */
   tags: z.array(z.string()).optional(),
   /** Modo SDD: sesión de planificación o de una tarea (solo si tiene). */
-  sdd: SddRoleSchema.optional()
+  sdd: SddRoleSchema.optional(),
+  /** Estado del proyecto (solo si tiene). */
+  statusId: z.string().optional()
 })
 export type SessionListItem = z.infer<typeof SessionListItemSchema>
 

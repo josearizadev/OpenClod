@@ -246,6 +246,8 @@ export const useFoldersStore = defineStore('folders', () => {
   const editing = ref<SessionFolder | 'new' | null>(null)
   /** Sesiones que se meterán en la carpeta que se cree con el diálogo. */
   const createWith = ref<string[]>([])
+  /** Estado con el que nacerá la carpeta que se cree con el diálogo. */
+  const createStatusId = ref<string | null>(null)
   /** Carpeta que espera la confirmación de «Eliminar…». */
   const removing = ref<SessionFolder | null>(null)
   /** Carpetas seleccionadas que esperan la confirmación de «Eliminar…». */
@@ -256,8 +258,9 @@ export const useFoldersStore = defineStore('folders', () => {
     else if (ids.length > 1) removingMany.value = [...ids]
   }
 
-  function startCreate(sessionIds: readonly string[] = []): void {
+  function startCreate(sessionIds: readonly string[] = [], statusId: string | null = null): void {
     createWith.value = [...sessionIds]
+    createStatusId.value = statusId
     editing.value = 'new'
   }
 
@@ -326,6 +329,7 @@ export const useFoldersStore = defineStore('folders', () => {
     unarchive,
     editing,
     createWith,
+    createStatusId,
     removing,
     removingMany,
     askRemoveMany,

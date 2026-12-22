@@ -88,16 +88,29 @@ const api: Api = {
     write: (args) => invoke('projectSettings:write', args),
     setChrome: (projectId, enabled) => invoke('projectSettings:setChrome', { projectId, enabled }),
     setSpecsDir: (projectId, specsDir) =>
-      invoke('projectSettings:setSpecsDir', { projectId, specsDir })
+      invoke('projectSettings:setSpecsDir', { projectId, specsDir }),
+    setSpecsLocation: (projectId, location) =>
+      invoke('projectSettings:setSpecsLocation', { projectId, location })
   },
   spec: {
     read: (folderId) => invoke('spec:read', { folderId }),
     candidates: (projectId) => invoke('spec:candidates', { projectId }),
-    createFolder: (projectId, dir) => invoke('spec:createFolder', { projectId, dir }),
-    relink: (folderId, dir) => invoke('spec:relink', { folderId, dir }),
+    createFolder: (projectId, dir, store) =>
+      invoke('spec:createFolder', { projectId, dir, ...(store ? { store } : {}) }),
+    relink: (folderId, dir, store) =>
+      invoke('spec:relink', { folderId, dir, ...(store ? { store } : {}) }),
     nextNumber: (projectId) => invoke('spec:nextNumber', { projectId }),
+    copyToStore: (folderId) => invoke('spec:copyToStore', { folderId }),
     onChanged: (callback) => subscribe('spec:changed', callback),
     onCreated: (callback) => subscribe('spec:created', callback)
+  },
+  specStore: {
+    info: () => invoke('specStore:info', undefined),
+    hasSpecs: () => invoke('specStore:hasSpecs', undefined),
+    orphans: () => invoke('specStore:orphans', undefined),
+    setRoot: (root, move) => invoke('specStore:setRoot', { root, move }),
+    trash: (names) => invoke('specStore:trash', { names }),
+    open: (projectId) => invoke('specStore:open', projectId ? { projectId } : {})
   },
   projects: {
     list: () => invoke('projects:list', undefined),
@@ -127,6 +140,11 @@ const api: Api = {
     create: (input) => invoke('folders:create', input),
     update: (input) => invoke('folders:update', input),
     remove: (id) => invoke('folders:remove', { id })
+  },
+  statuses: {
+    get: (projectId) => invoke('statuses:get', { projectId }),
+    set: (projectId, statuses) => invoke('statuses:set', { projectId, statuses }),
+    assign: (input) => invoke('statuses:assign', input)
   },
   sessions: {
     list: (projectId) => invoke('sessions:list', { projectId }),
@@ -230,6 +248,7 @@ const api: Api = {
   update: {
     status: () => invoke('update:status', undefined),
     check: () => invoke('update:check', undefined),
+    skip: (version) => invoke('update:skip', { version }),
     install: () => invoke('update:install', undefined),
     onStatus: (callback) => subscribe('update:status', callback)
   }

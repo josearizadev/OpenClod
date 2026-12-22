@@ -4,8 +4,16 @@ import { SearchScopeSchema } from './search'
 import { ChatCommandSchema, ChatModelSchema, SavedChatModeSchema } from './chat'
 import { LanguageSchema } from './i18n'
 import { TAG_COUNT, TAG_MAX } from './tags'
-import { SddRoleSchema, SpecDirSchema } from './spec'
+import {
+  isSafeName,
+  SddRoleSchema,
+  SpecDirSchema,
+  SpecPlaceSchema,
+  SpecStoreFlagSchema
+} from './spec'
 import { LocalAiStateSchema, ProjectDelineanteSchema, defaultLocalAi } from './local-ai'
+import { ProjectColorSchema, ProjectIconSchema } from './look'
+import { ProjectStatusesSchema } from './statuses'
 
 /** Preferencia de tema. `system` sigue el tema del sistema operativo. */
 export const ThemeSchema = z.enum(['system', 'light', 'dark'])
@@ -134,7 +142,11 @@ export const SettingsSchema = z.object({
   terminal: TerminalSettingsSchema,
   window: WindowSettingsSchema,
   /** Paula (IA local): desactivada y oculta salvo que el usuario la active en Ajustes. */
-  paula: z.object({ enabled: z.boolean() }).strict()
+  paula: z.object({ enabled: z.boolean() }).strict(),
+  /** Modo SDD: dónde se guardan las specs nuevas (salvo que el proyecto diga otra cosa). */
+  specs: z.object({ location: SpecPlaceSchema }).strict(),
+  /** Actualizaciones: versión que el usuario eligió omitir (no se avisa ni se instala al salir). */
+  update: z.object({ skippedVersion: z.string().max(50).nullable() }).strict()
 })
 export type Settings = z.infer<typeof SettingsSchema>
 
@@ -151,61 +163,22 @@ const DEFAULT_SETTINGS: Settings = {
   notifications: { ...DEFAULT_NOTIFICATIONS },
   terminal: { ...DEFAULT_TERMINAL },
   window: { closeToTray: false },
-  paula: { enabled: false }
+  paula: { enabled: false },
+  specs: { location: 'app' },
+  update: { skippedVersion: null }
 }
 
+/** Catálogos de aspecto; viven en `look.ts`. */
+export {
+  PROJECT_COLORS,
+  PROJECT_ICONS,
+  ProjectColorSchema,
+  ProjectIconSchema,
+  type ProjectColor,
+  type ProjectIcon
+} from './look'
+
 /** Proyecto importado: una carpeta en la que se usa Claude Code. */
-/** Iconos que se pueden elegir para un proyecto (el renderer los traduce a lucide). */
-export const PROJECT_ICONS = [
-  'folder',
-  'monitor',
-  'code',
-  'terminal',
-  'globe',
-  'smartphone',
-  'server',
-  'database',
-  'cloud',
-  'bot',
-  'brain',
-  'sparkles',
-  'book',
-  'file',
-  'pen',
-  'palette',
-  'camera',
-  'music',
-  'gamepad',
-  'flask',
-  'chart',
-  'briefcase',
-  'cart',
-  'graduation',
-  'house',
-  'heart',
-  'rocket',
-  'wrench',
-  'shield',
-  'leaf'
-] as const
-export const ProjectIconSchema = z.enum(PROJECT_ICONS)
-export type ProjectIcon = z.infer<typeof ProjectIconSchema>
-
-/** Colores de proyecto: cada uno es un token `--project-*` con variante clara y oscura. */
-export const PROJECT_COLORS = [
-  'red',
-  'orange',
-  'amber',
-  'green',
-  'teal',
-  'blue',
-  'violet',
-  'pink',
-  'gray'
-] as const
-export const ProjectColorSchema = z.enum(PROJECT_COLORS)
-export type ProjectColor = z.infer<typeof ProjectColorSchema>
-
 export const ProjectSchema = z.object({
   id: z.string().uuid(),
   /** Ruta tal como la eligió el usuario, normalizada (separadores, sin barra final). */
@@ -228,8 +201,8 @@ export const TagSchema = z.string().trim().min(1).max(TAG_MAX)
 
 /**
  * Datos propios de una conversación: nunca se escriben en la carpeta de
- * Claude Code. Una entrada sin ningún dato (título, favorita, archivada, aspecto, carpeta ni
- * etiquetas) no se guarda.
+ * Claude Code. Una entrada sin ningún dato (título, favorita, archivada, aspecto, carpeta,
+ * etiquetas ni estado) no se guarda.
  */
 export const SessionMetaSchema = z.object({
   title: z.string().trim().min(1).max(200).optional(),
@@ -244,6 +217,8 @@ export const SessionMetaSchema = z.object({
   tags: z.array(TagSchema).max(TAG_COUNT).optional(),
   /** Modo SDD: sesión de planificación o de una tarea de la spec de su carpeta. */
   sdd: SddRoleSchema.optional(),
+  /** Estado del proyecto (`ProjectPrefs.statuses`); se conserva al entrar o salir de una carpeta. */
+  statusId: z.string().uuid().optional(),
   /** ISO de la última modificación. */
   updatedAt: z.string()
 })
@@ -270,8 +245,13 @@ export const SessionFolderSchema = z.object({
   favorite: z.literal(true).optional(),
   /** Etiquetas del usuario; no se mandan a Claude Code. */
   tags: z.array(TagSchema).max(TAG_COUNT).optional(),
-  /** Carpeta SDD: la spec que sigue, relativa a la carpeta del proyecto. */
-  spec: z.object({ dir: SpecDirSchema }).strict().optional()
+  /** Estado del proyecto (`ProjectPrefs.statuses`); sus sesiones van con él. */
+  statusId: z.string().uuid().optional(),
+  /**
+   * Carpeta SDD: la spec que sigue, relativa a la carpeta del proyecto o, con `store: 'app'`,
+   * a la subcarpeta del proyecto en el almacén de OpenClod.
+   */
+  spec: z.object({ dir: SpecDirSchema, store: SpecStoreFlagSchema.optional() }).strict().optional()
 })
 export type SessionFolder = z.infer<typeof SessionFolderSchema>
 
@@ -281,8 +261,14 @@ const ProjectPrefsSchema = z
     chrome: z.boolean().optional(),
     /** Carpeta de specs del modo SDD; sin campo, `DEFAULT_SPECS_DIR`. */
     specsDir: SpecDirSchema.optional(),
+    /** Dónde se guardan sus specs nuevas; sin campo, como en los ajustes generales. */
+    specsLocation: SpecPlaceSchema.optional(),
+    /** Nombre de su subcarpeta en el almacén de specs; se fija la primera vez. */
+    specsStore: z.string().max(200).refine(isSafeName).optional(),
     /** Plantillas de encargo y comandos de comprobación del Delineante. */
-    delineante: ProjectDelineanteSchema.optional()
+    delineante: ProjectDelineanteSchema.optional(),
+    /** Estados de carpetas y sesiones; sin campo, nunca activados. */
+    statuses: ProjectStatusesSchema.optional()
   })
   .strict()
 export type ProjectPrefs = z.infer<typeof ProjectPrefsSchema>
@@ -305,6 +291,8 @@ export const StateSchema = SettingsSchema.extend({
   ),
   /** Preferencias de la app por proyecto: Claude en Chrome en sus sesiones. */
   projectPrefs: z.record(z.string().uuid(), ProjectPrefsSchema),
+  /** Raíz del almacén de specs elegida por el usuario; `null` = `<userData>/specs`. */
+  specsRoot: z.string().min(1).max(1024).nullable().default(null),
   /** Sesiones movidas a otro proyecto desde la app: `sessionId` → carpeta del destino. */
   sessionMoves: z.record(z.string().max(100), z.string().min(1).max(1024)),
   /** IA local: Paula, sus cerebros y los servidores (las claves van cifradas aparte). */
@@ -339,6 +327,7 @@ export const DEFAULT_STATE: State = {
   projectContext: {},
   projectPrefs: {},
   sessionMoves: {},
+  specsRoot: null,
   localAi: defaultLocalAi(),
   chatCache: { models: [], commands: [], updatedAt: null },
   limitsCache: null,

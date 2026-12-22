@@ -16,14 +16,17 @@ import type { SessionListItem } from '../../../../shared/projects'
 import { isLive } from '../../lib/live'
 import { relativeTime } from '../../lib/dates'
 import { LIST_ORDER, sessionKey } from '../../lib/list-order'
-import { SESSIONS_DRAG_TYPE, sessionsDrag } from '../../lib/session-drag'
+import { listDrag, SESSIONS_DRAG_TYPE } from '../../lib/session-drag'
 import { useChatStore } from '../../stores/chat'
+import { useFoldersStore } from '../../stores/folders'
 import { useSelectionStore } from '../../stores/selection'
 import { useSessionsStore } from '../../stores/sessions'
+import { useStatusesStore } from '../../stores/statuses'
 import { useTabsStore } from '../../stores/tabs'
 import SelectionMenu from './SelectionMenu.vue'
 import SessionLook from './SessionLook.vue'
 import SessionMenu from './SessionMenu.vue'
+import StatusIcon from './StatusIcon.vue'
 import TagChips from './TagChips.vue'
 
 /**
@@ -31,7 +34,12 @@ import TagChips from './TagChips.vue'
  * archivada. Clic: abrir; `Ctrl`+clic: añadir o quitar de la selección; `Mayús`+clic: rango. Las
  * acciones, con el clic derecho o el botón ⋯: sobre toda la selección si la fila está en ella.
  */
-const props = defineProps<{ item: SessionListItem; now: Date }>()
+const props = defineProps<{
+  item: SessionListItem
+  now: Date
+  /** Con estados activos, el suyo (o el de su carpeta) junto al título (en «Favoritas»). */
+  showStatus?: boolean
+}>()
 
 const sessions = useSessionsStore()
 const selection = useSelectionStore()
@@ -42,6 +50,15 @@ const order = inject(
 )
 
 const key = computed(() => sessionKey(props.item.sessionId))
+
+const folders = useFoldersStore()
+const statuses = useStatusesStore()
+/** En una carpeta, la sesión va con el estado de la carpeta. */
+const status = computed(() => {
+  if (!props.showStatus || !statuses.enabled) return undefined
+  const folder = props.item.folderId ? folders.byId(props.item.folderId) : null
+  return statuses.byId(folder ? folder.statusId : props.item.statusId)
+})
 
 /** Sesión de chat activa: trabajando, esperando permiso o en reposo. */
 const chatStatus = computed(() => {
@@ -81,21 +98,23 @@ function onAuxClick(event: MouseEvent): void {
   tabs.openInNewTab(props.item.sessionId)
 }
 
-/** Arrastrar a una carpeta: las sesiones seleccionadas si la fila está entre ellas. */
+/** Arrastrar a una carpeta o a un estado: las sesiones seleccionadas si la fila está entre ellas. */
 function onDragStart(event: DragEvent): void {
   if (!event.dataTransfer) return
   const ids = selected.value ? [...sessions.selected] : [props.item.sessionId]
   event.dataTransfer.setData(SESSIONS_DRAG_TYPE, JSON.stringify(ids))
   event.dataTransfer.effectAllowed = 'move'
   const items = ids.map((id) => sessions.items.find((i) => i.sessionId === id))
-  sessionsDrag.value = {
+  listDrag.value = {
+    sessions: true,
+    folders: false,
     inFolder: items.some((i) => i?.folderId),
     favorite: items.some((i) => i?.favorite)
   }
 }
 
 function onDragEnd(): void {
-  sessionsDrag.value = null
+  listDrag.value = null
 }
 
 function onKeydown(event: KeyboardEvent): void {
@@ -155,6 +174,7 @@ const menuContent = 'z-30 min-w-56 rounded-menu bg-surface p-1 text-text shadow-
               :aria-label="t('En vivo: se está escribiendo fuera de la app')"
             />
             <span class="truncate">{{ item.title }}</span>
+            <StatusIcon v-if="status !== undefined" :status="status" :size="12" label />
             <span
               v-if="item.chainLength > 1"
               class="shrink-0 text-muted"

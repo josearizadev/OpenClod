@@ -10,15 +10,20 @@ import {
 } from 'reka-ui'
 import { Archive, ArchiveRestore, Star, StarOff, Trash2 } from 'lucide-vue-next'
 import { computed } from 'vue'
+import { useFoldersStore } from '../../stores/folders'
 import { useSelectionStore } from '../../stores/selection'
+import { useSessionsStore } from '../../stores/sessions'
+import StatusSubmenu from './StatusSubmenu.vue'
 
 /**
- * Menú de una selección que incluye carpetas (solas o con sesiones): Favoritas ·
+ * Menú de una selección que incluye carpetas (solas o con sesiones): Favoritas · Estado ▸ ·
  * Archivar/Desarchivar · Eliminar…. Con solo sesiones se usa `SessionMenu`, que ya actúa sobre varias.
  */
 const props = defineProps<{ kind: 'dropdown' | 'context' }>()
 
 const selection = useSelectionStore()
+const folders = useFoldersStore()
+const sessions = useSessionsStore()
 
 const Label = computed(() => (props.kind === 'context' ? ContextMenuLabel : DropdownMenuLabel))
 const Item = computed(() => (props.kind === 'context' ? ContextMenuItem : DropdownMenuItem))
@@ -48,6 +53,7 @@ const itemClass =
     />
     {{ selection.allFavorite ? t('Quitar de favoritas') : t('Marcar como favoritas') }}
   </component>
+  <StatusSubmenu :kind="kind" :folder-ids="folders.selected" :session-ids="sessions.selected" />
   <component :is="Item" :class="itemClass" @select="selection.archive(!selection.allArchived)">
     <component
       :is="selection.allArchived ? ArchiveRestore : Archive"

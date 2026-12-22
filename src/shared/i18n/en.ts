@@ -852,6 +852,7 @@ export const en = {
   Quitar: 'Remove',
   'Desplegar barra lateral': 'Expand sidebar',
   'Plegar barra lateral': 'Collapse sidebar',
+  'Cambiar el ancho de la barra lateral': 'Resize the sidebar',
   'Importa una carpeta de proyecto o elige entre las que ya usaste con Claude Code.':
     "Import a project folder or pick one you've already used with Claude Code.",
   'Importar carpeta': 'Import folder',
@@ -869,6 +870,24 @@ export const en = {
   'Descargando la {version}… {pct} %': 'Downloading {version}… {pct}%',
   'La {version} está lista para instalarse.': '{version} is ready to install.',
   'Comprueba si hay una versión nueva.': "Check whether there's a new version.",
+  Actualizaciones: 'Updates',
+  'Versión instalada: {version}': 'Installed version: {version}',
+  'Última comprobación: {when}': 'Last checked: {when}',
+  'Progreso de la descarga': 'Download progress',
+  'Reiniciar y actualizar': 'Restart and update',
+  'Buscar actualizaciones': 'Check for updates',
+  'Has omitido la {version}': 'You skipped {version}',
+  'No se avisará ni se instalará al salir. Una versión posterior sí se avisa.':
+    "You won't be notified and it won't install on quit. A later version will be announced.",
+  'Volver a avisarme': 'Notify me again',
+  'Instalar igualmente': 'Install anyway',
+  'Hay una versión nueva': "There's a new version",
+  'Se reiniciará al terminar la descarga…': 'It will restart when the download finishes…',
+  'Descargando… {pct} %': 'Downloading… {pct}%',
+  'Descargada y lista para instalarse.': 'Downloaded and ready to install.',
+  'Omitir esta versión': 'Skip this version',
+  'Más tarde': 'Later',
+  'Actualizar ahora': 'Update now',
   'Versión {version}': 'Version {version}',
   Enlaces: 'Links',
   'Código abierto (MIT).': 'Open source (MIT).',
@@ -1414,7 +1433,6 @@ export const en = {
   'Terminal: {title}': 'Terminal: {title}',
   Reintentar: 'Retry',
   'No se pudo abrir la terminal: {error}': "Couldn't open the terminal: {error}",
-  'OpenClod {version} está lista para instalarse.': 'OpenClod {version} is ready to install.',
   texto: 'text',
 
   // --- Renderer: terminal e inicio ---
@@ -1830,10 +1848,11 @@ export const en = {
   'Aún no hay etiquetas en este proyecto': 'No tags in this project yet',
   'Mostrar lo que tenga alguna de:': 'Show items with any of:',
   'Quitar filtro': 'Clear filter',
-  'Filtro por etiqueta': 'Tag filter',
+  'Filtro de la lista': 'List filter',
+  'Filtrar por estado o etiqueta': 'Filter by status or tag',
   'Filtrando por:': 'Filtering by:',
   'Quitar «{tag}» del filtro': 'Remove “{tag}” from the filter',
-  'Nada con estas etiquetas': 'Nothing with these tags',
+  'Nada con este filtro': 'Nothing matches this filter',
 
   // --- Menú contextual y citas ---
   Citar: 'Quote',
@@ -1959,6 +1978,69 @@ export const en = {
   'Se parará el encargo en marcha y se vaciará la cola. Los encargos por revisar se conservan.':
     'The running job will stop and the queue will be cleared. Jobs awaiting review are kept.',
   Desactivar: 'Turn off',
+
+  // --- Almacén de specs ---
+  'El almacén de specs de OpenClod no está disponible.': "OpenClod's specs store is not available.",
+  'Ya hay una spec «{name}» en OpenClod: no se ha copiado.':
+    'There is already a spec “{name}” in OpenClod: it was not copied.',
+  'No se pueden guardar las specs en la carpeta de Claude Code.':
+    "Specs can't be stored in the Claude Code folder.",
+  'Elige una carpeta fuera de tus proyectos: dentro de uno dependería de su rama.':
+    'Choose a folder outside your projects: inside one it would depend on its branch.',
+  'La carpeta nueva no puede estar dentro de la actual ni contenerla.':
+    'The new folder cannot be inside the current one or contain it.',
+  'No se puede escribir en esa carpeta.': "That folder isn't writable.",
+  'Esa carpeta ya no está en el almacén.': 'That folder is no longer in the store.',
+  'Esa carpeta la guarda OpenClod fuera del proyecto, para que no dependa de la rama: no la añadas a git ni copies la spec al proyecto.':
+    "OpenClod keeps that folder outside the project so it doesn't depend on the branch: don't add it to git or copy the spec into the project.",
+  'No se movieron {n} carpetas porque ya existían en el destino: {names}':
+    "{n} folders weren't moved because they already existed at the destination: {names}",
+  '¿Liberar las specs de «{name}»?': 'Free up the specs of “{name}”?',
+  '¿Liberar las specs de {n} proyectos quitados?': 'Free up the specs of {n} removed projects?',
+  'Specs movidas a la papelera': 'Specs moved to the trash',
+  'Specs (modo SDD)': 'Specs (SDD mode)',
+  'Dónde guardar las specs': 'Where to save specs',
+  'Fuera de los proyectos: no dependen de la rama ni de git.':
+    "Outside your projects: they don't depend on the branch or on git.",
+  'En la carpeta de specs de cada proyecto (se versionan con él).':
+    "In each project's specs folder (versioned with it).",
+  'En OpenClod': 'In OpenClod',
+  'En el proyecto': 'In the project',
+  'Carpeta de specs de OpenClod': 'OpenClod specs folder',
+  'La predeterminada, junto a los datos de OpenClod.': "The default one, next to OpenClod's data.",
+  'Elegida por ti.': 'Chosen by you.',
+  'No está disponible: las specs guardadas ahí no se pueden leer.':
+    "It isn't available: the specs saved there can't be read.",
+  'Specs de proyectos quitados': 'Specs of removed projects',
+  'Se conservan por si vuelves a importar el proyecto. Ocupan {size}.':
+    'Kept in case you import the project again. They take up {size}.',
+  'No hay specs de proyectos que ya no estén en OpenClod.':
+    'There are no specs of projects that are no longer in OpenClod.',
+  'Liberar todo': 'Free up all',
+  '{n} specs · {size}': '{n} specs · {size}',
+  '1 spec · {size}': '1 spec · {size}',
+  'Liberar espacio': 'Free up space',
+  'Se moverán a la papelera del sistema; desde ahí aún puedes recuperarlas.':
+    "They'll be moved to the system trash; you can still restore them from there.",
+  '¿Mover las specs a la carpeta nueva?': 'Move the specs to the new folder?',
+  'La carpeta actual tiene specs. Si las mueves, todo sigue enlazado; si no, se quedan donde están y la carpeta nueva empieza vacía.':
+    'The current folder has specs. If you move them, everything stays linked; if not, they stay where they are and the new folder starts empty.',
+  'Empezar vacía': 'Start empty',
+  'Mover las specs': 'Move the specs',
+  'En OpenClod, fuera del proyecto: no dependen de la rama ni de git.':
+    "In OpenClod, outside the project: they don't depend on the branch or on git.",
+  'En la carpeta de specs del proyecto: se versionan con él.':
+    "In the project's specs folder: versioned with it.",
+  'Como en los ajustes generales ({place})': 'Same as general settings ({place})',
+  'Carpeta en OpenClod': 'Folder in OpenClod',
+  'Se crea la primera vez que planificas con SDD en este proyecto.':
+    'It is created the first time you plan with SDD in this project.',
+  'Guardada en OpenClod: no depende de la rama':
+    "Saved in OpenClod: it doesn't depend on the branch",
+  'Llevar a OpenClod': 'Move to OpenClod',
+  'Spec copiada a OpenClod: ya no depende de la rama. El original sigue en el proyecto.':
+    'Spec copied to OpenClod: it no longer depends on the branch. The original stays in the project.',
+  'Elegir la carpeta de specs de OpenClod': 'Choose the OpenClod specs folder',
 
   // --- Plugins: pantalla ---
   Plugins: 'Plugins',
@@ -2118,5 +2200,39 @@ export const en = {
   'Hay cambios en los plugins': 'There are plugin changes',
   'aplicarlos cambia las herramientas de esta conversación':
     'applying them changes the tools of this conversation',
-  'Recargar plugins': 'Reload plugins'
+  'Recargar plugins': 'Reload plugins',
+  Desarrollo: 'Development',
+  Pruebas: 'Testing',
+  Staging: 'Staging',
+  Producción: 'Production',
+  'Los estados no son válidos.': 'The statuses are not valid.',
+  'Ese estado ya no existe.': 'That status no longer exists.',
+  Estados: 'Statuses',
+  'Clasifica las carpetas y las sesiones sueltas por estados (p. ej. Desarrollo, Pruebas, Producción). La lista las agrupa por estado y se pasan de uno a otro arrastrando.':
+    'Sort folders and loose sessions into statuses (e.g. Development, Testing, Production). The list groups them by status and you move them from one to another by dragging.',
+  'Usar estados en este proyecto': 'Use statuses in this project',
+  'Al activarlos por primera vez se crean cuatro de ejemplo que puedes cambiar.':
+    'The first time you turn them on, four example statuses you can change are created.',
+  'Apagados: se conservan los estados y la clasificación de cada elemento.':
+    'Off: the statuses and the status of each item are kept.',
+  'Añadir estado': 'Add status',
+  'Máximo {n} estados por proyecto.': 'Up to {n} statuses per project.',
+  'Estado {n}': 'Status {n}',
+  'Hay 1 carpeta o sesión en «{name}». Pasará a «Sin estado».':
+    'There is 1 folder or session in “{name}”. It will move to “No status”.',
+  'Hay {n} carpetas o sesiones en «{name}». Pasarán a «Sin estado».':
+    'There are {n} folders or sessions in “{name}”. They will move to “No status”.',
+  'Arrastra para reordenar': 'Drag to reorder',
+  'Icono y color': 'Icon and color',
+  'Icono y color de {name}': 'Icon and color of {name}',
+  'Nombre del estado': 'Status name',
+  'Subir {name}': 'Move {name} up',
+  'Bajar {name}': 'Move {name} down',
+  'Ya hay un estado con ese nombre.': 'There is already a status with that name.',
+  'Como mucho {n} caracteres.': 'At most {n} characters.',
+  'Escribe un nombre.': 'Type a name.',
+  'Estado: {name}': 'Status: {name}',
+  'Nueva carpeta en «{name}»': 'New folder in “{name}”',
+  'Arrastra aquí carpetas o sesiones': 'Drag folders or sessions here',
+  'Va con su carpeta': 'Follows its folder'
 } satisfies Record<string, string>

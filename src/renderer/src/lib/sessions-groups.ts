@@ -1,4 +1,5 @@
 import type { SessionListItem } from '../../../shared/projects'
+import type { Status } from '../../../shared/statuses'
 import { tagKey } from '../../../shared/tags'
 import type { SessionFolder } from '../../../shared/types'
 
@@ -152,29 +153,131 @@ export function tagUsage(
   return [...seen.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag))
 }
 
+/** Una sección de estado: sus carpetas y sesiones sueltas no favoritas. `null` = «Sin estado». */
+export interface StatusGroup {
+  statusId: string | null
+  folders: FolderGroup[]
+  sessions: SessionListItem[]
+}
+
+/** Vista «Activas» con estados: «Favoritas» y una sección por estado, «Sin estado» al final. */
+export interface StatusContent {
+  favorites: ListGroup
+  groups: StatusGroup[]
+}
+
+/** Clave de «Sin estado» en el filtro. */
+export const NO_STATUS = 'none'
+
+/** Estado efectivo (id o `NO_STATUS`) de carpetas y sesiones. */
+export interface StatusResolver {
+  folder: (folder: Pick<SessionFolder, 'statusId'>) => string
+  /** El de una sesión en una carpeta existente es el de la carpeta; si no, el suyo. */
+  session: (item: Pick<SessionListItem, 'statusId' | 'folderId'>) => string
+}
+
+/** Un estado que no está en `statuses` (p. ej. borrado a mano) cuenta como «Sin estado». */
+export function statusResolver(
+  folders: readonly Pick<SessionFolder, 'id' | 'statusId'>[],
+  statuses: readonly Pick<Status, 'id'>[]
+): StatusResolver {
+  const known = new Set(statuses.map((s) => s.id))
+  const own = (id: string | undefined): string => (id && known.has(id) ? id : NO_STATUS)
+  const byFolder = new Map(folders.map((f) => [f.id, own(f.statusId)]))
+  return {
+    folder: (folder) => own(folder.statusId),
+    session: (item) => (item.folderId && byFolder.get(item.folderId)) || own(item.statusId)
+  }
+}
+
 /**
- * La lista con solo lo que tiene alguna de las etiquetas `keys` (claves `tagKey`): sesiones con
- * alguna; carpetas con alguna, con todas sus sesiones; y carpetas sin ellas que contienen sesiones
- * con alguna, solo con esas. Sin claves, `content` tal cual.
+ * Vista «Activas» agrupada por estado: «Favoritas» como en `activeContent`, y las carpetas y
+ * sesiones sueltas de «Carpetas» y «Sesiones» repartidas por su estado. Un grupo por estado en el
+ * orden de `statuses` y el de «Sin estado» al final, aunque estén vacíos; dentro, el orden de
+ * `activeContent`.
  */
-export function filterByTags(content: ListContent, keys: ReadonlySet<string>): ListContent {
-  if (keys.size === 0) return content
-  const hit = (tags: readonly string[] | undefined): boolean =>
-    (tags ?? []).some((tag) => keys.has(tagKey(tag)))
+export function statusContent(
+  items: readonly SessionListItem[],
+  folders: readonly SessionFolder[],
+  statuses: readonly Pick<Status, 'id'>[]
+): StatusContent {
+  const base = activeContent(items, folders)
+  const status = statusResolver(folders, statuses)
+  const groups = new Map<string, StatusGroup>(
+    statuses.map((s) => [s.id, { statusId: s.id, folders: [], sessions: [] }])
+  )
+  groups.set(NO_STATUS, { statusId: null, folders: [], sessions: [] })
+  for (const group of base.folders) groups.get(status.folder(group.folder))?.folders.push(group)
+  for (const item of base.sessions) groups.get(status.session(item))?.sessions.push(item)
+  return { favorites: base.favorites, groups: [...groups.values()] }
+}
+
+/**
+ * Elementos de cada estado (id o `NO_STATUS`) en una vista agrupada: carpetas y sesiones sueltas
+ * de su sección más las favoritas con ese estado efectivo. Para el menú del filtro.
+ */
+export function statusCounts(content: StatusContent, resolve: StatusResolver): Map<string, number> {
+  const counts = new Map<string, number>()
+  const add = (key: string, n = 1): void => void counts.set(key, (counts.get(key) ?? 0) + n)
+  for (const group of content.groups)
+    add(group.statusId ?? NO_STATUS, group.folders.length + group.sessions.length)
+  for (const group of content.favorites.folders) add(resolve.folder(group.folder))
+  for (const item of content.favorites.sessions) add(resolve.session(item))
+  return counts
+}
+
+/** Filtro de la lista: claves `tagKey` y estados (`NO_STATUS` = «Sin estado») marcados. */
+export interface ListFilter {
+  tags: ReadonlySet<string>
+  statuses: ReadonlySet<string>
+  /** Necesario con `statuses`; sin él, todo cuenta como «Sin estado». */
+  resolve?: StatusResolver
+}
+
+const allNoStatus: StatusResolver = { folder: () => NO_STATUS, session: () => NO_STATUS }
+
+/**
+ * La lista con solo lo que cumple el filtro: «o» entre las etiquetas, «o» entre los estados e «y»
+ * entre los dos tipos.
+ * - Sesiones: su estado efectivo (el de su carpeta, si está en una) y alguna de las etiquetas.
+ * - Carpetas: su estado y, de etiquetas, alguna suya (con todas sus sesiones) o alguna de sus
+ *   sesiones (solo con esas); las sesiones de dentro se filtran solo por etiqueta.
+ * - Con filtro de estado, las secciones de estado no marcadas desaparecen.
+ * Sin nada marcado, `content` tal cual.
+ */
+export function filterList<C extends ListContent | StatusContent>(content: C, filter: ListFilter): C
+export function filterList(
+  content: ListContent | StatusContent,
+  { tags, statuses, resolve = allNoStatus }: ListFilter
+): ListContent | StatusContent {
+  if (tags.size === 0 && statuses.size === 0) return content
+  const tagHit = (list: readonly string[] | undefined): boolean =>
+    tags.size === 0 || (list ?? []).some((tag) => tags.has(tagKey(tag)))
+  const statusHit = (key: string): boolean => statuses.size === 0 || statuses.has(key)
   const sessions = (items: SessionListItem[]): SessionListItem[] =>
-    items.filter((item) => hit(item.tags))
+    items.filter((item) => statusHit(resolve.session(item)) && tagHit(item.tags))
   const folders = (groups: FolderGroup[]): FolderGroup[] =>
     groups.flatMap((group) => {
-      if (hit(group.folder.tags)) return [group]
-      const items = sessions(group.items)
+      if (!statusHit(resolve.folder(group.folder))) return []
+      if (tagHit(group.folder.tags)) return [group]
+      const items = group.items.filter((item) => tagHit(item.tags))
       return items.length > 0 ? [{ ...group, items }] : []
     })
-  return {
-    favorites: {
-      folders: folders(content.favorites.folders),
-      sessions: sessions(content.favorites.sessions)
-    },
-    folders: folders(content.folders),
-    sessions: sessions(content.sessions)
+  const favorites: ListGroup = {
+    folders: folders(content.favorites.folders),
+    sessions: sessions(content.favorites.sessions)
   }
+  if ('groups' in content) {
+    return {
+      favorites,
+      groups: content.groups
+        .filter((group) => statusHit(group.statusId ?? NO_STATUS))
+        .map((group) => ({
+          statusId: group.statusId,
+          folders: folders(group.folders),
+          sessions: sessions(group.sessions)
+        }))
+    }
+  }
+  return { favorites, folders: folders(content.folders), sessions: sessions(content.sessions) }
 }
