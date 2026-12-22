@@ -14,6 +14,10 @@ export type ErrorCode =
   | 'PAULA_DISABLED'
   /** El sistema no permite guardar claves cifradas. */
   | 'NO_SAFE_STORAGE'
+  /** Ya hay una operación en marcha sobre lo mismo (p. ej. el mismo plugin). */
+  | 'BUSY'
+  /** Claude Code no responde o no admite la operación. */
+  | 'UNAVAILABLE'
 
 export interface AppError {
   code: ErrorCode

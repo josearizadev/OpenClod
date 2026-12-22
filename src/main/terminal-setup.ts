@@ -121,7 +121,7 @@ export function setupTerminal(deps: TerminalSetupDeps): TerminalSetup {
           sessionId: target?.sessionId ?? id
         }
       }
-      if (input.target && input.kind !== 'login') {
+      if (input.target && input.kind !== 'login' && input.kind !== 'plugin-configure') {
         const cwd = await resolveRoot(input.target, deps)
         return { cwd, label: basename(cwd) || cwd }
       }

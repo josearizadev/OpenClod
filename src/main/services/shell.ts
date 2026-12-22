@@ -1,6 +1,7 @@
 import { execFile } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { PluginIdSchema } from '../../shared/plugins'
 import type { ShellOption } from '../../shared/terminal'
 import { t } from '../i18n'
 
@@ -100,6 +101,22 @@ export function claudeLoginLine(
   const exe = claude.bundled ? quote(kind, claude.bundled) : claude.onPath ? 'claude' : null
   if (!exe) return null
   return `${exe} auth login${kind === 'cmd' ? ' & exit' : '; exit'}`
+}
+
+/**
+ * Orden para configurar un plugin: `claude plugin configure <id>` y, al terminar, cerrar el shell
+ * (así la ficha sabe cuándo volver a leer sus opciones). Usa el mismo binario que `claude plugin`
+ * en el main. `null` si no hay binario o el id no es válido.
+ */
+export function claudePluginConfigureLine(
+  kind: ShellKind,
+  claude: { onPath: boolean; bundled: string | null },
+  pluginId: string
+): string | null {
+  if (!PluginIdSchema.safeParse(pluginId).success) return null
+  const exe = claude.bundled ? quote(kind, claude.bundled) : claude.onPath ? 'claude' : null
+  if (!exe) return null
+  return `${exe} plugin configure ${pluginId}${kind === 'cmd' ? ' & exit' : '; exit'}`
 }
 
 const TIMEOUT_MS = 3000

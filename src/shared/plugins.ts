@@ -99,3 +99,78 @@ export type PluginOpResult =
 export const PLUGIN_NAME_MAX = 100
 export const PLUGIN_DESCRIPTION_MAX = 1000
 export const PLUGIN_VERSION_MAX = 50
+
+// --- Entradas IPC: solo ids y opciones de una lista cerrada; nunca rutas, salvo el origen local
+// de un marketplace, que el main comprueba además en disco. ---
+
+/** Huella del comando que el usuario aceptó (`shownCommand.sha256`). */
+export const CommandShaSchema = z.string().regex(/^[0-9a-f]{64}$/)
+
+export const MARKETPLACE_SOURCE_MAX = 500
+
+/** Cada parte empieza por letra, número o `_`: ni `../x` ni algo que parezca una opción. */
+const GITHUB_REPO = /^\w[\w.-]*\/\w[\w.-]*$/
+const GIT_SSH = /^git@[\w.-]+:[\w./~-]+$/
+/** Sin espacios, comillas ni caracteres que un shell interpretaría. */
+const URL_TEXT = /^https:\/\/[^\s"'`;&|$<>\\]+$/
+const WINDOWS_ABSOLUTE = /^[A-Za-z]:[\\/]/
+/** Una ruta puede tener espacios, pero no saltos de línea ni caracteres de shell. */
+const PATH_TEXT = /^[^\p{Cc}"'`;&|$<>*?]+$/u
+
+function isHttpsUrl(value: string): boolean {
+  if (!URL_TEXT.test(value)) return false
+  try {
+    return new URL(value).protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+/** Forma del origen: `owner/repo`, `https://…`, `git@host:ruta` o una ruta absoluta. */
+export type MarketplaceSourceKind = 'github' | 'url' | 'path'
+
+export function marketplaceSourceKind(source: string): MarketplaceSourceKind | null {
+  if (GITHUB_REPO.test(source)) return 'github'
+  if (isHttpsUrl(source) || GIT_SSH.test(source)) return 'url'
+  if ((WINDOWS_ABSOLUTE.test(source) || source.startsWith('/')) && PATH_TEXT.test(source))
+    return source.split(/[\\/]/).includes('..') ? null : 'path'
+  return null
+}
+
+export const MarketplaceSourceSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(MARKETPLACE_SOURCE_MAX)
+  .refine((source) => marketplaceSourceKind(source) !== null, {
+    message: 'Usa owner/repo, una URL https:// o git@…, o una ruta absoluta'
+  })
+
+const IdInput = z.object({ id: PluginIdSchema }).strict()
+
+export const PluginsAvailableInputSchema = z
+  .object({ refresh: z.boolean().optional() })
+  .strict()
+  .optional()
+export const PluginIdInputSchema = IdInput
+export const PluginInstallInputSchema = z
+  .object({ id: PluginIdSchema, acceptSha: CommandShaSchema.optional() })
+  .strict()
+/** Sin `id`: todos los instalados. */
+export const PluginUpdateInputSchema = z
+  .object({ id: PluginIdSchema.optional(), acceptSha: CommandShaSchema.optional() })
+  .strict()
+export const PluginUninstallInputSchema = z
+  .object({ id: PluginIdSchema, keepData: z.boolean() })
+  .strict()
+/** Con `projectId`, solo en ese proyecto (ámbito `local`). */
+export const PluginSetEnabledInputSchema = z
+  .object({ id: PluginIdSchema, enabled: z.boolean(), projectId: z.string().uuid().optional() })
+  .strict()
+export const PluginProjectInputSchema = z.object({ projectId: z.string().uuid() }).strict()
+export const MarketplaceAddInputSchema = z.object({ source: MarketplaceSourceSchema }).strict()
+export const MarketplaceRemoveInputSchema = z.object({ name: MarketplaceNameSchema }).strict()
+/** Sin `name`: todos. */
+export const MarketplaceUpdateInputSchema = z
+  .object({ name: MarketplaceNameSchema.optional() })
+  .strict()

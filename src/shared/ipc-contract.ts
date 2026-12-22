@@ -152,6 +152,24 @@ import {
   type ServerInfo,
   type ServersConfig
 } from './local-ai'
+import {
+  MarketplaceAddInputSchema,
+  MarketplaceRemoveInputSchema,
+  MarketplaceUpdateInputSchema,
+  PluginIdInputSchema,
+  PluginInstallInputSchema,
+  PluginProjectInputSchema,
+  PluginSetEnabledInputSchema,
+  PluginUninstallInputSchema,
+  PluginUpdateInputSchema,
+  PluginsAvailableInputSchema,
+  type AvailablePlugin,
+  type InstalledPlugin,
+  type Marketplace,
+  type PluginInventory,
+  type PluginOpResult,
+  type PluginOption
+} from './plugins'
 import type { UpdateStatus } from './update'
 import type { AuthStatus } from './auth'
 import type { Locale } from './i18n'
@@ -519,6 +537,37 @@ export const invokeContract = {
     output: z.custom<TerminalInfo>()
   },
   'terminal:close': { input: z.object({ id: TerminalIdSchema }).strict(), output: z.void() },
+  // Plugins de Claude Code (`claude plugin …`).
+  'plugins:installed': { input: z.void(), output: z.custom<InstalledPlugin[]>() },
+  'plugins:available': {
+    input: PluginsAvailableInputSchema,
+    output: z.custom<AvailablePlugin[]>()
+  },
+  'plugins:inventory': { input: PluginIdInputSchema, output: z.custom<PluginInventory>() },
+  /** Opciones que declara y si están puestas; nunca sus valores. */
+  'plugins:options': { input: PluginIdInputSchema, output: z.custom<PluginOption[]>() },
+  'plugins:install': { input: PluginInstallInputSchema, output: z.custom<PluginOpResult>() },
+  'plugins:update': { input: PluginUpdateInputSchema, output: z.custom<PluginOpResult>() },
+  'plugins:uninstall': { input: PluginUninstallInputSchema, output: z.custom<PluginOpResult>() },
+  'plugins:set-enabled': {
+    input: PluginSetEnabledInputSchema,
+    output: z.custom<PluginOpResult>()
+  },
+  /** Los plugins vistos desde la carpeta de un proyecto. */
+  'plugins:project': { input: PluginProjectInputSchema, output: z.custom<InstalledPlugin[]>() },
+  'plugins:marketplaces': { input: z.void(), output: z.custom<Marketplace[]>() },
+  'plugins:marketplace-add': {
+    input: MarketplaceAddInputSchema,
+    output: z.custom<PluginOpResult>()
+  },
+  'plugins:marketplace-remove': {
+    input: MarketplaceRemoveInputSchema,
+    output: z.custom<PluginOpResult>()
+  },
+  'plugins:marketplace-update': {
+    input: MarketplaceUpdateInputSchema,
+    output: z.custom<PluginOpResult>()
+  },
   'index:status': {
     input: z.void(),
     output: IndexStatusSchema
@@ -605,6 +654,8 @@ export const eventContract = {
   'paula:servers': z.custom<ServerInfo[]>(),
   'terminal:data': z.custom<{ id: string; data: string }>(),
   'terminal:exit': z.custom<{ id: string; exitCode: number }>(),
+  /** Cambió algún plugin o marketplace: hay que volver a pedir las listas. */
+  'plugins:changed': z.void(),
   'update:status': z.custom<UpdateStatus>()
 } as const satisfies Record<string, z.ZodType>
 
@@ -664,6 +715,22 @@ export interface Api {
     close(id: string): Promise<Result<void>>
     onData(callback: (event: EventPayload<'terminal:data'>) => void): () => void
     onExit(callback: (event: EventPayload<'terminal:exit'>) => void): () => void
+  }
+  plugins: {
+    installed(): Promise<Result<InvokeOutput<'plugins:installed'>>>
+    available(refresh?: boolean): Promise<Result<InvokeOutput<'plugins:available'>>>
+    inventory(id: string): Promise<Result<InvokeOutput<'plugins:inventory'>>>
+    options(id: string): Promise<Result<InvokeOutput<'plugins:options'>>>
+    install(args: InvokeInput<'plugins:install'>): Promise<Result<PluginOpResult>>
+    update(args: InvokeInput<'plugins:update'>): Promise<Result<PluginOpResult>>
+    uninstall(args: InvokeInput<'plugins:uninstall'>): Promise<Result<PluginOpResult>>
+    setEnabled(args: InvokeInput<'plugins:set-enabled'>): Promise<Result<PluginOpResult>>
+    forProject(projectId: string): Promise<Result<InvokeOutput<'plugins:project'>>>
+    marketplaces(): Promise<Result<InvokeOutput<'plugins:marketplaces'>>>
+    addMarketplace(source: string): Promise<Result<PluginOpResult>>
+    removeMarketplace(name: string): Promise<Result<PluginOpResult>>
+    updateMarketplace(name?: string): Promise<Result<PluginOpResult>>
+    onChanged(callback: () => void): () => void
   }
   claudeMd: {
     read(projectId: string): Promise<Result<InvokeOutput<'claudeMd:read'>>>

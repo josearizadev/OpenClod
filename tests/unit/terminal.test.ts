@@ -110,6 +110,19 @@ describe('TerminalService', () => {
     expect(pty.written).toHaveLength(1)
   })
 
+  it('plugin-configure: lanza `claude plugin configure <id>` con el binario de la app', async () => {
+    const { service } = setup({
+      claude: async () => ({ onPath: true, bundled: 'C:\\app\\claude.exe' })
+    })
+    const id = 'figma@claude-plugins-official'
+    const info = await service.open(7, { ...input('plugin-configure'), pluginId: id })
+    expect(info).toMatchObject({ title: `claude plugin configure ${id}`, pluginId: id })
+    vi.advanceTimersByTime(500)
+    expect(FakePty.last!.written).toEqual([
+      `& 'C:\\app\\claude.exe' plugin configure ${id}; exit\r`
+    ])
+  })
+
   it('si el shell no escribe nada, la orden sale a los 500 ms', async () => {
     const { service } = setup()
     await service.open(7, input('claude'))

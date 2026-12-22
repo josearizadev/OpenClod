@@ -62,6 +62,23 @@ const api: Api = {
     onData: (callback) => subscribe('terminal:data', callback),
     onExit: (callback) => subscribe('terminal:exit', callback)
   },
+  plugins: {
+    installed: () => invoke('plugins:installed', undefined),
+    available: (refresh) => invoke('plugins:available', refresh ? { refresh } : undefined),
+    inventory: (id) => invoke('plugins:inventory', { id }),
+    options: (id) => invoke('plugins:options', { id }),
+    install: (args) => invoke('plugins:install', args),
+    update: (args) => invoke('plugins:update', args),
+    uninstall: (args) => invoke('plugins:uninstall', args),
+    setEnabled: (args) => invoke('plugins:set-enabled', args),
+    forProject: (projectId) => invoke('plugins:project', { projectId }),
+    marketplaces: () => invoke('plugins:marketplaces', undefined),
+    addMarketplace: (source) => invoke('plugins:marketplace-add', { source }),
+    removeMarketplace: (name) => invoke('plugins:marketplace-remove', { name }),
+    updateMarketplace: (name) =>
+      invoke('plugins:marketplace-update', name === undefined ? {} : { name }),
+    onChanged: (callback) => subscribe('plugins:changed', () => callback())
+  },
   claudeMd: {
     read: (projectId) => invoke('claudeMd:read', { projectId }),
     write: (args) => invoke('claudeMd:write', args)

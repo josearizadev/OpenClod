@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto'
-import type { TerminalInfo, TerminalKind, TerminalOpenInput } from '../../shared/terminal'
+import type { TerminalInfo, TerminalOpenInput } from '../../shared/terminal'
 import type { Logger } from './logger'
-import { claudeLine, claudeLoginLine, shellArgs, type ShellInfo } from './shell'
+import {
+  claudeLine,
+  claudeLoginLine,
+  claudePluginConfigureLine,
+  shellArgs,
+  type ShellInfo
+} from './shell'
 import { t as tr } from '../i18n'
 
 /**
@@ -127,9 +133,11 @@ export function createTerminalService(deps: TerminalServiceDeps): TerminalServic
     deps.send(t.owner, 'terminal:data', { id: t.info.id, data })
   }
 
-  function titleOf(kind: TerminalKind, shell: ShellInfo, target: ResolvedTarget): string {
+  function titleOf(input: TerminalOpenInput, shell: ShellInfo, target: ResolvedTarget): string {
+    const { kind } = input
     if (kind === 'shell') return `${shell.label} · ${target.label}`
     if (kind === 'login') return 'claude auth login'
+    if (kind === 'plugin-configure') return `claude plugin configure ${input.pluginId ?? ''}`
     return `claude · ${target.label}`
   }
 
@@ -139,6 +147,8 @@ export function createTerminalService(deps: TerminalServiceDeps): TerminalServic
     let command: string | null = null
     if (t.input.kind === 'login') {
       command = claudeLoginLine(shell.kind, claude)
+    } else if (t.input.kind === 'plugin-configure') {
+      command = claudePluginConfigureLine(shell.kind, claude, t.input.pluginId ?? '')
     } else if (t.input.kind !== 'shell') {
       command = claudeLine(
         shell.kind,
@@ -157,10 +167,11 @@ export function createTerminalService(deps: TerminalServiceDeps): TerminalServic
     const info: TerminalInfo = {
       id: t.id,
       kind: t.input.kind,
-      title: titleOf(t.input.kind, shell, target),
+      title: titleOf(t.input, shell, target),
       cwd: target.cwd,
       shell: shell.label,
       ...(target.sessionId ? { sessionId: target.sessionId } : {}),
+      ...(t.input.pluginId ? { pluginId: t.input.pluginId } : {}),
       status: 'running',
       startedAt: now()
     }

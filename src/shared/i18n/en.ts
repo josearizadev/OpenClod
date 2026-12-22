@@ -645,6 +645,9 @@ export const en = {
     'a command must be accepted; update it on its own',
   'Ese plugin no está en tus marketplaces': "That plugin isn't in your marketplaces",
   'Ese origen de marketplace no es válido': "That marketplace source isn't valid",
+  'No se puede usar la carpeta de Claude Code como marketplace':
+    "The Claude Code folder can't be used as a marketplace",
+  'Esa carpeta no existe': "That folder doesn't exist",
   'Este marketplace viene con Claude Code y no se puede quitar':
     'This marketplace comes with Claude Code and cannot be removed',
   'Sin iniciar': 'Not started',

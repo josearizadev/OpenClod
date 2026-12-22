@@ -87,6 +87,9 @@ import { registerUpdateIpc } from './ipc/update'
 import { createAppUpdater } from './services/updater'
 import { mainLocale, setMainLocale, t } from './i18n'
 import { registerAuthIpc } from './ipc/auth'
+import { registerPluginsIpc } from './ipc/plugins'
+import { createPluginRunner, PluginCli } from './services/plugins/plugin-cli'
+import { PluginService } from './services/plugins/plugin-service'
 import { readAuthStatus } from './services/auth'
 import { isAppUrl } from './window'
 import { createShellMenu, folderFromArgv, runReg } from './services/shell-menu'
@@ -898,6 +901,26 @@ app.whenReady().then(() => {
     onChanged: () => delineante.refreshStatus()
   })
   registerTerminalIpc(terminal.service, terminal.shells)
+  // Plugins: `claude plugin …` con el mismo binario y la misma carpeta que las sesiones.
+  const plugins = new PluginService({
+    cli: new PluginCli(
+      createPluginRunner({
+        claudePath: claudePath ?? null,
+        customClaudeDir: () => {
+          const resolved = resolvedClaudeDir()
+          return resolved.source === 'settings' ? resolved.dir : null
+        }
+      }),
+      logger
+    ),
+    homeDir: homedir(),
+    logger
+  })
+  plugins.onChanged(() => {
+    for (const w of BrowserWindow.getAllWindows())
+      if (!w.webContents.isDestroyed()) w.webContents.send('plugins:changed')
+  })
+  registerPluginsIpc(plugins, rootDeps)
   // «Actualizar» reintenta la vigilancia si estaba apagada o en sondeo.
   registerIndexIpc(
     indexService,
