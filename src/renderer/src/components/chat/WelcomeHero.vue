@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { t } from '../../i18n'
-import { Compass, Ghost } from 'lucide-vue-next'
+import { Ghost } from 'lucide-vue-next'
+import logo from '../../assets/logo.png'
 
 defineProps<{ incognito?: boolean }>()
 
@@ -20,13 +21,8 @@ const greeting =
     </template>
     <template v-else>
       <h2 class="flex items-center gap-3 font-serif text-[2.125rem] leading-tight">
-        <!-- Icono propio de la app (brújula de bitácora), nunca el spark de Anthropic. -->
-        <Compass
-          class="shrink-0 text-accent-text"
-          :size="32"
-          :stroke-width="1.5"
-          aria-hidden="true"
-        />
+        <!-- Logotipo propio de la app, nunca el spark de Anthropic. -->
+        <img :src="logo" alt="" class="size-12 shrink-0 select-none" draggable="false" />
         {{ greeting }}
       </h2>
       <p class="font-serif text-lg text-muted">{{ t('¿En qué trabajamos hoy?') }}</p>

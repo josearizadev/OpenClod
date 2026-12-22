@@ -18,6 +18,7 @@ import {
 } from 'lucide-vue-next'
 import { computed, onBeforeUnmount, ref } from 'vue'
 import type { ProjectView } from '../../../../shared/projects'
+import logo from '../../assets/logo.png'
 import { effectiveSidebarWidth } from '../../lib/sidebar-width'
 import { useProjectsStore } from '../../stores/projects'
 import { useSearchStore } from '../../stores/search'
@@ -108,7 +109,10 @@ async function confirmRemove(): Promise<void> {
         :aria-expanded="!ui.sidebarCollapsed"
         @click="ui.toggleSidebar()"
       />
-      <span v-if="!ui.sidebarCollapsed" class="truncate font-serif text-lg">OpenClod</span>
+      <span v-if="!ui.sidebarCollapsed" class="flex min-w-0 items-center gap-2">
+        <img :src="logo" alt="" class="size-6 shrink-0 select-none" draggable="false" />
+        <span class="truncate font-serif text-lg">OpenClod</span>
+      </span>
     </div>
 
     <nav
