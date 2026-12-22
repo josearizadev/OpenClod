@@ -1,7 +1,11 @@
 import type { Dirent } from 'node:fs'
 import { readdir, readFile, realpath, stat } from 'node:fs/promises'
 import { basename, extname, join, resolve } from 'node:path'
-import { PLUGIN_NAME_MAX, type PluginInventory } from '../../../shared/plugins'
+import {
+  PLUGIN_DESCRIPTION_MAX,
+  PLUGIN_NAME_MAX,
+  type PluginInventory
+} from '../../../shared/plugins'
 import { isInside } from '../paths'
 import { cleanText } from './plugin-parse'
 
@@ -216,4 +220,16 @@ export async function readInventory(dir: string, root: string): Promise<PluginIn
   ])
 
   return { commands, skills, agents, hooks, mcpServers, lsp: lspServers.length > 0, known: true }
+}
+
+/** Descripción del manifiesto (`.claude-plugin/plugin.json`), recortada; sin salir de `dir`. */
+export async function readManifestDescription(dir: string): Promise<string | undefined> {
+  let real: string
+  try {
+    real = await realpath(dir)
+  } catch {
+    return undefined
+  }
+  const manifest = await new Reader(real, real).json(join(real, MANIFEST))
+  return isObject(manifest) ? cleanText(manifest.description, PLUGIN_DESCRIPTION_MAX) : undefined
 }

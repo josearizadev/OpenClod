@@ -636,6 +636,17 @@ export const en = {
   'La consulta de uso no respondió a tiempo': "The usage query didn't respond in time",
   'No se pudo leer la respuesta de Claude Code': "Couldn't read Claude Code's response",
   'Claude Code no pudo completar la operación': "Claude Code couldn't complete the operation",
+  'Ya hay otra operación en curso; espera a que termine':
+    'Another operation is already in progress; wait for it to finish',
+  'Esta versión de Claude Code no permite gestionar plugins':
+    "This version of Claude Code can't manage plugins",
+  'Claude Code no respondió a tiempo': "Claude Code didn't respond in time",
+  'hay que aceptar un comando; actualízalo por separado':
+    'a command must be accepted; update it on its own',
+  'Ese plugin no está en tus marketplaces': "That plugin isn't in your marketplaces",
+  'Ese origen de marketplace no es válido': "That marketplace source isn't valid",
+  'Este marketplace viene con Claude Code y no se puede quitar':
+    'This marketplace comes with Claude Code and cannot be removed',
   'Sin iniciar': 'Not started',
   'No existe {dir}': "{dir} doesn't exist",
   'La vigilancia no arrancó en 10 s': "Watching didn't start within 10 s",
