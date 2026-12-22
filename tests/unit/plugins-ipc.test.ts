@@ -42,10 +42,38 @@ describe('esquemas de los canales plugins:*', () => {
     expect(valid('plugins:update', {})).toBe(true)
     expect(valid('plugins:uninstall', { id: ID, keepData: true })).toBe(true)
     expect(valid('plugins:set-enabled', { id: ID, enabled: false, projectId: PROJECT })).toBe(true)
-    expect(valid('plugins:available', undefined)).toBe(true)
-    expect(valid('plugins:available', { refresh: true })).toBe(true)
+    expect(valid('plugins:available-page', { sort: 'installs', offset: 0, limit: 40 })).toBe(true)
+    expect(
+      valid('plugins:available-page', {
+        query: 'git',
+        marketplace: 'claude-plugins-official',
+        category: 'development',
+        reviewedOnly: true,
+        sort: 'recent',
+        offset: 80,
+        limit: 100,
+        refresh: true
+      })
+    ).toBe(true)
     expect(valid('plugins:marketplace-update', {})).toBe(true)
     expect(valid('plugins:marketplace-remove', { name: 'claude-plugins-official' })).toBe(true)
+  })
+
+  it('available-page: rechaza páginas enormes, órdenes que no existen y campos de más', () => {
+    const base = { sort: 'name', offset: 0, limit: 40 }
+    for (const input of [
+      undefined,
+      { ...base, limit: 101 },
+      { ...base, limit: 0 },
+      { ...base, offset: -1 },
+      { ...base, offset: 1.5 },
+      { ...base, sort: 'stars' },
+      { ...base, query: 'x'.repeat(201) },
+      { ...base, marketplace: '../x' },
+      { ...base, category: 'x'.repeat(51) },
+      { ...base, extra: true }
+    ])
+      expect(valid('plugins:available-page', input), JSON.stringify(input)).toBe(false)
   })
 
   it.each([

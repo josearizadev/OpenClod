@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 2,
+  "fetchedAt": "2026-12-22T14:52:20.069Z",
+  "listings": [
+    {
+      "id": "plugin_01EHy1YLV4sSFaCaZ5zowWX2",
+      "name": "Superpowers",
+      "manifest_name": "6ba53849-2ee0-4cf0-957e-31c122ea1dd1",
+      "updated_time": "2026-12-12T03:46:32.388678Z",
+      "summary": "Core skills library for Claude Code: TDD, debugging, collaboration patterns, and proven techniques",
+      "release": {
+        "version": "7.1.0"
+      },
+      "links": {},
+      "surfaces": [
+        "claude_code",
+        "cowork",
+        "claude_ai"
+      ],
+      "source": {
+        "type": "directory",
+        "repository": {
+          "url": "https://github.com/obra/superpowers",
+          "reviewed_commit": "522986dabe61efd8bee711a6ffe30df679cf6195"
+        }
+      },
+      "checks": {
+        "review": {
+          "state": "done",
+          "by": {
+            "type": "partner"
+          }
+        }
+      }
+    },
+    {
+      "id": "plugin_016WkCjDZNAp2VwfqCc2ys5r",
+      "name": "frontend-design",
+      "manifest_name": "2ca4e30e-2482-4c94-8644-6c26adf27391",
+      "updated_time": "2026-12-18T20:37:13.249136Z",
+      "summary": "Frontend design skill for UI/UX implementation",
+      "release": {
+        "version": "1.1.1"
+      },
+      "links": {},
+      "surfaces": [
+        "claude_code",
+        "cowork",
+        "claude_ai"
+      ],
+      "source": {
+        "type": "directory",
+        "repository": {
+          "url": "https://github.com/anthropics/claude-plugins-official",
+          "path": "plugins/frontend-design",
+          "reviewed_commit": "c9308d8f85c0dd11919e9c9620743e5246980241"
+        }
+      },
+      "checks": {
+        "review": {
+          "state": "done",
+          "by": {
+            "type": "anthropic"
+          }
+        }
+      }
+    },
+    {
+      "id": "plugin_012U8PNZBHnP2GoWN5BWdVuo",
+      "name": "Intuit QuickBooks",
+      "manifest_name": "0be2c5a5-bebd-4f0d-b854-4637f5d25f16",
+      "updated_time": "2026-12-08T01:36:48.173123Z",
+      "summary": "Do your QuickBooks Online bookkeeping in Claude. New to QuickBooks? Create your company right in Claude and connect your bank to get started. Categorize and match transactions, reconcile accounts, and run reports like P&L, balance sheet, cash flow and A/R and A/P aging. Create and send invoices, estimates and payment links, and record bills, expenses and payments, always with a preview and your confirmation first. Switch between companies in one conversation.",
+      "release": {
+        "version": "5.0.0"
+      },
+      "publisher": {
+        "name": "Intuit"
+      },
+      "links": {
+        "documentation": "https://free.app.intuit.com/quickbooks-labs"
+      },
+      "surfaces": [
+        "claude_code",
+        "cowork",
+        "claude_ai"
+      ],
+      "source": {
+        "type": "directory",
+        "repository": {
+          "url": "https://github.com/intuit/intuit-plugins-official",
+          "path": "plugins/quickbooks-labs",
+          "reviewed_commit": "bdc9901fb46083231b9701db5d761143131a810d"
+        }
+      },
+      "checks": {
+        "review": {
+          "state": "done",
+          "by": {
+            "type": "partner"
+          }
+        }
+      }
+    },
+    {
+      "id": "plugin_01HSXhmNS9egGNRrRQxRREfe",
+      "name": "Humanizer",
+      "manifest_name": "8522bbee-a491-445e-9400-615770e76ef5",
+      "updated_time": "2026-10-01T21:12:23.275212Z",
+      "summary": "Rewrite AI-sounding text so it reads like the writer without changing what it says.",
+      "release": {
+        "version": "3.1.0"
+      },
+      "links": {},
+      "surfaces": [
+        "claude_code",
+        "cowork",
+        "claude_ai"
+      ],
+      "source": {
+        "type": "directory",
+        "repository": {
+          "url": "https://github.com/blader/humanizer",
+          "reviewed_commit": "225a6f39ac85f76ee48dbad772ea4abe4ed6c9d8"
+        }
+      },
+      "checks": {
+        "review": {
+          "state": "none"
+        }
+      }
+    },
+    {
+      "id": "plugin_raro",
+      "name": 42,
+      "links": {
+        "documentation": "javascript:alert(1)"
+      },
+      "checks": "x"
+    },
+    {
+      "id": "plugin_sin_nombre",
+      "name": "Huérfano"
+    },
+    "no es un objeto"
+  ],
+  "entryNames": {
+    "plugin_01EHy1YLV4sSFaCaZ5zowWX2": "superpowers",
+    "plugin_016WkCjDZNAp2VwfqCc2ys5r": "frontend-design",
+    "plugin_012U8PNZBHnP2GoWN5BWdVuo": "quickbooks-labs",
+    "plugin_01HSXhmNS9egGNRrRQxRREfe": "humanizer-blader",
+    "plugin_raro": "raro"
+  }
+}

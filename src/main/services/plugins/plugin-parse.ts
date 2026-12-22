@@ -130,7 +130,8 @@ const AvailableSchema = z.looseObject({
   marketplaceName: z.string().optional(),
   description: z.string().optional(),
   source: z.unknown(),
-  installCount: z.number().int().nonnegative().optional()
+  installCount: z.number().int().nonnegative().optional(),
+  version: z.unknown().optional()
 })
 
 const GitSourceSchema = z.looseObject({
@@ -228,7 +229,9 @@ export function parseAvailable(
     if (!parsed.success) continue
     const { pluginId, name, description, source, installCount } = parsed.data
     const ids = splitId(pluginId)
+    const version = cleanText(parsed.data.version, PLUGIN_VERSION_MAX)
     available.push({
+      ...(version ? { version } : {}),
       id: pluginId,
       name: cleanText(name, PLUGIN_NAME_MAX) ?? ids.name,
       marketplace: ids.marketplace,

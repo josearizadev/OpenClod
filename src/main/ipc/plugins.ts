@@ -48,7 +48,7 @@ export function registerPluginsIpc(service: PluginService, deps: PluginsIpcDeps)
     resolveRoot({ projectId }, { ...deps, sessionCwd: () => null })
 
   handle('plugins:installed', () => guarded(() => service.installed()))
-  handle('plugins:available', (input) => guarded(() => service.available(input?.refresh)))
+  handle('plugins:available-page', (input) => guarded(() => service.availablePage(input)))
   handle('plugins:inventory', ({ id }) => guarded(() => service.inventory(id)))
   handle('plugins:options', ({ id }) => guarded(() => service.options(id)))
   handle('plugins:install', ({ id, acceptSha }) => guarded(() => service.install(id, acceptSha)))

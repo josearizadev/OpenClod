@@ -976,7 +976,13 @@ app.whenReady().then(() => {
       logger
     ),
     homeDir: homedir(),
-    logger
+    logger,
+    pluginsDir: () => join(claudeDir(), 'plugins'),
+    catalogFile: join(app.getPath('userData'), 'plugin-catalog.json')
+  })
+  plugins.onCatalogChanged(() => {
+    for (const w of BrowserWindow.getAllWindows())
+      if (!w.webContents.isDestroyed()) w.webContents.send('plugins:catalog-changed')
   })
   plugins.onChanged((change) => {
     for (const w of BrowserWindow.getAllWindows())

@@ -64,7 +64,7 @@ const api: Api = {
   },
   plugins: {
     installed: () => invoke('plugins:installed', undefined),
-    available: (refresh) => invoke('plugins:available', refresh ? { refresh } : undefined),
+    availablePage: (args) => invoke('plugins:available-page', args),
     inventory: (id) => invoke('plugins:inventory', { id }),
     options: (id) => invoke('plugins:options', { id }),
     install: (args) => invoke('plugins:install', args),
@@ -77,7 +77,8 @@ const api: Api = {
     removeMarketplace: (name) => invoke('plugins:marketplace-remove', { name }),
     updateMarketplace: (name) =>
       invoke('plugins:marketplace-update', name === undefined ? {} : { name }),
-    onChanged: (callback) => subscribe('plugins:changed', () => callback())
+    onChanged: (callback) => subscribe('plugins:changed', () => callback()),
+    onCatalogChanged: (callback) => subscribe('plugins:catalog-changed', () => callback())
   },
   claudeMd: {
     read: (projectId) => invoke('claudeMd:read', { projectId }),

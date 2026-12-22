@@ -169,8 +169,8 @@ import {
   PluginSetEnabledInputSchema,
   PluginUninstallInputSchema,
   PluginUpdateInputSchema,
-  PluginsAvailableInputSchema,
-  type AvailablePlugin,
+  AvailablePageInputSchema,
+  type AvailablePage,
   type InstalledPlugin,
   type Marketplace,
   type PluginInventory,
@@ -592,9 +592,10 @@ export const invokeContract = {
   'terminal:close': { input: z.object({ id: TerminalIdSchema }).strict(), output: z.void() },
   // Plugins de Claude Code (`claude plugin …`).
   'plugins:installed': { input: z.void(), output: z.custom<InstalledPlugin[]>() },
-  'plugins:available': {
-    input: PluginsAvailableInputSchema,
-    output: z.custom<AvailablePlugin[]>()
+  /** Una página de Explorar, filtrada y ordenada en el main. */
+  'plugins:available-page': {
+    input: AvailablePageInputSchema,
+    output: z.custom<AvailablePage>()
   },
   'plugins:inventory': { input: PluginIdInputSchema, output: z.custom<PluginInventory>() },
   /** Opciones que declara y si están puestas; nunca sus valores. */
@@ -715,6 +716,8 @@ export const eventContract = {
   'terminal:exit': z.custom<{ id: string; exitCode: number }>(),
   /** Cambió algún plugin o marketplace: hay que volver a pedir las listas. */
   'plugins:changed': z.void(),
+  /** El catálogo de Explorar se renovó por detrás. */
+  'plugins:catalog-changed': z.void(),
   'update:status': z.custom<UpdateStatus>()
 } as const satisfies Record<string, z.ZodType>
 
@@ -777,7 +780,9 @@ export interface Api {
   }
   plugins: {
     installed(): Promise<Result<InvokeOutput<'plugins:installed'>>>
-    available(refresh?: boolean): Promise<Result<InvokeOutput<'plugins:available'>>>
+    availablePage(
+      args: InvokeInput<'plugins:available-page'>
+    ): Promise<Result<InvokeOutput<'plugins:available-page'>>>
     inventory(id: string): Promise<Result<InvokeOutput<'plugins:inventory'>>>
     options(id: string): Promise<Result<InvokeOutput<'plugins:options'>>>
     install(args: InvokeInput<'plugins:install'>): Promise<Result<PluginOpResult>>
@@ -790,6 +795,7 @@ export interface Api {
     removeMarketplace(name: string): Promise<Result<PluginOpResult>>
     updateMarketplace(name?: string): Promise<Result<PluginOpResult>>
     onChanged(callback: () => void): () => void
+    onCatalogChanged(callback: () => void): () => void
   }
   claudeMd: {
     read(projectId: string): Promise<Result<InvokeOutput<'claudeMd:read'>>>

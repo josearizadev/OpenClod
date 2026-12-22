@@ -1,6 +1,8 @@
 import { join } from 'node:path'
 import {
   BUILTIN_MARKETPLACE,
+  type AvailablePage,
+  type AvailablePageInput,
   type AvailablePlugin,
   type InstalledPlugin,
   type Marketplace,
@@ -18,6 +20,9 @@ import {
   WRITE_TIMEOUT_MS,
   type CliResult
 } from './plugin-cli'
+import { readCatalogMeta } from './plugin-catalog-meta'
+import { AvailableQueryCache } from './plugin-catalog-query'
+import { readSavedCatalog, saveCatalog, type SavedCatalog } from './plugin-catalog-store'
 import { parseDetailsText } from './plugin-details'
 import { readInventory as readInventoryDir, readManifestDescription } from './plugin-inventory'
 import {
@@ -55,6 +60,13 @@ export interface PluginServiceDeps {
   logger?: Pick<Logger, 'info' | 'warn'>
   readInventory?: typeof readInventoryDir
   readDescription?: typeof readManifestDescription
+  /** `<carpeta de Claude Code>/plugins`: de ahí sale la caché del directorio de Anthropic. */
+  pluginsDir?: () => string
+  readMeta?: typeof readCatalogMeta
+  /** Copia del catálogo en los datos de OpenClod; sin ella, siempre se pide al CLI. */
+  catalogFile?: string
+  readSaved?: typeof readSavedCatalog
+  save?: typeof saveCatalog
 }
 
 const MARKETPLACE_KEY = 'marketplace'
@@ -125,6 +137,18 @@ export class PluginService {
   private marketplaceCache: MarketplaceEntry[] | null = null
   private loadErrors = new Map<string, { type: string; message: string }>()
   private descriptions = new Map<string, string>()
+  private readonly pluginsDir?: () => string
+  private readonly readMeta: typeof readCatalogMeta
+  private readonly catalogFile?: string
+  private readonly readSaved: typeof readSavedCatalog
+  private readonly save: typeof saveCatalog
+  private readonly catalogListeners = new Set<() => void>()
+  private readonly query = new AvailableQueryCache()
+  /** La copia guardada solo se mira la primera vez. */
+  private savedChecked = false
+  private fetchedAt: number | undefined
+  /** El catálogo en memoria es la copia guardada y se está renovando. */
+  private stale = false
 
   constructor(deps: PluginServiceDeps) {
     this.cli = deps.cli
@@ -132,11 +156,22 @@ export class PluginService {
     this.logger = deps.logger
     this.readInventory = deps.readInventory ?? readInventoryDir
     this.readDescription = deps.readDescription ?? readManifestDescription
+    this.pluginsDir = deps.pluginsDir
+    this.readMeta = deps.readMeta ?? readCatalogMeta
+    this.catalogFile = deps.catalogFile
+    this.readSaved = deps.readSaved ?? readSavedCatalog
+    this.save = deps.save ?? saveCatalog
   }
 
   onChanged(listener: (change: PluginChange) => void): () => void {
     this.listeners.add(listener)
     return () => this.listeners.delete(listener)
+  }
+
+  /** El catálogo de Explorar se renovó por detrás: la interfaz vuelve a pedir su página. */
+  onCatalogChanged(listener: () => void): () => void {
+    this.catalogListeners.add(listener)
+    return () => this.catalogListeners.delete(listener)
   }
 
   /** Errores de carga del último `init` de una sesión (R42.4); sustituyen a los anteriores. */
@@ -157,13 +192,72 @@ export class PluginService {
     return (await this.list(projectCwd)).map(toPublic)
   }
 
+  /**
+   * El catálogo entero. La primera vez, si hay copia guardada, se devuelve al momento y se
+   * renueva por detrás; al terminar avisa con `onCatalogChanged`.
+   */
   async available(refresh = false): Promise<AvailablePlugin[]> {
     if (refresh) this.availableCache = null
     if (this.availableCache) return this.availableCache
+    if (!refresh && !this.savedChecked) {
+      this.savedChecked = true
+      const saved = this.catalogFile ? await this.readSaved(this.catalogFile) : null
+      // Mientras se leía pudo llegar el catálogo de verdad.
+      if (this.availableCache) return this.availableCache
+      if (saved) {
+        this.availableCache = saved.plugins
+        this.fetchedAt = saved.fetchedAt
+        this.stale = true
+        void this.fetchAvailable().then(
+          () => this.emitCatalog(),
+          (error: unknown) => {
+            this.stale = false
+            this.logger?.warn(
+              'plugins',
+              `No se pudo renovar el catálogo: ${error instanceof Error ? error.message : 'error'}`
+            )
+            this.emitCatalog()
+          }
+        )
+        return saved.plugins
+      }
+    }
+    return this.fetchAvailable()
+  }
+
+  /** Una página de Explorar, filtrada y ordenada aquí. */
+  async availablePage(input: AvailablePageInput): Promise<AvailablePage> {
+    const list = await this.available(input.refresh)
+    const filtered = this.query.filtered(list, input)
+    const facets = this.query.facetsOf(list)
+    return {
+      items: filtered.slice(input.offset, input.offset + input.limit),
+      total: filtered.length,
+      catalogSize: list.length,
+      ...facets,
+      ...(this.fetchedAt === undefined ? {} : { fetchedAt: this.fetchedAt }),
+      stale: this.stale
+    }
+  }
+
+  private fetchAvailable(): Promise<AvailablePlugin[]> {
     this.availableLoading ??= this.loadAvailable().finally(() => {
       this.availableLoading = null
     })
     return this.availableLoading
+  }
+
+  private emitCatalog(): void {
+    for (const listener of this.catalogListeners) {
+      try {
+        listener()
+      } catch (error) {
+        this.logger?.warn(
+          'plugins',
+          `onCatalogChanged: ${error instanceof Error ? error.name : 'error'}`
+        )
+      }
+    }
   }
 
   async marketplaces(): Promise<Marketplace[]> {
@@ -435,8 +529,27 @@ export class PluginService {
     if (!parsed.ok) throw this.unreadable('list --available')
     if (parsed.dropped > 0)
       this.logger?.warn('plugins', `list --available: ${parsed.dropped} entradas descartadas`)
-    this.availableCache = parsed.available
-    return parsed.available
+    const meta = await this.readMeta({
+      marketplaces,
+      pluginsDir: this.pluginsDir?.()
+    }).catch(() => new Map<string, never>())
+    const plugins = parsed.available.map((p) => {
+      const extra = meta.get(p.id)
+      return extra ? { ...extra, ...p } : p
+    })
+    this.availableCache = plugins
+    this.fetchedAt = Date.now()
+    this.stale = false
+    if (this.catalogFile) {
+      const saved: SavedCatalog = { fetchedAt: this.fetchedAt, plugins }
+      void this.save(this.catalogFile, saved).catch((error: unknown) =>
+        this.logger?.warn(
+          'plugins',
+          `No se pudo guardar el catálogo: ${error instanceof Error ? error.name : 'error'}`
+        )
+      )
+    }
+    return plugins
   }
 
   private async detailsTokens(id: string): Promise<number | undefined> {

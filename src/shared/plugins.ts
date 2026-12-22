@@ -43,7 +43,28 @@ export interface InstalledPlugin {
   loadError?: { type: string; message: string }
 }
 
-export interface AvailablePlugin {
+/** Quién revisó el plugin en el directorio de Anthropic. */
+export type PluginReview = 'anthropic' | 'partner'
+
+/**
+ * Datos de presentación que no da `plugin list`: salen del `marketplace.json` de la copia local
+ * del marketplace y de la caché del directorio de Anthropic. Todo opcional; los enlaces, solo
+ * `https:` o `http:`.
+ */
+export interface PluginMeta {
+  /** Nombre para mostrar («Superpowers» frente a `superpowers`). */
+  displayName?: string
+  author?: string
+  category?: string
+  homepage?: string
+  documentation?: string
+  version?: string
+  /** ISO 8601. */
+  updatedAt?: string
+  reviewed?: PluginReview
+}
+
+export interface AvailablePlugin extends PluginMeta {
   id: string
   name: string
   marketplace: string
@@ -53,6 +74,40 @@ export interface AvailablePlugin {
   installed: boolean
   official: boolean
 }
+
+export type AvailableSort = 'installs' | 'recent' | 'name'
+export const AVAILABLE_SORTS = ['installs', 'recent', 'name'] as const satisfies AvailableSort[]
+
+export interface FacetCount {
+  name: string
+  count: number
+}
+
+/** Una página de Explorar, ya filtrada y ordenada en el main. */
+export interface AvailablePage {
+  items: AvailablePlugin[]
+  /** Los que pasan el filtro. */
+  total: number
+  /** Todo el catálogo, sin filtrar. */
+  catalogSize: number
+  /** Marketplaces y categorías del catálogo, con cuántos plugins tiene cada uno. */
+  marketplaces: FacetCount[]
+  categories: FacetCount[]
+  /**
+   * Cuántos traen fecha y cuántos número de instalaciones. Depende del marketplace y de la
+   * versión de Claude Code: sin ninguno, ordenar por ese dato no tiene sentido.
+   */
+  dated: number
+  counted: number
+  /** Cuándo se leyó el catálogo (ms); `stale`: es la copia guardada y se está renovando. */
+  fetchedAt?: number
+  stale: boolean
+}
+
+export const AVAILABLE_PAGE_MAX = 100
+export const AVAILABLE_QUERY_MAX = 200
+export const PLUGIN_CATEGORY_MAX = 50
+export const PLUGIN_URL_MAX = 500
 
 export interface Marketplace {
   name: string
@@ -148,10 +203,21 @@ export const MarketplaceSourceSchema = z
 
 const IdInput = z.object({ id: PluginIdSchema }).strict()
 
-export const PluginsAvailableInputSchema = z
-  .object({ refresh: z.boolean().optional() })
+/** Página de Explorar. Marketplace y categoría vacíos: todos. */
+export const AvailablePageInputSchema = z
+  .object({
+    query: z.string().max(AVAILABLE_QUERY_MAX).optional(),
+    marketplace: z.union([MarketplaceNameSchema, z.literal('')]).optional(),
+    category: z.string().max(PLUGIN_CATEGORY_MAX).optional(),
+    reviewedOnly: z.boolean().optional(),
+    sort: z.enum(AVAILABLE_SORTS),
+    offset: z.number().int().min(0).max(1_000_000),
+    limit: z.number().int().min(1).max(AVAILABLE_PAGE_MAX),
+    /** Vuelve a pedir el catálogo a Claude Code, sin la caché. */
+    refresh: z.boolean().optional()
+  })
   .strict()
-  .optional()
+export type AvailablePageInput = z.infer<typeof AvailablePageInputSchema>
 export const PluginIdInputSchema = IdInput
 export const PluginInstallInputSchema = z
   .object({ id: PluginIdSchema, acceptSha: CommandShaSchema.optional() })
