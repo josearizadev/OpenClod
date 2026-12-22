@@ -2,14 +2,21 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
-  ALL_MARKETPLACES,
-  availableMarketplaces,
-  filterAvailable,
+  installCountLabel,
   installWarnings,
   installWithConfirmation,
+  monogram,
+  monogramColor,
+  pluginLinks,
+  repositoryUrl,
   sourceRows
 } from '../../src/renderer/src/lib/plugins'
 import { parseAvailable, parseOpResult } from '../../src/main/services/plugins/plugin-parse'
+import {
+  AvailableQueryCache,
+  facetCounts,
+  filterAvailable
+} from '../../src/main/services/plugins/plugin-catalog-query'
 import {
   OFFICIAL_MARKETPLACE,
   type AvailablePlugin,
@@ -46,7 +53,7 @@ function inventory(patch: Partial<PluginInventory> = {}): PluginInventory {
 }
 
 describe('filterAvailable', () => {
-  const all = { query: '', marketplace: ALL_MARKETPLACES, sort: 'installs' as const }
+  const all = { query: '', marketplace: '', sort: 'installs' as const }
 
   it('filtra por marketplace y por texto en el nombre o la descripción', () => {
     const list = catalog()
@@ -86,11 +93,129 @@ describe('filterAvailable', () => {
     expect(list.map((p) => p.id)).toEqual(ids)
   })
 
-  it('availableMarketplaces: nombres únicos y ordenados', () => {
-    expect(availableMarketplaces(catalog())).toEqual([
+  it('filtra por categoría y por revisados; busca también en autor y nombre para mostrar', () => {
+    const list: AvailablePlugin[] = [
+      { ...byId('hookify@claude-plugins-official'), category: 'development', author: 'Ana' },
+      { ...byId('context7@claude-plugins-official'), category: 'database', reviewed: 'partner' },
+      { ...byId('agent-sdk-dev@claude-plugins-official'), displayName: 'Kit del SDK' }
+    ]
+    expect(filterAvailable(list, { ...all, category: 'database' }).map((p) => p.name)).toEqual([
+      'context7'
+    ])
+    expect(filterAvailable(list, { ...all, reviewedOnly: true }).map((p) => p.name)).toEqual([
+      'context7'
+    ])
+    expect(filterAvailable(list, { ...all, query: 'ana' }).map((p) => p.name)).toEqual(['hookify'])
+    expect(filterAvailable(list, { ...all, query: 'kit del' }).map((p) => p.name)).toEqual([
+      'agent-sdk-dev'
+    ])
+  })
+
+  it('recientes: por fecha de actualización, sin fecha al final', () => {
+    const list: AvailablePlugin[] = [
+      { ...byId('hookify@claude-plugins-official'), updatedAt: '2026-01-02T00:00:00.000Z' },
+      { ...byId('context7@claude-plugins-official') },
+      { ...byId('agent-sdk-dev@claude-plugins-official'), updatedAt: '2026-12-01T00:00:00.000Z' }
+    ]
+    expect(filterAvailable(list, { ...all, sort: 'recent' }).map((p) => p.name)).toEqual([
+      'agent-sdk-dev',
+      'hookify',
+      'context7'
+    ])
+  })
+
+  it('populares: sin número de instalaciones, los revisados van antes', () => {
+    const list: AvailablePlugin[] = [
+      { ...byId('hookify@claude-plugins-official'), installCount: undefined },
+      { ...byId('context7@claude-plugins-official'), installCount: undefined, reviewed: 'partner' },
+      { ...byId('agent-sdk-dev@claude-plugins-official'), installCount: 0 }
+    ]
+    expect(filterAvailable(list, all).map((p) => p.name)).toEqual([
+      'agent-sdk-dev',
+      'context7',
+      'hookify'
+    ])
+  })
+
+  it('facetCounts: de más a menos, sin vacíos', () => {
+    const counts = facetCounts(catalog(), (p) => p.marketplace)
+    expect(counts.map((c) => c.name).sort()).toEqual([
       'anthropic-plugin-directory',
       'claude-plugins-official',
       'prueba-local'
+    ])
+    expect(counts.reduce((a, c) => a + c.count, 0)).toBe(catalog().length)
+    for (let i = 1; i < counts.length; i++)
+      expect(counts[i - 1]!.count).toBeGreaterThanOrEqual(counts[i]!.count)
+    expect(facetCounts(catalog(), () => undefined)).toEqual([])
+  })
+
+  it('AvailableQueryCache: reutiliza el filtrado mientras no cambien lista ni filtro', () => {
+    const cache = new AvailableQueryCache()
+    const list = catalog()
+    const a = cache.filtered(list, { ...all, sort: 'name' })
+    expect(cache.filtered(list, { ...all, sort: 'name', query: '  ' })).toBe(a)
+    expect(cache.filtered(list, { ...all, sort: 'installs' })).not.toBe(a)
+    const other = [...list]
+    expect(cache.filtered(other, { ...all, sort: 'installs' })).not.toBe(a)
+    expect(cache.facetsOf(other)).toBe(cache.facetsOf(other))
+  })
+})
+
+describe('presentación', () => {
+  it('monogram: iniciales de una o dos palabras', () => {
+    expect(monogram('Superpowers')).toBe('S')
+    expect(monogram('frontend-design')).toBe('FD')
+    expect(monogram('agentSdkDev')).toBe('AS')
+    expect(monogram('42crunch api')).toBe('4A')
+    expect(monogram('---')).toBe('?')
+  })
+
+  it('monogramColor: estable y nunca gris', () => {
+    const ids = catalog().map((p) => p.id)
+    for (const id of ids) {
+      expect(monogramColor(id)).toBe(monogramColor(id))
+      expect(monogramColor(id)).not.toBe('gray')
+    }
+  })
+
+  it('installCountLabel: número compacto', () => {
+    expect(installCountLabel(1)).toBe('1 instalación')
+    expect(installCountLabel(950)).toMatch(/^950 instalaciones$/)
+    expect(installCountLabel(4115)).not.toContain('4115')
+  })
+
+  it('repositoryUrl: sin .git, ssh → https y carpeta del plugin en GitHub', () => {
+    expect(
+      repositoryUrl(byId('42crunch-api-security-testing@claude-plugins-official').source)
+    ).toBe('https://github.com/42Crunch-AI/claude-plugins/tree/v1.5.5/plugins/api-security-testing')
+    expect(repositoryUrl({ kind: 'git', url: 'git@gitlab.com:o/r.git' })).toBe(
+      'https://gitlab.com/o/r'
+    )
+    expect(repositoryUrl({ kind: 'git', url: 'https://github.com/o/r', path: './x/' })).toBe(
+      'https://github.com/o/r/tree/HEAD/x'
+    )
+    expect(repositoryUrl({ kind: 'git', url: 'file:///etc' })).toBeUndefined()
+    expect(repositoryUrl({ kind: 'relative', path: './a' })).toBeUndefined()
+  })
+
+  it('pluginLinks: web, documentación y repositorio, sin repetir', () => {
+    const links = pluginLinks({
+      homepage: 'https://github.com/o/r',
+      documentation: 'https://docs.example.com/',
+      source: { kind: 'git', url: 'https://github.com/o/r.git' }
+    })
+    expect(links.map((l) => [l.kind, l.url])).toEqual([
+      ['homepage', 'https://github.com/o/r'],
+      ['documentation', 'https://docs.example.com/']
+    ])
+    // Web que es el propio repositorio con `.git`, y carpeta del plugin dentro de él.
+    const repo = pluginLinks({
+      homepage: 'https://github.com/obra/superpowers.git',
+      source: { kind: 'git', url: 'https://github.com/obra/superpowers.git', path: 'p', ref: 'v1' }
+    })
+    expect(repo.map((l) => [l.kind, l.url])).toEqual([
+      ['homepage', 'https://github.com/obra/superpowers']
     ])
   })
 })

@@ -12,7 +12,7 @@ import {
 import { CircleAlert } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import type { AvailablePlugin, PluginInventory } from '../../../../shared/plugins'
-import { installWarnings, sourceRows } from '../../lib/plugins'
+import { installWarnings, pluginTitle, sourceRows } from '../../lib/plugins'
 import { usePluginsStore } from '../../stores/plugins'
 
 /**
@@ -83,7 +83,7 @@ function confirm(): void {
         class="fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100vh-4rem)] w-[min(32rem,calc(100vw-2rem))] -translate-x-1/2 -translate-y-1/2 flex-col spot spot-dots rounded-dialog bg-surface p-5 text-text shadow-float"
       >
         <AlertDialogTitle class="font-serif text-lg">
-          {{ t('¿Instalar «{name}»?', { name: plugin.name }) }}
+          {{ t('¿Instalar «{name}»?', { name: pluginTitle(plugin) }) }}
         </AlertDialogTitle>
         <AlertDialogDescription class="mt-2 text-sm text-muted">
           {{ t('Se instala para ti, en todos los proyectos. Revisa de dónde viene antes.') }}

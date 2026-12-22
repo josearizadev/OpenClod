@@ -1,18 +1,19 @@
 import { defineStore } from 'pinia'
 import { computed, ref, watch } from 'vue'
-import type {
-  AvailablePlugin,
-  InstalledPlugin,
-  Marketplace,
-  PluginOpResult
+import {
+  AVAILABLE_PAGE_MAX,
+  AVAILABLE_QUERY_MAX,
+  type AvailablePage,
+  type AvailablePageInput,
+  type AvailablePlugin,
+  type AvailableSort,
+  type FacetCount,
+  type InstalledPlugin,
+  type Marketplace,
+  type PluginOpResult
 } from '../../../shared/plugins'
 import { t } from '../i18n'
-import {
-  ALL_MARKETPLACES,
-  filterAvailable,
-  installWithConfirmation,
-  type AvailableSort
-} from '../lib/plugins'
+import { ALL_CATEGORIES, ALL_MARKETPLACES, installWithConfirmation } from '../lib/plugins'
 import { router } from '../router'
 import { useTerminalStore } from './terminal'
 import { useUiStore } from './ui'
@@ -135,63 +136,176 @@ export const usePluginsStore = defineStore('plugins', () => {
     }
   }
 
-  // --- Explorar: se carga al abrir la pestaña; el main lo guarda en memoria -------------
+  // --- Explorar: el main filtra, ordena y da páginas; aquí, las que ya se han pintado -----
 
-  const available = ref<AvailablePlugin[]>([])
-  const availableLoaded = ref(false)
-  const availableLoading = ref(false)
-  const availableError = ref<string | null>(null)
+  /** Lo que llega en cada página. */
+  const EXPLORE_PAGE = 40
+
+  const exploreItems = ref<AvailablePlugin[]>([])
+  const exploreTotal = ref(0)
+  const catalogSize = ref(0)
+  const exploreFacets = ref<{
+    marketplaces: FacetCount[]
+    categories: FacetCount[]
+    dated: number
+    counted: number
+  }>({ marketplaces: [], categories: [], dated: 0, counted: 0 })
+  const catalogFetchedAt = ref<number | null>(null)
+  const catalogStale = ref(false)
+  const exploreLoaded = ref(false)
+  /** Primera página (o la lista entera de nuevo). */
+  const exploreLoading = ref(false)
+  /** Páginas siguientes. */
+  const exploreLoadingMore = ref(false)
+  const exploreError = ref<string | null>(null)
   const marketplaces = ref<Marketplace[]>([])
   const exploreMarketplace = ref(ALL_MARKETPLACES)
+  const exploreCategory = ref(ALL_CATEGORIES)
+  const exploreReviewed = ref(false)
   const exploreSort = ref<AvailableSort>('installs')
+  /** Plugin de Explorar con la ficha abierta. */
+  const exploreSelected = ref<AvailablePlugin | null>(null)
 
-  const filteredAvailable = computed(() =>
-    filterAvailable(available.value, {
-      query: query.value,
-      marketplace: exploreMarketplace.value,
-      sort: exploreSort.value
-    })
-  )
+  const exploreHasMore = computed(() => exploreItems.value.length < exploreTotal.value)
 
   /** Con la lista de instalados ya leída manda ella: la marca del catálogo puede ser vieja. */
   function isInstalled(plugin: AvailablePlugin): boolean {
     return loaded.value ? installedIds.value.has(plugin.id) : plugin.installed
   }
 
-  let availableInFlight: Promise<void> | null = null
-  /** Solo cuenta la última lectura: un «Actualizar» deja sin efecto la que estaba en curso. */
-  let availableTicket = 0
+  /** Solo cuenta la última petición: cambiar el filtro deja sin efecto la que estaba en curso. */
+  let exploreTicket = 0
 
-  async function loadAvailable(refresh = false): Promise<void> {
-    if (availableInFlight && !refresh) return availableInFlight
-    const mine = ++availableTicket
-    availableLoading.value = true
-    const run = (async () => {
-      const [result, markets] = await Promise.all([
-        window.api.plugins.available(refresh),
-        window.api.plugins.marketplaces()
-      ])
-      if (mine !== availableTicket) return
-      availableLoading.value = false
-      availableLoaded.value = true
-      if (markets.ok) marketplaces.value = markets.data
-      if (!result.ok) {
-        availableError.value = result.error.message
-        return
-      }
-      availableError.value = null
-      available.value = result.data
-      if (
-        exploreMarketplace.value !== ALL_MARKETPLACES &&
-        !result.data.some((p) => p.marketplace === exploreMarketplace.value)
-      )
-        exploreMarketplace.value = ALL_MARKETPLACES
-    })().finally(() => {
-      if (mine === availableTicket) availableInFlight = null
-    })
-    availableInFlight = run
-    return run
+  function pageInput(offset: number, limit: number, refresh: boolean): AvailablePageInput {
+    return {
+      query: query.value.trim().slice(0, AVAILABLE_QUERY_MAX),
+      marketplace: exploreMarketplace.value,
+      category: exploreCategory.value,
+      reviewedOnly: exploreReviewed.value,
+      sort: exploreSort.value,
+      offset,
+      limit,
+      ...(refresh ? { refresh: true } : {})
+    }
   }
+
+  function applyPage(page: AvailablePage): void {
+    exploreTotal.value = page.total
+    catalogSize.value = page.catalogSize
+    exploreFacets.value = {
+      marketplaces: page.marketplaces,
+      categories: page.categories,
+      dated: page.dated,
+      counted: page.counted
+    }
+    catalogFetchedAt.value = page.fetchedAt ?? null
+    catalogStale.value = page.stale
+  }
+
+  /**
+   * Vuelve a pedir desde el principio. `keep`: tantas como había pintadas (el catálogo se renovó
+   * y no se pierde el sitio). `refresh`: sin la caché del main.
+   */
+  async function loadExplore(options: { refresh?: boolean; keep?: boolean } = {}): Promise<void> {
+    const mine = ++exploreTicket
+    const limit = options.keep
+      ? Math.min(Math.max(exploreItems.value.length, EXPLORE_PAGE), AVAILABLE_PAGE_MAX)
+      : EXPLORE_PAGE
+    exploreLoading.value = true
+    exploreLoadingMore.value = false
+    // Los marketplaces (para el origen en la confirmación) van aparte: son otra llamada al CLI y
+    // la lista no tiene por qué esperarla.
+    if (marketplaces.value.length === 0 || options.refresh)
+      void window.api.plugins.marketplaces().then((markets) => {
+        if (markets.ok) marketplaces.value = markets.data
+      })
+    const result = await window.api.plugins.availablePage(
+      pageInput(0, limit, options.refresh === true)
+    )
+    if (mine !== exploreTicket) return
+    exploreLoading.value = false
+    exploreLoaded.value = true
+    if (!result.ok) {
+      exploreError.value = result.error.message
+      return
+    }
+    exploreError.value = null
+    applyPage(result.data)
+    exploreItems.value = result.data.items
+    // El filtro o el orden elegido ya no tiene datos (se quitó el marketplace, el catálogo no
+    // trae fechas…): se vuelve al de por defecto y los `watch` piden la lista otra vez.
+    const { marketplaces: ms, categories, counted } = result.data
+    if (exploreMarketplace.value && !ms.some((m) => m.name === exploreMarketplace.value))
+      exploreMarketplace.value = ALL_MARKETPLACES
+    if (exploreCategory.value && !categories.some((c) => c.name === exploreCategory.value))
+      exploreCategory.value = ALL_CATEGORIES
+    if (!sortAvailable(exploreSort.value)) exploreSort.value = counted > 0 ? 'installs' : 'name'
+  }
+
+  /** Ordenar por instalaciones o por fecha solo si algún plugin trae ese dato. */
+  function sortAvailable(sort: AvailableSort): boolean {
+    if (sort === 'recent') return exploreFacets.value.dated > 0
+    if (sort === 'installs') return exploreFacets.value.counted > 0
+    return true
+  }
+
+  async function loadMoreExplore(): Promise<void> {
+    if (exploreLoading.value || exploreLoadingMore.value || !exploreHasMore.value) return
+    const mine = exploreTicket
+    exploreLoadingMore.value = true
+    const result = await window.api.plugins.availablePage(
+      pageInput(exploreItems.value.length, EXPLORE_PAGE, false)
+    )
+    if (mine !== exploreTicket) return
+    exploreLoadingMore.value = false
+    if (!result.ok) {
+      ui.toast(result.error.message, { tone: 'danger' })
+      return
+    }
+    applyPage(result.data)
+    const seen = new Set(exploreItems.value.map((p) => p.id))
+    exploreItems.value = [
+      ...exploreItems.value,
+      ...result.data.items.filter((p) => !seen.has(p.id))
+    ]
+  }
+
+  /** La primera vez que se necesita (Explorar o los contadores de Marketplaces). */
+  function ensureExplore(): void {
+    if (!exploreLoaded.value && !exploreLoading.value) void loadExplore()
+  }
+
+  // El buscador espera a que se deje de escribir; los demás filtros van al momento.
+  let queryTimer: ReturnType<typeof setTimeout> | null = null
+  watch(query, () => {
+    if (!exploreLoaded.value) return
+    if (queryTimer) clearTimeout(queryTimer)
+    queryTimer = setTimeout(() => {
+      queryTimer = null
+      void loadExplore()
+    }, 250)
+  })
+  watch([exploreMarketplace, exploreCategory, exploreReviewed, exploreSort], () => {
+    if (exploreLoaded.value) void loadExplore()
+  })
+
+  let catalogSubscribed = false
+  function subscribeCatalog(): void {
+    if (catalogSubscribed) return
+    catalogSubscribed = true
+    window.api.plugins.onCatalogChanged(() => {
+      if (exploreLoaded.value) void loadExplore({ keep: true })
+    })
+  }
+  subscribeCatalog()
+
+  // Una ficha cada vez: la de un instalado o la de uno de Explorar.
+  watch(selectedId, (id) => {
+    if (id) exploreSelected.value = null
+  })
+  watch(exploreSelected, (plugin) => {
+    if (plugin) selectedId.value = null
+  })
 
   // --- Marketplaces ---------------------------------------------------------------------
 
@@ -220,7 +334,8 @@ export const usePluginsStore = defineStore('plugins', () => {
   /** Tras un cambio, el catálogo de Explorar se vuelve a leer sin la caché (R42.31). */
   function marketplacesChanged(): void {
     void loadMarketplaces()
-    if (availableLoaded.value || availableLoading.value) void loadAvailable(true)
+    // El main ya tiró su caché: la siguiente página se lee de nuevo de Claude Code.
+    if (exploreLoaded.value || exploreLoading.value) void loadExplore()
   }
 
   async function marketplaceOp(
@@ -433,16 +548,28 @@ export const usePluginsStore = defineStore('plugins', () => {
     filter,
     filtered,
     installedIds,
-    available,
-    availableLoaded,
-    availableLoading,
-    availableError,
+    exploreItems,
+    exploreTotal,
+    catalogSize,
+    exploreFacets,
+    catalogFetchedAt,
+    catalogStale,
+    exploreLoaded,
+    exploreLoading,
+    exploreLoadingMore,
+    exploreError,
+    exploreHasMore,
     marketplaces,
     exploreMarketplace,
+    exploreCategory,
+    exploreReviewed,
     exploreSort,
-    filteredAvailable,
+    exploreSelected,
     isInstalled,
-    loadAvailable,
+    loadExplore,
+    loadMoreExplore,
+    sortAvailable,
+    ensureExplore,
     marketplacesLoaded,
     marketplacesLoading,
     marketplacesError,

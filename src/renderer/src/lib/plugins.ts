@@ -6,10 +6,12 @@ import {
   type Marketplace,
   type PluginInventory,
   type PluginOpResult,
+  type PluginReview,
   type PluginScope,
   type PluginSource
 } from '../../../shared/plugins'
-import { t } from '../i18n'
+import { PROJECT_COLORS, type ProjectColor } from '../../../shared/types'
+import { t, tag } from '../i18n'
 
 /** Nombre del ámbito de un plugin para la píldora. */
 export function scopeLabel(scope: PluginScope): string {
@@ -49,46 +51,104 @@ export function optionsMissingLabel(n: number): string {
 
 // --- Explorar ------------------------------------------------------------------------------
 
-export type AvailableSort = 'installs' | 'name'
-/** Valor del filtro de marketplace que no filtra. */
+/** Valor del filtro de marketplace o de categoría que no filtra. */
 export const ALL_MARKETPLACES = ''
+export const ALL_CATEGORIES = ''
 
-export interface AvailableFilter {
-  query: string
-  marketplace: string
-  sort: AvailableSort
-}
+const compactNumber = new Intl.NumberFormat(tag, { notation: 'compact', maximumFractionDigits: 1 })
 
-/** Disponibles que pasan el buscador y el filtro de marketplace, en el orden elegido. */
-export function filterAvailable(
-  list: readonly AvailablePlugin[],
-  { query, marketplace, sort }: AvailableFilter
-): AvailablePlugin[] {
-  const text = query.trim().toLocaleLowerCase()
-  const out = list.filter((p) => {
-    if (marketplace !== ALL_MARKETPLACES && p.marketplace !== marketplace) return false
-    if (!text) return true
-    return (
-      p.name.toLocaleLowerCase().includes(text) ||
-      (p.description?.toLocaleLowerCase().includes(text) ?? false)
-    )
-  })
-  const byName = (a: AvailablePlugin, b: AvailablePlugin): number =>
-    a.name.localeCompare(b.name) || a.marketplace.localeCompare(b.marketplace)
-  return out.sort(
-    sort === 'name'
-      ? byName
-      : (a, b) => (b.installCount ?? 0) - (a.installCount ?? 0) || byName(a, b)
-  )
-}
-
-/** Marketplaces que aparecen entre los disponibles, por nombre. */
-export function availableMarketplaces(list: readonly AvailablePlugin[]): string[] {
-  return [...new Set(list.map((p) => p.marketplace))].sort((a, b) => a.localeCompare(b))
-}
-
+/** «1 instalación», «950 instalaciones», «4,1 mil instalaciones». */
 export function installCountLabel(n: number): string {
-  return n === 1 ? t('1 instalación') : t('{n} instalaciones', { n })
+  return n === 1 ? t('1 instalación') : t('{n} instalaciones', { n: compactNumber.format(n) })
+}
+
+/** Nombre con el que se ve: el de la ficha del directorio si lo hay. */
+export function pluginTitle(plugin: Pick<AvailablePlugin, 'name' | 'displayName'>): string {
+  return plugin.displayName ?? plugin.name
+}
+
+/** Una o dos letras para el monograma: «Superpowers» → «S», «frontend-design» → «FD». */
+export function monogram(name: string): string {
+  const words = name
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(Boolean)
+  const letters = words.length > 1 ? words[0]![0]! + words[1]![0]! : (words[0]?.[0] ?? '?')
+  return letters.toLocaleUpperCase()
+}
+
+/** Color estable para el monograma, sacado del id. */
+export function monogramColor(id: string): ProjectColor {
+  let hash = 0
+  for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) | 0
+  const palette = PROJECT_COLORS.filter((c) => c !== 'gray')
+  return palette[Math.abs(hash) % palette.length]!
+}
+
+/** «development» → «Development» (las categorías vienen en inglés y en minúsculas). */
+export function categoryLabel(category: string): string {
+  return category.charAt(0).toLocaleUpperCase() + category.slice(1)
+}
+
+export function reviewLabel(review: PluginReview): string {
+  return review === 'anthropic' ? t('Revisado por Anthropic') : t('Revisado por un socio')
+}
+
+export interface PluginLink {
+  kind: 'repository' | 'homepage' | 'documentation'
+  label: string
+  url: string
+}
+
+/** Repositorio git en una URL que se abre en el navegador: sin `.git` y `git@host:` → https. */
+export function repositoryUrl(source: PluginSource): string | undefined {
+  if (source.kind !== 'git') return undefined
+  let url = source.url.trim()
+  const ssh = /^git@([\w.-]+):(.+)$/.exec(url)
+  if (ssh) url = `https://${ssh[1]}/${ssh[2]}`
+  url = url.replace(/\.git$/, '')
+  try {
+    const parsed = new URL(url)
+    if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return undefined
+    // En GitHub, la carpeta del plugin dentro del repositorio.
+    if (source.path && parsed.hostname === 'github.com' && !parsed.pathname.includes('/tree/')) {
+      const path = source.path.replace(/^\.?\/+/, '').replace(/\/+$/, '')
+      if (path) return `${parsed.origin}${parsed.pathname}/tree/${source.ref || 'HEAD'}/${path}`
+    }
+    return parsed.href
+  } catch {
+    return undefined
+  }
+}
+
+/** Enlaces de la ficha, sin repetir: web, documentación y repositorio. */
+export function pluginLinks(
+  plugin: Pick<AvailablePlugin, 'homepage' | 'documentation' | 'source'>
+): PluginLink[] {
+  const out: PluginLink[] = []
+  // `…/repo.git`, `…/repo/` y `…/repo` son el mismo sitio; la carpeta dentro de un repositorio
+  // ya enlazado tampoco aporta.
+  const canon = (url: string): string =>
+    url
+      .replace(/\.git\/?$/, '')
+      .replace(/\/+$/, '')
+      .toLowerCase()
+  const add = (kind: PluginLink['kind'], label: string, raw: string | undefined): void => {
+    const url = raw?.replace(/\.git$/, '')
+    if (!url) return
+    const key = canon(url)
+    if (out.some((l) => key === canon(l.url) || key.startsWith(`${canon(l.url)}/tree/`))) return
+    out.push({ kind, label, url })
+  }
+  add('homepage', t('Web'), plugin.homepage)
+  add('documentation', t('Documentación'), plugin.documentation)
+  add('repository', t('Repositorio'), repositoryUrl(plugin.source))
+  return out
+}
+
+/** «github.com/obra/superpowers»: la URL sin protocolo para enseñarla. */
+export function shortUrl(url: string): string {
+  return url.replace(/^https?:\/\//, '').replace(/\/$/, '')
 }
 
 export interface SourceRow {
@@ -173,13 +233,6 @@ export function marketplaceSourceError(source: string): string | null {
   if (!marketplaceSourceKind(text))
     return t('Usa owner/repo, una URL https:// o git@…, o una ruta absoluta')
   return null
-}
-
-/** Plugins por marketplace, contados en el catálogo de Explorar. */
-export function countByMarketplace(list: readonly AvailablePlugin[]): Map<string, number> {
-  const counts = new Map<string, number>()
-  for (const p of list) counts.set(p.marketplace, (counts.get(p.marketplace) ?? 0) + 1)
-  return counts
 }
 
 /** Los añadidos primero, por nombre; el que viene de serie, al final. */

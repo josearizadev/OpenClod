@@ -3,6 +3,7 @@ import { t } from '../i18n'
 import { LoaderCircle, RefreshCw, Search } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import type { AvailablePlugin, InstalledPlugin, Marketplace } from '../../../shared/plugins'
+import AvailableDetailPanel from '../components/plugins/AvailableDetailPanel.vue'
 import AvailableList from '../components/plugins/AvailableList.vue'
 import CommandAcceptDialog from '../components/plugins/CommandAcceptDialog.vue'
 import PluginDetailPanel from '../components/plugins/PluginDetailPanel.vue'
@@ -33,18 +34,18 @@ const tab = ref<Tab>('installed')
 function tabCount(id: Tab): number | null {
   if (id === 'installed') return store.loaded ? store.installed.length : null
   if (id === 'marketplaces') return store.marketplacesLoaded ? store.marketplaces.length : null
-  return store.availableLoaded && !store.availableError ? store.available.length : null
+  return store.exploreLoaded && store.catalogSize > 0 ? store.catalogSize : null
 }
 
 /** «Actualizar» vuelve a leer lo de la pestaña abierta; en Explorar, sin la caché del main. */
 const refreshing = computed(() => {
-  if (tab.value === 'explore') return store.availableLoading
+  if (tab.value === 'explore') return store.exploreLoading || store.catalogStale
   if (tab.value === 'marketplaces') return store.marketplacesLoading
   return store.loading
 })
 
 function refreshTab(): void {
-  if (tab.value === 'explore') void store.loadAvailable(true)
+  if (tab.value === 'explore') void store.loadExplore({ refresh: true })
   else if (tab.value === 'marketplaces') void store.loadMarketplaces()
   else void store.refresh()
 }
@@ -167,9 +168,16 @@ function confirmUninstall(): void {
       </div>
     </div>
 
-    <Expand axis="x" from="translateX(12px)">
+    <!-- Cambiar de plugin reutiliza el panel; cambiar de tipo de ficha cierra uno y abre el otro. -->
+    <Expand axis="x" from="translateX(12px)" mode="out-in">
+      <AvailableDetailPanel
+        v-if="tab === 'explore' && store.exploreSelected"
+        :plugin="store.exploreSelected"
+        @close="store.exploreSelected = null"
+        @install="store.exploreSelected && askInstall(store.exploreSelected)"
+      />
       <PluginDetailPanel
-        v-if="store.selected"
+        v-else-if="store.selected"
         :plugin="store.selected"
         @close="store.selectedId = null"
         @uninstall="store.selected && askUninstall(store.selected)"

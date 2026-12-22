@@ -10,7 +10,7 @@ import {
 import { BadgeCheck, LoaderCircle, MoreHorizontal, Plus, RefreshCw, Trash2 } from 'lucide-vue-next'
 import { computed, onMounted } from 'vue'
 import type { Marketplace } from '../../../../shared/plugins'
-import { countByMarketplace, pluginCountLabel, sortMarketplaces } from '../../lib/plugins'
+import { pluginCountLabel, sortMarketplaces } from '../../lib/plugins'
 import { UPDATE_ALL, usePluginsStore } from '../../stores/plugins'
 
 /**
@@ -22,12 +22,14 @@ const emit = defineEmits<{ add: []; remove: [marketplace: Marketplace] }>()
 
 onMounted(() => {
   void store.loadMarketplaces()
-  // Para contar los plugins de cada uno.
-  if (!store.availableLoaded) void store.loadAvailable()
+  // Para contar los plugins de cada uno: los da cualquier página de Explorar.
+  store.ensureExplore()
 })
 
 const counts = computed(() =>
-  store.availableLoaded && !store.availableError ? countByMarketplace(store.available) : null
+  store.exploreLoaded
+    ? new Map(store.exploreFacets.marketplaces.map((m) => [m.name, m.count]))
+    : null
 )
 
 const list = computed(() => {
