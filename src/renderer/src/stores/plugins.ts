@@ -21,6 +21,8 @@ export type InstalledFilter = 'all' | 'enabled' | 'disabled'
 
 /** Clave de `busy` para «Actualizar todos». */
 export const UPDATE_ALL = '*'
+/** Clave de `marketplaceBusy` mientras se añade uno. */
+export const ADD_MARKETPLACE = '+'
 
 /**
  * Plugins de Claude Code. Todo lo hace el main con `claude plugin …`; aquí, la lista, el plugin
@@ -191,6 +193,94 @@ export const usePluginsStore = defineStore('plugins', () => {
     return run
   }
 
+  // --- Marketplaces ---------------------------------------------------------------------
+
+  const marketplacesLoaded = ref(false)
+  const marketplacesLoading = ref(false)
+  const marketplacesError = ref<string | null>(null)
+  /**
+   * Nombre del marketplace con una operación en curso, `UPDATE_ALL` o `ADD_MARKETPLACE`. El main
+   * hace una cada vez, así que mientras tanto no se ofrece ninguna otra.
+   */
+  const marketplaceBusy = ref<string | null>(null)
+
+  async function loadMarketplaces(): Promise<void> {
+    marketplacesLoading.value = true
+    const result = await window.api.plugins.marketplaces()
+    marketplacesLoading.value = false
+    marketplacesLoaded.value = true
+    if (!result.ok) {
+      marketplacesError.value = result.error.message
+      return
+    }
+    marketplacesError.value = null
+    marketplaces.value = result.data
+  }
+
+  /** Tras un cambio, el catálogo de Explorar se vuelve a leer sin la caché (R42.31). */
+  function marketplacesChanged(): void {
+    void loadMarketplaces()
+    if (availableLoaded.value || availableLoading.value) void loadAvailable(true)
+  }
+
+  async function marketplaceOp(
+    key: string,
+    op: () => Promise<
+      { ok: true; data: PluginOpResult } | { ok: false; error: { message: string } }
+    >
+  ): Promise<{ ok: true; data: PluginOpResult } | { ok: false; message: string } | null> {
+    if (marketplaceBusy.value) return null
+    marketplaceBusy.value = key
+    try {
+      const result = await op()
+      if (!result.ok) return { ok: false, message: result.error.message }
+      if (result.data.kind === 'error') {
+        // «Actualizar todos» puede haber actualizado algunos antes de fallar en otro.
+        if (key === UPDATE_ALL) marketplacesChanged()
+        return { ok: false, message: result.data.message }
+      }
+      marketplacesChanged()
+      return { ok: true, data: result.data }
+    } finally {
+      marketplaceBusy.value = null
+    }
+  }
+
+  /** Sin nombre, todos. */
+  async function updateMarketplace(name?: string): Promise<void> {
+    const result = await marketplaceOp(name ?? UPDATE_ALL, () =>
+      window.api.plugins.updateMarketplace(name)
+    )
+    if (!result) return
+    if (!result.ok) ui.toast(result.message, { tone: 'danger' })
+    else
+      ui.toast(
+        name ? t('Marketplace «{name}» actualizado', { name }) : t('Marketplaces actualizados')
+      )
+  }
+
+  /** Claude Code desinstala además los plugins que venían de él. */
+  async function removeMarketplace(name: string): Promise<void> {
+    const result = await marketplaceOp(name, () => window.api.plugins.removeMarketplace(name))
+    if (!result) return
+    if (!result.ok) ui.toast(result.message, { tone: 'danger' })
+    else {
+      ui.toast(t('Marketplace «{name}» quitado', { name }))
+      void refresh()
+    }
+  }
+
+  /** Devuelve el error para enseñarlo junto al campo, o `null` si se añadió. */
+  async function addMarketplace(source: string): Promise<string | null> {
+    const result = await marketplaceOp(ADD_MARKETPLACE, () =>
+      window.api.plugins.addMarketplace(source.trim())
+    )
+    if (!result) return t('Espera a que termine la operación en curso')
+    if (!result.ok) return result.message
+    ui.toast(t('Marketplace añadido'))
+    return null
+  }
+
   // --- Operaciones ----------------------------------------------------------------------
 
   function setBusy(key: string, on: boolean): void {
@@ -353,6 +443,14 @@ export const usePluginsStore = defineStore('plugins', () => {
     filteredAvailable,
     isInstalled,
     loadAvailable,
+    marketplacesLoaded,
+    marketplacesLoading,
+    marketplacesError,
+    marketplaceBusy,
+    loadMarketplaces,
+    updateMarketplace,
+    removeMarketplace,
+    addMarketplace,
     commandPrompt,
     answerCommand,
     install,

@@ -2,15 +2,18 @@
 import { t } from '../i18n'
 import { LoaderCircle, RefreshCw, Search } from 'lucide-vue-next'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import type { AvailablePlugin, InstalledPlugin } from '../../../shared/plugins'
+import type { AvailablePlugin, InstalledPlugin, Marketplace } from '../../../shared/plugins'
 import AvailableList from '../components/plugins/AvailableList.vue'
 import CommandAcceptDialog from '../components/plugins/CommandAcceptDialog.vue'
 import PluginDetailPanel from '../components/plugins/PluginDetailPanel.vue'
 import PluginInstallDialog from '../components/plugins/PluginInstallDialog.vue'
+import MarketplaceAddDialog from '../components/plugins/MarketplaceAddDialog.vue'
+import MarketplaceList from '../components/plugins/MarketplaceList.vue'
 import PluginList from '../components/plugins/PluginList.vue'
 import ConfirmDialog from '../components/ui/ConfirmDialog.vue'
 import Expand from '../components/ui/Expand.vue'
 import IconButton from '../components/ui/IconButton.vue'
+import { pluginsFromMarketplace } from '../lib/plugins'
 import { usePluginsStore } from '../stores/plugins'
 
 /**
@@ -19,26 +22,55 @@ import { usePluginsStore } from '../stores/plugins'
  */
 const store = usePluginsStore()
 
-type Tab = 'installed' | 'explore'
+type Tab = 'installed' | 'explore' | 'marketplaces'
 const TABS: { id: Tab; label: string }[] = [
   { id: 'installed', label: t('Instalados') },
-  { id: 'explore', label: t('Explorar') }
+  { id: 'explore', label: t('Explorar') },
+  { id: 'marketplaces', label: t('Marketplaces') }
 ]
 const tab = ref<Tab>('installed')
 
 function tabCount(id: Tab): number | null {
   if (id === 'installed') return store.loaded ? store.installed.length : null
+  if (id === 'marketplaces') return store.marketplacesLoaded ? store.marketplaces.length : null
   return store.availableLoaded && !store.availableError ? store.available.length : null
 }
 
 /** «Actualizar» vuelve a leer lo de la pestaña abierta; en Explorar, sin la caché del main. */
-const refreshing = computed(() =>
-  tab.value === 'explore' ? store.availableLoading : store.loading
-)
+const refreshing = computed(() => {
+  if (tab.value === 'explore') return store.availableLoading
+  if (tab.value === 'marketplaces') return store.marketplacesLoading
+  return store.loading
+})
 
 function refreshTab(): void {
   if (tab.value === 'explore') void store.loadAvailable(true)
+  else if (tab.value === 'marketplaces') void store.loadMarketplaces()
   else void store.refresh()
+}
+
+const searchLabel = computed(() =>
+  tab.value === 'marketplaces' ? t('Buscar marketplaces') : t('Buscar plugins')
+)
+
+const addOpen = ref(false)
+
+const removingMarketplace = ref<Marketplace | null>(null)
+const removeMarketplaceOpen = ref(false)
+/** Claude Code los desinstala al quitar el marketplace. */
+const affected = computed(() =>
+  removingMarketplace.value
+    ? pluginsFromMarketplace(store.installed, removingMarketplace.value.name)
+    : []
+)
+
+function askRemoveMarketplace(marketplace: Marketplace): void {
+  removingMarketplace.value = marketplace
+  removeMarketplaceOpen.value = true
+}
+
+function confirmRemoveMarketplace(): void {
+  if (removingMarketplace.value) void store.removeMarketplace(removingMarketplace.value.name)
 }
 
 const installing = ref<AvailablePlugin | null>(null)
@@ -105,8 +137,8 @@ function confirmUninstall(): void {
             <input
               v-model="store.query"
               type="search"
-              :placeholder="t('Buscar plugins')"
-              :aria-label="t('Buscar plugins')"
+              :placeholder="searchLabel"
+              :aria-label="searchLabel"
               class="h-8 w-full min-w-0 rounded-item border border-border bg-bg pr-2 pl-8 text-sm outline-none placeholder:text-muted focus-visible:border-accent"
             />
           </label>
@@ -126,6 +158,12 @@ function confirmUninstall(): void {
           @explore="tab = 'explore'"
         />
         <AvailableList v-else-if="tab === 'explore'" role="tabpanel" @install="askInstall" />
+        <MarketplaceList
+          v-else
+          role="tabpanel"
+          @add="addOpen = true"
+          @remove="askRemoveMarketplace"
+        />
       </div>
     </div>
 
@@ -144,6 +182,32 @@ function confirmUninstall(): void {
       @install="store.install($event)"
     />
     <CommandAcceptDialog />
+    <MarketplaceAddDialog v-model:open="addOpen" />
+
+    <ConfirmDialog
+      v-model:open="removeMarketplaceOpen"
+      :title="t('¿Quitar «{name}»?', { name: removingMarketplace?.name ?? '' })"
+      :description="
+        affected.length > 0
+          ? t(
+              'Claude Code desinstala también los plugins que vienen de él y borra sus opciones y datos:'
+            )
+          : t('Sus plugins dejan de aparecer en Explorar. Puedes volver a añadirlo cuando quieras.')
+      "
+      :confirm-label="t('Quitar')"
+      danger
+      @confirm="confirmRemoveMarketplace"
+    >
+      <ul
+        v-if="affected.length > 0"
+        class="mt-3 flex max-h-40 flex-col gap-1 overflow-y-auto text-sm"
+        :aria-label="t('Plugins que se desinstalan')"
+      >
+        <li v-for="p in affected" :key="p.id" class="truncate font-mono text-[13px]">
+          {{ p.id }}
+        </li>
+      </ul>
+    </ConfirmDialog>
 
     <ConfirmDialog
       v-model:open="removeOpen"

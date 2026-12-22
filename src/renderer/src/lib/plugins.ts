@@ -1,9 +1,13 @@
-import type {
-  AvailablePlugin,
-  PluginInventory,
-  PluginOpResult,
-  PluginScope,
-  PluginSource
+import {
+  MARKETPLACE_SOURCE_MAX,
+  marketplaceSourceKind,
+  type AvailablePlugin,
+  type InstalledPlugin,
+  type Marketplace,
+  type PluginInventory,
+  type PluginOpResult,
+  type PluginScope,
+  type PluginSource
 } from '../../../shared/plugins'
 import { t } from '../i18n'
 
@@ -153,4 +157,46 @@ export async function installWithConfirmation(
     result = await install(result.sha256)
   }
   return result
+}
+
+// --- Marketplaces ---------------------------------------------------------------------------
+
+/**
+ * Por qué no vale el origen escrito, o `null` si vale. Es la misma forma que comprueba el main;
+ * que una ruta exista lo dice él al añadirla.
+ */
+export function marketplaceSourceError(source: string): string | null {
+  const text = source.trim()
+  if (!text) return t('Escribe el origen del marketplace')
+  if (text.length > MARKETPLACE_SOURCE_MAX)
+    return t('El origen es demasiado largo (máximo {n} caracteres)', { n: MARKETPLACE_SOURCE_MAX })
+  if (!marketplaceSourceKind(text))
+    return t('Usa owner/repo, una URL https:// o git@…, o una ruta absoluta')
+  return null
+}
+
+/** Plugins por marketplace, contados en el catálogo de Explorar. */
+export function countByMarketplace(list: readonly AvailablePlugin[]): Map<string, number> {
+  const counts = new Map<string, number>()
+  for (const p of list) counts.set(p.marketplace, (counts.get(p.marketplace) ?? 0) + 1)
+  return counts
+}
+
+/** Los añadidos primero, por nombre; el que viene de serie, al final. */
+export function sortMarketplaces(list: readonly Marketplace[]): Marketplace[] {
+  return [...list].sort(
+    (a, b) => Number(a.builtIn) - Number(b.builtIn) || a.name.localeCompare(b.name)
+  )
+}
+
+/** Instalados que vienen de ese marketplace: Claude Code los desinstala al quitarlo. */
+export function pluginsFromMarketplace(
+  installed: readonly InstalledPlugin[],
+  name: string
+): InstalledPlugin[] {
+  return installed.filter((p) => p.marketplace === name)
+}
+
+export function pluginCountLabel(n: number): string {
+  return n === 1 ? t('1 plugin') : t('{n} plugins', { n })
 }

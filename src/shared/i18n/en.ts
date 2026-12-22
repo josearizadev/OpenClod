@@ -2067,5 +2067,40 @@ export const en = {
   'Ejecutar e instalar': 'Run and install',
   '«{name}» instalado': '“{name}” installed',
   '«{name}» instalado; tiene opciones sin configurar':
-    '“{name}” installed; it has options to set up'
+    '“{name}” installed; it has options to set up',
+  Marketplaces: 'Marketplaces',
+  'Añadir marketplace': 'Add marketplace',
+  'Buscar marketplaces': 'Search marketplaces',
+  'Cargando marketplaces': 'Loading marketplaces',
+  'No tienes ningún marketplace': "You don't have any marketplaces",
+  'Ningún marketplace coincide con el filtro': 'No marketplaces match the filter',
+  'Viene con Claude Code y no se puede quitar': "It comes with Claude Code and can't be removed",
+  'De serie': 'Built-in',
+  'Quitar…': 'Remove…',
+  '1 plugin': '1 plugin',
+  '{n} plugins': '{n} plugins',
+  'Marketplace «{name}» actualizado': 'Marketplace “{name}” updated',
+  'Marketplaces actualizados': 'Marketplaces updated',
+  'Marketplace «{name}» quitado': 'Marketplace “{name}” removed',
+  'Marketplace añadido': 'Marketplace added',
+  'Espera a que termine la operación en curso': 'Wait for the current operation to finish',
+  'Escribe el origen del marketplace': 'Enter the marketplace source',
+  'El origen es demasiado largo (máximo {n} caracteres)':
+    'The source is too long (maximum {n} characters)',
+  'Usa owner/repo, una URL https:// o git@…, o una ruta absoluta':
+    'Use owner/repo, an https:// or git@… URL, or an absolute path',
+  'Claude Code lo descarga y sus plugins aparecen en Explorar.':
+    'Claude Code downloads it and its plugins show up in Explore.',
+  'owner/repo, URL de git o ruta de una carpeta': 'owner/repo, git URL or folder path',
+  'Por ejemplo, anthropics/claude-plugins-official':
+    'For example, anthropics/claude-plugins-official',
+  'Nadie de Anthropic revisa los plugins de los marketplaces que añades. Pueden ejecutar código en tu equipo: añade solo los de fuentes en las que confíes.':
+    'No one at Anthropic reviews the plugins in marketplaces you add. They can run code on your computer: only add ones from sources you trust.',
+  'Añadiendo…': 'Adding…',
+  '¿Quitar «{name}»?': 'Remove “{name}”?',
+  'Claude Code desinstala también los plugins que vienen de él y borra sus opciones y datos:':
+    'Claude Code also uninstalls the plugins that come from it and deletes their options and data:',
+  'Sus plugins dejan de aparecer en Explorar. Puedes volver a añadirlo cuando quieras.':
+    'Its plugins stop showing up in Explore. You can add it back whenever you want.',
+  'Plugins que se desinstalan': 'Plugins that get uninstalled'
 } satisfies Record<string, string>
