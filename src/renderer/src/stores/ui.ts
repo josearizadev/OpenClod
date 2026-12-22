@@ -19,6 +19,7 @@ import {
   type Theme,
   type Viewer
 } from '../../../shared/types'
+import { clampSidebarWidth, parseSidebarWidth } from '../lib/sidebar-width'
 
 /** Aviso breve abajo a la derecha (`AppToast`). */
 export interface Toast {
@@ -44,6 +45,24 @@ function writeSidebarCollapsed(collapsed: boolean): void {
     localStorage.setItem(SIDEBAR_KEY, String(collapsed))
   } catch {
     // Sin persistencia: la barra vuelve a su estado por defecto al reiniciar.
+  }
+}
+
+const SIDEBAR_WIDTH_KEY = 'bitacora.sidebarWidth'
+
+function readSidebarWidth(): number {
+  try {
+    return parseSidebarWidth(localStorage.getItem(SIDEBAR_WIDTH_KEY))
+  } catch {
+    return parseSidebarWidth(null)
+  }
+}
+
+function writeSidebarWidth(width: number): void {
+  try {
+    localStorage.setItem(SIDEBAR_WIDTH_KEY, String(width))
+  } catch {
+    // Sin persistencia: la barra vuelve a su ancho por defecto al reiniciar.
   }
 }
 
@@ -73,8 +92,8 @@ function writeSkinMirror(skin: Skin): void {
 
 const SECTIONS_KEY = 'openclod.lista.secciones'
 
-/** Secciones de la lista de sesiones que se pueden plegar. */
-export type ListSectionId = 'favorites' | 'folders' | 'sessions'
+/** Secciones de la lista de sesiones que se pueden plegar (`status:none` = «Sin estado»). */
+export type ListSectionId = 'favorites' | 'folders' | 'sessions' | `status:${string}`
 type FoldedSections = Record<string, Partial<Record<ListSectionId, true>>>
 
 function readFoldedSections(): FoldedSections {
@@ -90,7 +109,8 @@ function readFoldedSections(): FoldedSections {
  * Estado de la interfaz. La preferencia de tema vive en el main (`state.json`) y
  * se aplica con `nativeTheme.themeSource`; el renderer solo observa `prefers-color-scheme`,
  * que ya refleja esa elección, y pone o quita `.dark` en `<html>`.
- * El estado plegado de la barra lateral y de las secciones de la lista se guarda en `localStorage`.
+ * El plegado y el ancho de la barra lateral, y las secciones plegadas de la lista, se guardan en
+ * `localStorage`.
  */
 export const useUiStore = defineStore('ui', () => {
   const media = window.matchMedia('(prefers-color-scheme: dark)')
@@ -302,6 +322,13 @@ export const useUiStore = defineStore('ui', () => {
     sidebarCollapsed.value = !sidebarCollapsed.value
   }
 
+  /** Ancho elegido de la barra desplegada; el que se pinta lo recorta la ventana. */
+  const sidebarWidth = ref(readSidebarWidth())
+  function setSidebarWidth(px: number): void {
+    sidebarWidth.value = clampSidebarWidth(px, sidebarWidth.value)
+    writeSidebarWidth(sidebarWidth.value)
+  }
+
   /** Secciones plegadas de la lista de sesiones, por proyecto. */
   const foldedSections = ref<FoldedSections>(readFoldedSections())
 
@@ -369,6 +396,8 @@ export const useUiStore = defineStore('ui', () => {
     toast,
     sidebarCollapsed,
     toggleSidebar,
+    sidebarWidth,
+    setSidebarWidth,
     isSectionFolded,
     toggleSection,
     pageTitle,

@@ -16,8 +16,9 @@ import {
   SquarePen,
   SquareTerminal
 } from 'lucide-vue-next'
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import type { ProjectView } from '../../../../shared/projects'
+import { effectiveSidebarWidth } from '../../lib/sidebar-width'
 import { useProjectsStore } from '../../stores/projects'
 import { useSearchStore } from '../../stores/search'
 import { useUiStore } from '../../stores/ui'
@@ -32,6 +33,7 @@ import ConfirmDialog from '../ui/ConfirmDialog.vue'
 import IconButton from '../ui/IconButton.vue'
 import ThemeToggle from '../ui/ThemeToggle.vue'
 import SidebarItem from './SidebarItem.vue'
+import SidebarResizer from './SidebarResizer.vue'
 
 const ui = useUiStore()
 const search = useSearchStore()
@@ -41,6 +43,21 @@ const update = useUpdateStore()
 const readyVersion = computed(() =>
   update.status.state === 'ready' ? update.status.version : null
 )
+
+/** Ancho de la ventana: el pintado se ajusta a ella sin tocar el guardado. */
+const windowWidth = ref(window.innerWidth)
+function onWindowResize(): void {
+  windowWidth.value = window.innerWidth
+}
+window.addEventListener('resize', onWindowResize)
+onBeforeUnmount(() => window.removeEventListener('resize', onWindowResize))
+
+/** Ancho provisional mientras se arrastra el asa. */
+const dragWidth = ref<number | null>(null)
+const shownWidth = computed(() =>
+  effectiveSidebarWidth(dragWidth.value ?? ui.sidebarWidth, windowWidth.value)
+)
+const maxWidth = computed(() => effectiveSidebarWidth(Infinity, windowWidth.value))
 
 const discoverOpen = ref(false)
 const removing = ref<ProjectView | null>(null)
@@ -66,13 +83,16 @@ async function confirmRemove(): Promise<void> {
 </script>
 
 <template>
-  <!-- 288 px desplegada, riel de 56 px plegada. Plegada, cada bloque mide ya 56 px
-       para que los iconos no se recoloquen mientras se anima el ancho. -->
+  <!-- Ancho elegido desplegada, riel de 56 px plegada. Plegada, cada bloque mide ya 56 px
+       para que los iconos no se recoloquen mientras se anima el ancho. Al arrastrar el asa
+       no hay transición: el ancho sigue al puntero. -->
   <aside
     :class="[
-      'app-sidebar flex h-full shrink-0 flex-col overflow-hidden bg-bg-sidebar transition-[width] duration-200',
-      ui.sidebarCollapsed ? 'w-14' : 'w-72'
+      'app-sidebar relative flex h-full shrink-0 flex-col overflow-hidden bg-bg-sidebar',
+      dragWidth === null ? 'transition-[width] duration-200' : '',
+      ui.sidebarCollapsed ? 'w-14' : 'w-[var(--sidebar-width)]'
     ]"
+    :style="{ '--sidebar-width': `${shownWidth}px` }"
     :aria-label="t('Barra lateral')"
   >
     <!-- Cabecera: también sirve para arrastrar la ventana. -->
@@ -273,5 +293,11 @@ async function confirmRemove(): Promise<void> {
     />
     <ProjectEditDialog />
     <ProjectRelocateDialog />
+    <SidebarResizer
+      v-if="!ui.sidebarCollapsed"
+      :width="shownWidth"
+      :max="maxWidth"
+      @preview="dragWidth = $event"
+    />
   </aside>
 </template>
