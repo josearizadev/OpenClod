@@ -8,8 +8,9 @@ import { PluginIdSchema } from './plugins'
  */
 /**
  * `login`: `claude auth login` en la carpeta personal; se cierra al terminar.
- * `plugin-configure`: `claude plugin configure <pluginId>`, igual; el usuario escribe ahí las
- * opciones del plugin, que OpenClod no ve.
+ * `plugin-configure`: `claude` con `/plugin configure <pluginId>` en la carpeta del proyecto (o la
+ * personal) y se cierra al terminar; el usuario escribe ahí las opciones del plugin, que OpenClod
+ * no ve.
  */
 export const TerminalKindSchema = z.enum(['shell', 'claude', 'resume', 'login', 'plugin-configure'])
 export type TerminalKind = z.infer<typeof TerminalKindSchema>

@@ -138,19 +138,19 @@ describe('terminal plugin-configure', () => {
       expect(TerminalOpenInputSchema.safeParse(input).success).toBe(false)
   })
 
-  it('escribe `plugin configure <id>` y cierra el shell, con comillas por shell', () => {
+  it('lanza `claude` con `/plugin configure <id>` y cierra el shell, con comillas por shell', () => {
     const bundled = 'C:\\Program Files\\OpenClod\\claude.exe'
     expect(claudePluginConfigureLine('powershell', { onPath: false, bundled }, ID)).toBe(
-      `& '${bundled}' plugin configure ${ID}; exit`
+      `& '${bundled}' '/plugin configure ${ID}'; exit`
     )
     expect(claudePluginConfigureLine('cmd', { onPath: false, bundled }, ID)).toBe(
-      `"${bundled}" plugin configure ${ID} & exit`
+      `"${bundled}" "/plugin configure ${ID}" & exit`
     )
     expect(
       claudePluginConfigureLine('posix', { onPath: true, bundled: "/opt/a b/it's/claude" }, ID)
-    ).toBe(`'/opt/a b/it'\\''s/claude' plugin configure ${ID}; exit`)
+    ).toBe(`'/opt/a b/it'\\''s/claude' '/plugin configure ${ID}'; exit`)
     expect(claudePluginConfigureLine('posix', { onPath: true, bundled: null }, ID)).toBe(
-      `claude plugin configure ${ID}; exit`
+      `claude '/plugin configure ${ID}'; exit`
     )
   })
 

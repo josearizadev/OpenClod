@@ -104,9 +104,10 @@ export function claudeLoginLine(
 }
 
 /**
- * Orden para configurar un plugin: `claude plugin configure <id>` y, al terminar, cerrar el shell
- * (así la ficha sabe cuándo volver a leer sus opciones). Usa el mismo binario que `claude plugin`
- * en el main. `null` si no hay binario o el id no es válido.
+ * Orden para configurar un plugin: `claude` interactivo con el prompt `/plugin configure <id>`
+ * (`claude plugin configure <id>` solo lista las opciones) y, al salir, cerrar el shell (así la
+ * ficha sabe cuándo volver a leer sus opciones). Usa el mismo binario que `claude plugin` en el
+ * main. `null` si no hay binario o el id no es válido.
  */
 export function claudePluginConfigureLine(
   kind: ShellKind,
@@ -116,7 +117,9 @@ export function claudePluginConfigureLine(
   if (!PluginIdSchema.safeParse(pluginId).success) return null
   const exe = claude.bundled ? quote(kind, claude.bundled) : claude.onPath ? 'claude' : null
   if (!exe) return null
-  return `${exe} plugin configure ${pluginId}${kind === 'cmd' ? ' & exit' : '; exit'}`
+  const prompt =
+    kind === 'cmd' ? `"/plugin configure ${pluginId}"` : `'/plugin configure ${pluginId}'`
+  return `${exe} ${prompt}${kind === 'cmd' ? ' & exit' : '; exit'}`
 }
 
 const TIMEOUT_MS = 3000

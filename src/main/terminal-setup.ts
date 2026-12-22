@@ -121,6 +121,12 @@ export function setupTerminal(deps: TerminalSetupDeps): TerminalSetup {
           sessionId: target?.sessionId ?? id
         }
       }
+      if (input.kind === 'plugin-configure' && input.target) {
+        // `claude` interactivo pide confiar en la carpeta donde arranca: la del proyecto suele
+        // estarlo ya. Si no existe, la carpeta personal.
+        const cwd = await resolveRoot(input.target, deps).catch(() => null)
+        if (cwd) return { cwd, label: basename(cwd) || cwd }
+      }
       if (input.target && input.kind !== 'login' && input.kind !== 'plugin-configure') {
         const cwd = await resolveRoot(input.target, deps)
         return { cwd, label: basename(cwd) || cwd }

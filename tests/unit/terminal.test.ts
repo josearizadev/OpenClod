@@ -110,17 +110,30 @@ describe('TerminalService', () => {
     expect(pty.written).toHaveLength(1)
   })
 
-  it('plugin-configure: lanza `claude plugin configure <id>` con el binario de la app', async () => {
+  it('plugin-configure: lanza `/plugin configure <id>` con el binario de la app, sin autoactualizarse', async () => {
     const { service } = setup({
       claude: async () => ({ onPath: true, bundled: 'C:\\app\\claude.exe' })
     })
     const id = 'figma@claude-plugins-official'
     const info = await service.open(7, { ...input('plugin-configure'), pluginId: id })
     expect(info).toMatchObject({ title: `claude plugin configure ${id}`, pluginId: id })
+    expect(FakePty.last!.options.env['DISABLE_AUTOUPDATER']).toBe('1')
     vi.advanceTimersByTime(500)
     expect(FakePty.last!.written).toEqual([
-      `& 'C:\\app\\claude.exe' plugin configure ${id}; exit\r`
+      `& 'C:\\app\\claude.exe' '/plugin configure ${id}'; exit\r`
     ])
+  })
+
+  it('el `claude` del PATH se actualiza como siempre; el de la app, no', async () => {
+    const bundled = 'C:\\app\\claude.exe'
+    const onPath = setup({ claude: async () => ({ onPath: true, bundled }) })
+    await onPath.service.open(7, input('claude'))
+    expect(FakePty.last!.options.env['DISABLE_AUTOUPDATER']).toBeUndefined()
+    const app = setup({ claude: async () => ({ onPath: false, bundled }) })
+    await app.service.open(7, input('claude'))
+    expect(FakePty.last!.options.env['DISABLE_AUTOUPDATER']).toBe('1')
+    await app.service.open(7, input())
+    expect(FakePty.last!.options.env['DISABLE_AUTOUPDATER']).toBeUndefined()
   })
 
   it('si el shell no escribe nada, la orden sale a los 500 ms', async () => {

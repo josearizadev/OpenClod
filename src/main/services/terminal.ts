@@ -156,12 +156,19 @@ export function createTerminalService(deps: TerminalServiceDeps): TerminalServic
         t.input.kind === 'resume' ? target.sessionId : undefined
       )
     }
+    // Claude Code interactivo se actualiza solo: con el binario de la app lo renombraría y lo
+    // sustituiría. Ese binario cambia con la app, no por su cuenta.
+    const bundled =
+      claude.bundled !== null &&
+      (t.input.kind === 'login' ||
+        t.input.kind === 'plugin-configure' ||
+        (t.input.kind !== 'shell' && !claude.onPath))
     const pty = deps.spawn(shell.path, shellArgs(shell), {
       name: 'xterm-256color',
       cols: t.input.cols,
       rows: t.input.rows,
       cwd: target.cwd,
-      env,
+      env: bundled ? { ...env, DISABLE_AUTOUPDATER: '1' } : env,
       useConpty: true
     })
     const info: TerminalInfo = {
