@@ -634,6 +634,8 @@ export const en = {
   'Esta versión de Claude Code no ofrece la consulta de uso':
     "This version of Claude Code doesn't offer the usage query",
   'La consulta de uso no respondió a tiempo': "The usage query didn't respond in time",
+  'No se pudo leer la respuesta de Claude Code': "Couldn't read Claude Code's response",
+  'Claude Code no pudo completar la operación': "Claude Code couldn't complete the operation",
   'Sin iniciar': 'Not started',
   'No existe {dir}': "{dir} doesn't exist",
   'La vigilancia no arrancó en 10 s': "Watching didn't start within 10 s",
