@@ -10,7 +10,7 @@ import {
   AlertDialogTitle
 } from 'reka-ui'
 
-/** Confirmación genérica. El foco empieza en «Cancelar». */
+/** Confirmación genérica. El foco empieza en «Cancelar». El slot va bajo la descripción. */
 const open = defineModel<boolean>('open', { required: true })
 
 defineProps<{
@@ -42,6 +42,8 @@ function confirm(): void {
       >
         <AlertDialogTitle class="font-serif text-lg">{{ title }}</AlertDialogTitle>
         <AlertDialogDescription class="mt-2 text-muted">{{ description }}</AlertDialogDescription>
+        <!-- Opciones de la acción (p. ej. una casilla). -->
+        <slot />
         <div class="mt-5 flex justify-end gap-2">
           <AlertDialogCancel
             class="h-8 rounded-item px-3 transition-colors duration-150 hover:bg-surface-hover"

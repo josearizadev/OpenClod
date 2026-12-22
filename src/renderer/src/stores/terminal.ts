@@ -63,7 +63,12 @@ export const useTerminalStore = defineStore('terminal', () => {
     }
   }
 
-  async function open(kind: TerminalKind, target?: FileTarget): Promise<TerminalInfo | null> {
+  /** `pluginId`: solo con `plugin-configure`. */
+  async function open(
+    kind: TerminalKind,
+    target?: FileTarget,
+    pluginId?: string
+  ): Promise<TerminalInfo | null> {
     subscribe()
     const fallback: FileTarget | undefined = projects.activeId
       ? { projectId: projects.activeId }
@@ -71,6 +76,7 @@ export const useTerminalStore = defineStore('terminal', () => {
     const result = await window.api.terminal.open({
       kind,
       ...((target ?? fallback) ? { target: target ?? fallback } : {}),
+      ...(pluginId ? { pluginId } : {}),
       cols: 100,
       rows: 30
     })

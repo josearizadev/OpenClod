@@ -10,6 +10,7 @@ import {
   Monitor,
   PanelLeftClose,
   PanelLeftOpen,
+  Puzzle,
   Search,
   Settings,
   SquarePen,
@@ -194,7 +195,7 @@ async function confirmRemove(): Promise<void> {
     </div>
     <div v-else class="flex-1" />
 
-    <!-- Pie: diagnóstico, ajustes y tema. -->
+    <!-- Pie: diagnóstico, plugins, ajustes y tema. -->
     <footer
       :class="[
         'flex shrink-0 gap-2 px-3 py-3',
@@ -226,6 +227,22 @@ async function confirmRemove(): Promise<void> {
         class="inline-flex size-8 shrink-0 items-center justify-center rounded-item text-muted transition-colors duration-150 hover:bg-surface-hover hover:text-text aria-[current=page]:bg-surface-hover aria-[current=page]:text-text"
       >
         <Activity :size="18" :stroke-width="1.75" />
+      </RouterLink>
+      <SidebarItem
+        v-if="ui.sidebarCollapsed"
+        :label="t('Plugins')"
+        :icon="Puzzle"
+        to="/plugins"
+        collapsed
+      />
+      <RouterLink
+        v-else
+        to="/plugins"
+        :title="t('Plugins')"
+        :aria-label="t('Plugins')"
+        class="inline-flex size-8 shrink-0 items-center justify-center rounded-item text-muted transition-colors duration-150 hover:bg-surface-hover hover:text-text aria-[current=page]:bg-surface-hover aria-[current=page]:text-text"
+      >
+        <Puzzle :size="18" :stroke-width="1.75" />
       </RouterLink>
       <SidebarItem
         v-if="ui.sidebarCollapsed"

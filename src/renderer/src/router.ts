@@ -36,6 +36,12 @@ export const router = createRouter({
       meta: { title: t('Terminal') }
     },
     {
+      path: '/plugins',
+      name: 'plugins',
+      component: () => import('./views/PluginsView.vue'),
+      meta: { title: t('Plugins') }
+    },
+    {
       path: '/ajustes',
       name: 'settings',
       component: () => import('./views/SettingsView.vue'),
