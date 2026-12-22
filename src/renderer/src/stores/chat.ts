@@ -52,6 +52,7 @@ function blank(chatId: string): ChatSessionState {
     activity: null,
     commands: [],
     chrome: { enabled: false, status: 'off' },
+    plugins: { loadErrors: [], reloadHeld: false },
     incognito: false,
     lastTurn: null,
     turnEnds: 0,
@@ -220,6 +221,9 @@ export const useChatStore = defineStore('chat', () => {
         break
       case 'chrome':
         s.chrome = event.chrome
+        break
+      case 'plugins':
+        s.plugins = { loadErrors: event.loadErrors, reloadHeld: event.reloadHeld }
         break
       case 'reconciled':
         applyReconciled(s, event.uuids)

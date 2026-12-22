@@ -11,6 +11,8 @@ import type {
   ChatEventBody,
   ChatMode,
   ChatPermissionInput,
+  ChatPluginError,
+  ChatPluginsState,
   ChromeState,
   ChatSnapshot,
   ChatStatus,
@@ -42,6 +44,19 @@ import {
 } from './tasks'
 import { t } from '../../i18n'
 
+/** Recortado a lo que guarda `state.json` (las descripciones de skills pueden ser largas). */
+function cut(text: string, max: number): string {
+  return text.length > max ? `${text.slice(0, max - 1)}…` : text
+}
+
+function cutCommands(
+  commands: readonly { name: string; description: string }[]
+): ChatCatalog['commands'] {
+  return commands
+    .slice(0, 1000)
+    .map((c) => ({ name: cut(c.name, 200), description: cut(c.description, 300) }))
+}
+
 /**
  * Una sesión de chat activa: su `query()` del Agent SDK con entrada en
  * streaming, el estado (cola, permisos, tareas, elementos en vivo) y la traducción a `ChatEvent`.
@@ -61,6 +76,10 @@ export interface QueryLike extends AsyncIterable<unknown> {
   supportedCommands(): Promise<{ name: string; description: string }[]>
   /** Estado de los servidores MCP (Claude en Chrome). */
   mcpServerStatus?(): Promise<{ name: string; status: string }[]>
+  /** Vuelve a leer los plugins del disco; con `holdOnCacheImpact` puede retenerla (`held`). */
+  reloadPlugins?(options?: {
+    holdOnCacheImpact?: boolean
+  }): Promise<{ commands: { name: string; description: string }[]; held?: boolean }>
   close(): void
 }
 
@@ -79,6 +98,8 @@ export interface ChatSessionDeps {
   /** Llega el id de la sesión (o cambia, si Claude Code la continuó en otra). */
   onSessionId?(session: ChatSession, previous: string | null): void
   onCatalog?(catalog: ChatCatalog): void
+  /** Plugins que no se cargaron en el `init` (vacío si se cargaron todos). */
+  onPluginErrors?(errors: ChatPluginError[]): void
   /** `rate_limit_event` recibido: el `LimitsService` lo fusiona. */
   onRateLimit?(window: LimitWindow): void
   log?: Pick<Logger, 'info' | 'warn' | 'error'>
@@ -162,6 +183,11 @@ export class ChatSession {
   private progress: Record<string, number> = {}
   private error: ChatErrorView | null = null
   private commands: ChatCatalog['commands'] = []
+  /** Modelos del último catálogo: la recarga de plugins solo devuelve comandos. */
+  private models: ChatCatalog['models'] | null = null
+  private plugins: ChatPluginsState = { loadErrors: [], reloadHeld: false }
+  /** Los plugins cambiaron mientras trabajaba o arrancaba: se recargan al terminar. */
+  private pluginReloadPending = false
 
   private turnActive = false
   private turnStartedAt: number | null = null
@@ -258,6 +284,7 @@ export class ChatSession {
       activity: this.activity,
       commands: this.commands,
       chrome: { ...this.chrome },
+      plugins: { loadErrors: [...this.plugins.loadErrors], reloadHeld: this.plugins.reloadHeld },
       incognito: this.incognito
     }
   }
@@ -632,6 +659,13 @@ export class ChatSession {
           cwd: event.cwd || this.cwd
         })
         if (this.sessionId !== previous) this.deps.onSessionId?.(this, previous)
+        // Un proceso nuevo ya arranca con los plugins del disco.
+        this.setPlugins({ loadErrors: event.pluginErrors, reloadHeld: false })
+        this.deps.onPluginErrors?.(event.pluginErrors)
+        if (this.pluginReloadPending && !this.turnActive) {
+          this.pluginReloadPending = false
+          void this.reloadPlugins(false)
+        }
         void this.refreshCatalog()
         void this.refreshChrome()
         return
@@ -806,6 +840,10 @@ export class ChatSession {
       this.pendingChrome = null
       this.setChrome(chrome)
     }
+    if (this.pluginReloadPending && this.query) {
+      this.pluginReloadPending = false
+      void this.reloadPlugins(false)
+    }
     // Lo entregado en reposo abrió este turno: si su `started` no llegó, ya está consumido.
     const opened = this.queue.filter((q) => q.state === 'sending' && !this.sentNow.has(q.uuid))
     if (opened.length > 0) {
@@ -920,6 +958,15 @@ export class ChatSession {
     }
   }
 
+  private setPlugins(plugins: ChatPluginsState): void {
+    const same =
+      plugins.reloadHeld === this.plugins.reloadHeld &&
+      plugins.loadErrors.length === 0 &&
+      this.plugins.loadErrors.length === 0
+    this.plugins = plugins
+    if (!same) this.send_({ kind: 'plugins', ...plugins, loadErrors: [...plugins.loadErrors] })
+  }
+
   private emitQueue(): void {
     this.send_({ kind: 'queue', queue: this.queue.map((q) => ({ ...q })) })
   }
@@ -932,9 +979,6 @@ export class ChatSession {
         query.supportedModels(),
         query.supportedCommands()
       ])
-      // Recortado a lo que guarda `state.json` (las descripciones de skills pueden ser largas).
-      const cut = (text: string, max: number): string =>
-        text.length > max ? `${text.slice(0, max - 1)}…` : text
       const catalog: ChatCatalog = {
         models: models.slice(0, 100).map((m) => ({
           value: cut(m.value, 100),
@@ -942,15 +986,52 @@ export class ChatSession {
           displayName: cut(m.displayName, 200),
           description: cut(m.description, 1000)
         })),
-        commands: commands
-          .slice(0, 1000)
-          .map((c) => ({ name: cut(c.name, 200), description: cut(c.description, 300) }))
+        commands: cutCommands(commands)
       }
+      this.models = catalog.models
       this.commands = catalog.commands
       this.send_({ kind: 'commands', commands: catalog.commands })
       this.deps.onCatalog?.(catalog)
     } catch (error) {
       this.log.warn('chat', `No se pudo leer el catálogo de modelos y comandos: ${String(error)}`)
+    }
+  }
+
+  // ------------------------------------------------------------------ plugins
+
+  /**
+   * Los plugins cambiaron: sin proceso no hace nada (el próximo arranca con los nuevos); si
+   * trabaja o arranca, recarga al terminar el turno; si está parada, ya.
+   */
+  pluginsChanged(): void {
+    if (!this.query) return
+    if (this.turnActive || this.status === 'starting') {
+      this.pluginReloadPending = true
+      return
+    }
+    void this.reloadPlugins(false)
+  }
+
+  /**
+   * Recarga los plugins en el proceso vivo. Sin `force`, Claude Code la retiene si cambiaría las
+   * herramientas de la conversación (`held`): la sesión lo avisa y espera a «Recargar plugins».
+   */
+  async reloadPlugins(force: boolean): Promise<void> {
+    const query = this.query
+    if (!query?.reloadPlugins) return
+    try {
+      const res = await query.reloadPlugins({ holdOnCacheImpact: !force })
+      if (query !== this.query) return
+      if (res.held === true) {
+        this.setPlugins({ ...this.plugins, reloadHeld: true })
+        return
+      }
+      this.setPlugins({ ...this.plugins, reloadHeld: false })
+      this.commands = cutCommands(Array.isArray(res.commands) ? res.commands : [])
+      this.send_({ kind: 'commands', commands: this.commands })
+      if (this.models) this.deps.onCatalog?.({ models: this.models, commands: this.commands })
+    } catch (error) {
+      this.log.warn('chat', `No se pudieron recargar los plugins: ${String(error)}`)
     }
   }
 

@@ -603,6 +603,7 @@ export const invokeContract = {
   'chat:setMode': { input: ChatSetModeInputSchema, output: z.void() },
   'chat:setChrome': { input: ChatSetChromeInputSchema, output: z.void() },
   'chat:stopTask': { input: ChatStopTaskInputSchema, output: z.void() },
+  'chat:reloadPlugins': { input: ChatSessionRefSchema, output: z.void() },
   'chat:close': { input: ChatSessionRefSchema, output: z.void() },
   'chat:reconciled': { input: ChatReconciledInputSchema, output: z.void() },
   'chat:snapshot': {
@@ -846,6 +847,8 @@ export interface Api {
     setMode(sessionId: string, mode: InvokeInput<'chat:setMode'>['mode']): Promise<Result<void>>
     setChrome(sessionId: string, enabled: boolean): Promise<Result<void>>
     stopTask(sessionId: string, taskId: string): Promise<Result<void>>
+    /** «Recargar plugins»: aplica la recarga que Claude Code retuvo. */
+    reloadPlugins(sessionId: string): Promise<Result<void>>
     close(sessionId: string): Promise<Result<void>>
     /** El renderer ya tiene de disco estos `uuid`: el main los quita de lo vivo. */
     reconciled(sessionId: string, uuids: string[]): Promise<Result<void>>

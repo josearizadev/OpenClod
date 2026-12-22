@@ -46,6 +46,7 @@ export function registerChatIpc(
   handle('chat:stopTask', ({ sessionId, taskId }) =>
     guard(() => service.stopTask(sessionId, taskId))
   )
+  handle('chat:reloadPlugins', ({ sessionId }) => guard(() => service.reloadPlugins(sessionId)))
   handle('chat:close', ({ sessionId }) => guard(() => service.close(sessionId)))
   handle('chat:reconciled', ({ sessionId, uuids }) => service.reconcile(sessionId, uuids))
   handle('chat:snapshot', ({ sessionId }) => service.snapshot(sessionId))

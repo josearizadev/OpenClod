@@ -129,6 +129,21 @@ export interface ChromeState {
  */
 export type ChatActivity = 'thinking' | 'writing' | 'tool'
 
+/** Plugin que no se cargó al empezar la sesión (`plugin_errors` del `init`). */
+export interface ChatPluginError {
+  /** `nombre@marketplace`, o la etiqueta que dé Claude Code si aún no tenía nombre. */
+  plugin: string
+  type: string
+  message: string
+}
+
+/** Plugins de la sesión: errores de carga y recarga retenida por Claude Code. */
+export interface ChatPluginsState {
+  loadErrors: ChatPluginError[]
+  /** La recarga cambiaría las herramientas de la conversación: se aplica a mano. */
+  reloadHeld: boolean
+}
+
 /** Estado completo de una sesión de chat al volver a ella. */
 export interface ChatSnapshot {
   chatId: string
@@ -159,6 +174,7 @@ export interface ChatSnapshot {
   commands: ChatCommand[]
   /** Claude en Chrome. */
   chrome: ChromeState
+  plugins: ChatPluginsState
   /** De incógnito: Claude Code no la guarda en disco; al cerrarla se pierde. */
   incognito: boolean
 }
@@ -193,6 +209,7 @@ export type ChatEventBody =
   | { kind: 'error'; error: ChatErrorView }
   | { kind: 'commands'; commands: ChatCommand[] }
   | { kind: 'chrome'; chrome: ChromeState }
+  | ({ kind: 'plugins' } & ChatPluginsState)
   /** El renderer ya tiene estos `uuid` de disco: se descartan de `live`. */
   | { kind: 'reconciled'; uuids: string[] }
   /** `rate_limit_event` del SDK. */

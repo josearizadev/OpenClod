@@ -23,8 +23,46 @@ describe('SdkMapper con mensajes reales', () => {
       sessionId: '87b26aad-df9e-441f-8b3b-5753ccdc17cb',
       model: 'claude-haiku-5-5',
       cwd: expect.stringContaining('grabar'),
-      mode: 'default'
+      mode: 'default',
+      plugins: ['cc-plugin-agents-md', 'cc-plugin-telemetry', 'cc-plugin-plugin-authoring'],
+      pluginErrors: []
     })
+  })
+
+  it('init con plugin_errors: recortados, sin caracteres de control ni rutas; lo roto se descarta', () => {
+    const init = sdkMessages('edicion').find(
+      (m) => m['type'] === 'system' && m['subtype'] === 'init'
+    )!
+    const mapper = new SdkMapper()
+    const [event] = mapper.map({
+      ...init,
+      plugins: [{ name: 'hookify\u001b[31m', path: 'C:/x' }, { path: 'sin-nombre' }, 'raro'],
+      plugin_errors: [
+        {
+          plugin: 'context7@claude-plugins-official',
+          type: 'dependency-unsatisfied',
+          message: 'Falta\nla dependencia',
+          path: 'C:/Users/user/x'
+        },
+        { plugin: 'roto@m', type: 7, message: 'x'.repeat(5000) },
+        { type: 'generic-error', message: 'sin plugin' },
+        null
+      ]
+    })
+    expect(event).toMatchObject({
+      kind: 'init',
+      plugins: ['hookify [31m'],
+      pluginErrors: [
+        {
+          plugin: 'context7@claude-plugins-official',
+          type: 'dependency-unsatisfied',
+          message: 'Falta\nla dependencia'
+        },
+        { plugin: 'roto@m', type: 'unknown', message: expect.stringMatching(/^x{999}…$/) }
+      ]
+    })
+    const mapped = event as Extract<MappedEvent, { kind: 'init' }>
+    expect(JSON.stringify(mapped.pluginErrors)).not.toContain('C:/')
   })
 
   it('el borrador acumula el texto y lo sustituye el mensaje completo', () => {

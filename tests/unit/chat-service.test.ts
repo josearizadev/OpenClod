@@ -16,7 +16,7 @@ import {
   resolveClaudeExecutable,
   baseOptions
 } from '../../src/main/services/chat/claude-runtime'
-import type { ChatEvent } from '../../src/shared/chat'
+import type { ChatCatalog, ChatEvent, ChatPluginError } from '../../src/shared/chat'
 import { emitUntil, fakeFactory, flush, isResult, pushes, replay } from './chat-fake-query'
 
 const quiet = { info: (): void => {}, warn: (): void => {}, error: (): void => {} }
@@ -407,6 +407,127 @@ describe('ChatService', () => {
       code: 'NOT_FOUND'
     })
     expect(queries).toHaveLength(1)
+  })
+})
+
+describe('ChatService: plugins', () => {
+  const isInit = (l: Record<string, unknown>): boolean =>
+    l['type'] === 'system' && l['subtype'] === 'init'
+  const reloads = (calls: string[]): string[] => calls.filter((c) => c.startsWith('reloadPlugins'))
+
+  /** Sesión de `saltar` hasta el final del turno: parada, con proceso. */
+  async function idleSession(
+    extra: Partial<ChatServiceDeps> = {}
+  ): Promise<ReturnType<typeof setup> & { id: string }> {
+    const ctx = setup({}, extra)
+    const [a] = pushes('saltar')
+    await ctx.service.start({ cwd: join(ctx.root, 'proyecto'), text: a!.text, uuid: a!.uuid })
+    await flush()
+    await emitUntil(ctx.queries[0]!, replay('saltar'), isResult)
+    await flush()
+    const id = ctx.service.active()[0]!.sessionId!
+    return { ...ctx, id }
+  }
+
+  it('parada: recarga ya (reteniéndola si cambia las herramientas) y actualiza el menú «/»', async () => {
+    const catalogs: ChatCatalog[] = []
+    const { service, queries, log, id } = await idleSession({ onCatalog: (c) => catalogs.push(c) })
+    log.length = 0
+    service.reloadPluginsAll()
+    await flush()
+    expect(reloads(queries[0]!.calls)).toEqual(['reloadPlugins:hold'])
+    expect(log.filter((e) => e.kind === 'commands').at(-1)).toMatchObject({
+      commands: [{ name: 'hookify:hookify', description: 'Crea hooks' }]
+    })
+    expect(service.snapshot(id)!.commands).toEqual([
+      { name: 'hookify:hookify', description: 'Crea hooks' }
+    ])
+    expect(catalogs.at(-1)).toMatchObject({
+      models: [{ value: 'haiku' }],
+      commands: [{ name: 'hookify:hookify' }]
+    })
+    // Sin recarga retenida no hay aviso.
+    expect(log.some((e) => e.kind === 'plugins')).toBe(false)
+  })
+
+  it('trabajando: recarga al terminar el turno, no antes', async () => {
+    const { service, root, queries } = setup()
+    const [a] = pushes('saltar')
+    await service.start({ cwd: join(root, 'proyecto'), text: a!.text, uuid: a!.uuid })
+    await flush()
+    const r = replay('saltar')
+    await emitUntil(queries[0]!, r, isInit)
+    await flush()
+    expect(service.active()[0]!.status).toBe('working')
+    service.reloadPluginsAll()
+    await flush()
+    expect(reloads(queries[0]!.calls)).toEqual([])
+    await emitUntil(queries[0]!, r, isResult)
+    await flush()
+    expect(reloads(queries[0]!.calls)).toEqual(['reloadPlugins:hold'])
+  })
+
+  it('retenida: evento y estado `reloadHeld`; «Recargar plugins» la fuerza', async () => {
+    const { service, queries, log, id } = await idleSession()
+    queries[0]!.reloadResponse = { commands: [], held: true }
+    const before = service.snapshot(id)!.commands
+    service.reloadPluginsAll()
+    await flush()
+    expect(log.filter((e) => e.kind === 'plugins').at(-1)).toMatchObject({
+      reloadHeld: true,
+      loadErrors: []
+    })
+    expect(service.snapshot(id)!.plugins.reloadHeld).toBe(true)
+    // Retenida: el menú no cambia.
+    expect(service.snapshot(id)!.commands).toEqual(before)
+
+    queries[0]!.reloadResponse = { commands: [{ name: 'nuevo', description: '' }] }
+    await service.reloadPlugins(id)
+    expect(reloads(queries[0]!.calls)).toEqual(['reloadPlugins:hold', 'reloadPlugins:force'])
+    expect(service.snapshot(id)!.plugins.reloadHeld).toBe(false)
+    expect(log.filter((e) => e.kind === 'plugins').at(-1)).toMatchObject({ reloadHeld: false })
+    expect(service.snapshot(id)!.commands).toEqual([{ name: 'nuevo', description: '' }])
+  })
+
+  it('proceso cerrado: no recarga ni lo relanza; otro proyecto (`local`): no le afecta', async () => {
+    const { service, queries, root } = await idleSession()
+    service.reloadPluginsAll(join(root, 'otro'))
+    await flush()
+    expect(reloads(queries[0]!.calls)).toEqual([])
+    service.reloadPluginsAll(join(root, 'proyecto'))
+    await flush()
+    expect(reloads(queries[0]!.calls)).toEqual(['reloadPlugins:hold'])
+
+    queries[0]!.crash()
+    await flush()
+    expect(service.active()[0]!.status).toBe('closed')
+    service.reloadPluginsAll()
+    await flush()
+    expect(reloads(queries[0]!.calls)).toEqual(['reloadPlugins:hold'])
+    expect(queries).toHaveLength(1)
+  })
+
+  it('errores de carga del `init`: evento en la sesión y aviso al servicio de plugins', async () => {
+    const seen: ChatPluginError[][] = []
+    const { service, root, queries, log } = setup({}, { onPluginErrors: (e) => seen.push(e) })
+    const [a] = pushes('saltar')
+    await service.start({ cwd: join(root, 'proyecto'), text: a!.text, uuid: a!.uuid })
+    await flush()
+    const init = replay('saltar').lines.find(isInit)!
+    const error = {
+      plugin: 'hookify@claude-plugins-official',
+      type: 'hook-load-failed',
+      message: 'x'
+    }
+    queries[0]!.emit({ ...init, plugin_errors: [error] })
+    await flush()
+    expect(seen).toEqual([[error]])
+    expect(log.filter((e) => e.kind === 'plugins').at(-1)).toMatchObject({
+      loadErrors: [error],
+      reloadHeld: false
+    })
+    const id = service.active()[0]!.sessionId!
+    expect(service.snapshot(id)!.plugins.loadErrors).toEqual([error])
   })
 })
 

@@ -173,6 +173,7 @@ const api: Api = {
     setMode: (sessionId, mode) => invoke('chat:setMode', { sessionId, mode }),
     setChrome: (sessionId, enabled) => invoke('chat:setChrome', { sessionId, enabled }),
     stopTask: (sessionId, taskId) => invoke('chat:stopTask', { sessionId, taskId }),
+    reloadPlugins: (sessionId) => invoke('chat:reloadPlugins', { sessionId }),
     close: (sessionId) => invoke('chat:close', { sessionId }),
     reconciled: (sessionId, uuids) => invoke('chat:reconciled', { sessionId, uuids }),
     snapshot: (sessionId) => invoke('chat:snapshot', { sessionId }),

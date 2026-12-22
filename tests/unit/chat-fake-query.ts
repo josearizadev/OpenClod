@@ -64,6 +64,17 @@ export class FakeQuery implements QueryLike {
     return [{ name: 'siguiente', description: 'Avanza' }]
   }
   mcpServerStatus = async (): Promise<{ name: string; status: string }[]> => []
+  /** Respuesta de la próxima `reloadPlugins`. */
+  reloadResponse: { commands: { name: string; description: string }[]; held?: boolean } = {
+    commands: [{ name: 'hookify:hookify', description: 'Crea hooks' }],
+    held: false
+  }
+  async reloadPlugins(options?: {
+    holdOnCacheImpact?: boolean
+  }): Promise<{ commands: { name: string; description: string }[]; held?: boolean }> {
+    this.calls.push(`reloadPlugins:${options?.holdOnCacheImpact ? 'hold' : 'force'}`)
+    return this.reloadResponse
+  }
   close(): void {
     this.closed = true
     this.out.close()

@@ -455,7 +455,11 @@ app.whenReady().then(() => {
     knownModels: () =>
       store
         .get()
-        .chatCache.models.flatMap((m) => (m.resolvedModel ? [m.value, m.resolvedModel] : [m.value]))
+        .chatCache.models.flatMap((m) =>
+          m.resolvedModel ? [m.value, m.resolvedModel] : [m.value]
+        ),
+    // `plugins` se crea más abajo; solo se llama desde el `init` de una sesión.
+    onPluginErrors: (errors) => plugins.setLoadErrors(errors)
   })
 
   // Paula: encargos a una IA local con sus cerebros, claves cifradas por servidor y un gestor que
@@ -916,9 +920,10 @@ app.whenReady().then(() => {
     homeDir: homedir(),
     logger
   })
-  plugins.onChanged(() => {
+  plugins.onChanged((change) => {
     for (const w of BrowserWindow.getAllWindows())
       if (!w.webContents.isDestroyed()) w.webContents.send('plugins:changed')
+    chat.reloadPluginsAll(change.scope === 'local' ? change.projectCwd : undefined)
   })
   registerPluginsIpc(plugins, rootDeps)
   // «Actualizar» reintenta la vigilancia si estaba apagada o en sondeo.

@@ -7,6 +7,7 @@ import type {
   ChatEvent,
   ChatMode,
   ChatPermissionInput,
+  ChatPluginError,
   ChatSnapshot
 } from '../../../shared/chat'
 import { logger as defaultLogger, type Logger } from '../logger'
@@ -54,6 +55,8 @@ export interface ChatServiceDeps {
   emit: (event: ChatEvent) => void
   onTurnEnd?: () => void
   onCatalog?: (catalog: ChatCatalog) => void
+  /** Plugins que no se cargaron en el último `init` de una sesión. */
+  onPluginErrors?: (errors: ChatPluginError[]) => void
   onRateLimit?: (window: LimitWindow) => void
   /** Claude en Chrome por defecto en esa carpeta (preferencia del proyecto). */
   chromeDefault?: (cwd: string) => boolean
@@ -332,6 +335,23 @@ export class ChatService {
     return this.require(sessionId).stopTask(taskId)
   }
 
+  /**
+   * Los plugins cambiaron: recargan las sesiones con proceso; las que trabajan, al terminar el
+   * turno. `projectCwd`: el cambio es de ámbito `local` y solo afecta a las de esa carpeta.
+   */
+  reloadPluginsAll(projectCwd?: string): void {
+    const key = projectCwd ? pathKey(projectCwd) : null
+    for (const session of this.sessions) {
+      if (key && pathKey(session.cwd) !== key) continue
+      session.pluginsChanged()
+    }
+  }
+
+  /** «Recargar plugins»: aplica la recarga que Claude Code retuvo. */
+  reloadPlugins(sessionId: string): Promise<void> {
+    return this.require(sessionId).reloadPlugins(true)
+  }
+
   reconcile(sessionId: string, uuids: string[]): void {
     this.bySessionId.get(sessionId)?.reconcile(uuids)
   }
@@ -453,6 +473,7 @@ export class ChatService {
         }
       },
       ...(this.deps.onCatalog ? { onCatalog: this.deps.onCatalog } : {}),
+      ...(this.deps.onPluginErrors ? { onPluginErrors: this.deps.onPluginErrors } : {}),
       ...(this.deps.onRateLimit ? { onRateLimit: this.deps.onRateLimit } : {}),
       log: this.log,
       now: this.now,

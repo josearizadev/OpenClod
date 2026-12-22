@@ -1,10 +1,17 @@
-import type { ChatActivity, ChatErrorCode, ChatErrorView, ChatMode } from '../../../shared/chat'
+import type {
+  ChatActivity,
+  ChatErrorCode,
+  ChatErrorView,
+  ChatMode,
+  ChatPluginError
+} from '../../../shared/chat'
 import type { LimitWindow } from '../../../shared/usage'
 import { readRateLimitEvent } from '../sdk-usage'
 import type { TranscriptItem } from '../../../shared/sessions'
 import { SdkRecords } from './sdk-records'
 import type { MessageKey } from '../../../shared/i18n'
 import { t } from '../../i18n'
+import { cleanText } from '../plugins/plugin-parse'
 
 /**
  * Traducción de los mensajes del Agent SDK. Tolerante: recibe `unknown`,
@@ -30,7 +37,16 @@ export type CommandState = 'queued' | 'started' | 'completed' | 'cancelled'
 
 /** Lo que la sesión necesita de cada mensaje; ella lo convierte en `ChatEvent`. */
 export type MappedEvent =
-  | { kind: 'init'; sessionId: string; model: string; cwd: string; mode?: ChatMode }
+  | {
+      kind: 'init'
+      sessionId: string
+      model: string
+      cwd: string
+      mode?: ChatMode
+      /** Nombres de los plugins cargados. */
+      plugins: string[]
+      pluginErrors: ChatPluginError[]
+    }
   | { kind: 'items'; items: TranscriptItem[] }
   | { kind: 'subagent-items'; toolUseId: string; items: TranscriptItem[] }
   /** Texto acumulado del bloque en streaming del hilo principal. */
@@ -68,6 +84,34 @@ const RESULT_ERRORS: Record<string, MessageKey> = {
   error_max_budget_usd: 'Se alcanzó el límite de gasto.',
   error_during_execution: 'Error durante la ejecución.',
   error_max_structured_output_retries: 'No se pudo obtener una respuesta con el formato pedido.'
+}
+
+const MAX_PLUGINS = 200
+
+/** Nombres de `plugins` del `init` (los pone el autor del plugin: recortados). */
+function initPlugins(value: unknown): string[] {
+  if (!Array.isArray(value)) return []
+  return value.slice(0, MAX_PLUGINS).flatMap((p) => {
+    const name = isObj(p) ? cleanText(p['name'], 100) : undefined
+    return name ? [name] : []
+  })
+}
+
+/** `plugin_errors` del `init`, recortados; sin `path` (rutas locales). */
+function initPluginErrors(value: unknown): ChatPluginError[] {
+  if (!Array.isArray(value)) return []
+  return value.slice(0, MAX_PLUGINS).flatMap((e) => {
+    if (!isObj(e)) return []
+    const plugin = cleanText(e['plugin'], 201)
+    if (!plugin) return []
+    return [
+      {
+        plugin,
+        type: cleanText(e['type'], 100) ?? 'unknown',
+        message: cleanText(e['message'], 1000, true) ?? ''
+      }
+    ]
+  })
 }
 
 export function chatError(code: ChatErrorCode, detail?: string, message?: string): ChatErrorView {
@@ -198,7 +242,9 @@ export class SdkMapper {
           sessionId: str(msg['session_id']) ?? '',
           model: str(msg['model']) ?? '',
           cwd: str(msg['cwd']) ?? '',
-          ...(mode && MODES.has(mode) ? { mode: mode as ChatMode } : {})
+          ...(mode && MODES.has(mode) ? { mode: mode as ChatMode } : {}),
+          plugins: initPlugins(msg['plugins']),
+          pluginErrors: initPluginErrors(msg['plugin_errors'])
         }
       ]
     }
