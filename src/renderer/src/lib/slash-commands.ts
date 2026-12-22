@@ -12,6 +12,8 @@ export type SlashSource = 'claude' | 'app' | 'terminal'
 
 export interface SlashEntry extends ChatCommand {
   source: SlashSource
+  /** Comando o skill de un plugin (`plugin:cmd`): el nombre del plugin. */
+  plugin?: string
 }
 
 export type AppCommandId =
@@ -28,6 +30,7 @@ export type AppCommandId =
   | 'new'
   | 'files'
   | 'terminal'
+  | 'plugins'
 
 interface AppCommand {
   id: AppCommandId
@@ -64,7 +67,8 @@ const APP_COMMANDS: AppCommand[] = [
   },
   { id: 'new', name: 'new', description: t('Empezar una sesión nueva') },
   { id: 'files', name: 'files', description: t('Abrir el panel de archivos') },
-  { id: 'terminal', name: 'terminal', description: t('Continuar esta sesión en la terminal') }
+  { id: 'terminal', name: 'terminal', description: t('Continuar esta sesión en la terminal') },
+  { id: 'plugins', name: 'plugin', aliases: ['plugins'], description: t('Gestionar plugins') }
 ]
 
 /**
@@ -97,7 +101,6 @@ const TERMINAL_COMMANDS: ChatCommand[] = [
   { name: 'logout', description: t('Cerrar la sesión de la cuenta') },
   { name: 'loops', description: t('Bucles programados') },
   { name: 'mobile', description: t('Código QR de la app móvil') },
-  { name: 'plugin', description: t('Gestionar plugins') },
   { name: 'powerup', description: t('Lecciones interactivas') },
   { name: 'privacy-settings', description: t('Ajustes de privacidad') },
   { name: 'radio', description: t('Radio lo-fi') },
@@ -173,7 +176,15 @@ export function slashEntries(catalog: readonly ChatCommand[]): SlashEntry[] {
     out.push(entry)
   }
   for (const c of APP_COMMANDS) add({ name: c.name, description: c.description, source: 'app' })
-  for (const c of catalog) add({ name: c.name, description: c.description, source: 'claude' })
+  for (const c of catalog) {
+    const prefix = c.name.indexOf(':') > 0 ? c.name.slice(0, c.name.indexOf(':')) : undefined
+    add({
+      name: c.name,
+      description: c.description,
+      source: 'claude',
+      ...(prefix ? { plugin: prefix } : {})
+    })
+  }
   for (const c of TERMINAL_COMMANDS) add({ ...c, source: 'terminal' })
   return out
 }

@@ -16,6 +16,7 @@ import {
 } from 'reka-ui'
 import BackgroundTasks from '../components/chat/BackgroundTasks.vue'
 import ChatErrorNotice from '../components/chat/ChatErrorNotice.vue'
+import PluginsNotice from '../components/chat/PluginsNotice.vue'
 import RateLimitNotice from '../components/chat/RateLimitNotice.vue'
 import ActivityRow from '../components/chat/ActivityRow.vue'
 import type { Quote } from '../lib/quotes'
@@ -846,6 +847,13 @@ async function setFavorite(value: boolean): Promise<void> {
         <div class="mx-auto w-full max-w-chat shrink-0 px-6 pb-4">
           <Expand>
             <p v-if="sendError" class="mb-2 text-sm text-danger" role="alert">{{ sendError }}</p>
+          </Expand>
+          <Expand>
+            <PluginsNotice
+              v-if="live && (live.plugins.loadErrors.length > 0 || live.plugins.reloadHeld)"
+              :session-id="id"
+              :plugins="live.plugins"
+            />
           </Expand>
           <Composer
             ref="composer"

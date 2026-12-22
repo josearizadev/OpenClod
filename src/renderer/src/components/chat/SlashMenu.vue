@@ -6,7 +6,7 @@ import Expand from '../ui/Expand.vue'
 /**
  * Autocompletado de comandos (pregunta abierta 6): al escribir `/` al principio del compositor,
  * los comandos que empiezan por lo escrito, con su descripción y, si no los ejecuta Claude Code,
- * quién lo hace (la app o la terminal). El teclado lo lleva el compositor (↑/↓,
+ * quién lo hace (la app o la terminal) o de qué plugin es. El teclado lo lleva el compositor (↑/↓,
  * Enter/Tab, Esc).
  */
 defineProps<{
@@ -48,6 +48,12 @@ const emit = defineEmits<{ pick: [name: string]; hover: [index: number] }>()
               : t('Solo funciona en la terminal de Claude Code')
           "
           >{{ SOURCE_LABELS[command.source] }}</span
+        >
+        <span
+          v-else-if="command.plugin"
+          class="max-w-32 shrink-0 truncate rounded-[4px] border border-border px-1 text-[11px] leading-4 text-muted"
+          :title="t('Del plugin {name}', { name: command.plugin })"
+          >{{ command.plugin }}</span
         >
       </li>
     </ul>

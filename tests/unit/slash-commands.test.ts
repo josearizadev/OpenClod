@@ -5,7 +5,8 @@ const catalog = [
   { name: 'compact', description: 'Resumir' },
   { name: 'siguiente', description: 'Avanza' },
   { name: 'status', description: 'Propio del usuario' },
-  { name: '__remote-workflow', description: 'Interno' }
+  { name: '__remote-workflow', description: 'Interno' },
+  { name: 'commit-commands:commit', description: 'Hacer un commit' }
 ]
 
 describe('comandos /', () => {
@@ -44,5 +45,29 @@ describe('comandos /', () => {
     expect(entries.find((e) => e.name === 'compact')?.source).toBe('claude')
     expect(entries.find((e) => e.name === 'status')?.source).toBe('claude')
     expect(entries.find((e) => e.name === 'login')?.source).toBe('terminal')
+  })
+
+  it('/plugin y /plugins abren la pantalla de plugins, no la terminal', () => {
+    expect(classifySlash('/plugin', catalog)).toMatchObject({ kind: 'app', id: 'plugins' })
+    expect(classifySlash('/plugins', catalog)).toMatchObject({ kind: 'app', id: 'plugins' })
+    expect(classifySlash('/Plugin install x', catalog)).toMatchObject({
+      kind: 'app',
+      id: 'plugins',
+      args: 'install x'
+    })
+    const entries = slashEntries(catalog)
+    expect(entries.filter((e) => e.name === 'plugin')).toEqual([
+      expect.objectContaining({ source: 'app' })
+    ])
+  })
+
+  it('los comandos de un plugin llevan su nombre como fuente', () => {
+    expect(classifySlash('/commit-commands:commit', catalog)).toEqual({ kind: 'claude' })
+    const entries = slashEntries(catalog)
+    expect(entries.find((e) => e.name === 'commit-commands:commit')).toMatchObject({
+      source: 'claude',
+      plugin: 'commit-commands'
+    })
+    expect(entries.find((e) => e.name === 'compact')?.plugin).toBeUndefined()
   })
 })

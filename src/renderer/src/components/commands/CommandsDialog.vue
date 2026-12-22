@@ -75,7 +75,15 @@ function pick(name: string): void {
                   @click="pick(c.name)"
                 >
                   <code class="shrink-0 font-mono text-[13px]">/{{ c.name }}</code>
-                  <span class="min-w-0 truncate text-xs text-muted">{{ c.description }}</span>
+                  <span class="min-w-0 flex-1 truncate text-xs text-muted">{{
+                    c.description
+                  }}</span>
+                  <span
+                    v-if="c.plugin"
+                    class="max-w-32 shrink-0 truncate rounded-[4px] border border-border px-1 text-[11px] leading-4 text-muted"
+                    :title="t('Del plugin {name}', { name: c.plugin })"
+                    >{{ c.plugin }}</span
+                  >
                 </button>
               </li>
             </ul>

@@ -2110,5 +2110,13 @@ export const en = {
   'No hay plugins instalados.': 'No plugins installed.',
   'Del repositorio': 'From the repository',
   'Activo en este proyecto': 'On in this project',
-  'Activo en este proyecto: {name}': 'On in this project: {name}'
+  'Activo en este proyecto: {name}': 'On in this project: {name}',
+  'Del plugin {name}': 'From the {name} plugin',
+  '1 plugin no se cargó': '1 plugin failed to load',
+  '{n} plugins no se cargaron': '{n} plugins failed to load',
+  'Ver la ficha de {name}': 'Open the details of {name}',
+  'Hay cambios en los plugins': 'There are plugin changes',
+  'aplicarlos cambia las herramientas de esta conversación':
+    'applying them changes the tools of this conversation',
+  'Recargar plugins': 'Reload plugins'
 } satisfies Record<string, string>

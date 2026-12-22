@@ -156,6 +156,9 @@ function runApp(id: AppCommandId, args: string): void {
     case 'theme':
       void router.push('/ajustes')
       return
+    case 'plugins':
+      void router.push('/plugins')
+      return
     case 'new':
       void router.push('/')
       return
