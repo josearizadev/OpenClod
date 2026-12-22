@@ -10,11 +10,14 @@ import { PAULA_AVAILABLE } from '../../../shared/local-ai'
 import PaulaSection from '../components/settings/PaulaSection.vue'
 import SettingRow from '../components/settings/SettingRow.vue'
 import SettingSwitch from '../components/settings/SettingSwitch.vue'
+import SpecStoreSection from '../components/settings/SpecStoreSection.vue'
+import UpdateSection from '../components/settings/UpdateSection.vue'
 import SkinPicker from '../components/ui/SkinPicker.vue'
 import ThemeToggle from '../components/ui/ThemeToggle.vue'
 import { useAuthStore } from '../stores/auth'
 import { useTerminalStore } from '../stores/terminal'
 import { useUiStore } from '../stores/ui'
+import { useUpdateStore } from '../stores/update'
 import { useUsageStore } from '../stores/usage'
 
 /**
@@ -25,6 +28,7 @@ const ui = useUiStore()
 const usage = useUsageStore()
 const auth = useAuthStore()
 const terminals = useTerminalStore()
+const update = useUpdateStore()
 
 /** `?seccion=paula` (p. ej. desde la píldora de Paula) lleva a esa sección. */
 const route = useRoute()
@@ -98,6 +102,9 @@ async function setShellMenu(enabled: boolean): Promise<void> {
 }
 
 onMounted(async () => {
+  // Automática: no repite el aviso aplazado. El main no busca si ya hay una búsqueda, una
+  // descarga o una versión lista.
+  update.check(false)
   void window.api.system.shellMenu().then((r) => (shellMenu.value = r.ok ? r.data : null))
   await ui.loadSettings()
   void auth.refresh()
@@ -172,6 +179,8 @@ const section =
 
 <template>
   <div class="mx-auto flex w-full max-w-[40rem] flex-col gap-8 px-6 py-8">
+    <UpdateSection :version="info?.app ?? null" />
+
     <section aria-labelledby="ajustes-general">
       <h2 id="ajustes-general" :class="sectionTitle">{{ t('General') }}</h2>
       <div :class="section">
@@ -272,6 +281,8 @@ const section =
         {{ t('OpenClod solo lee esta carpeta; las sesiones las escribe Claude Code.') }}
       </p>
     </section>
+
+    <SpecStoreSection />
 
     <PaulaSection v-if="PAULA_AVAILABLE" />
 

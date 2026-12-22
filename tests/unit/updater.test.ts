@@ -15,20 +15,27 @@ class FakeUpdater extends EventEmitter implements UpdaterLike {
   quitAndInstall = vi.fn()
 }
 
-function setup(): { fake: FakeUpdater; emitted: UpdateStatus[] } & ReturnType<
-  typeof createAppUpdater
-> {
+function setup(skipped: string | null = null): {
+  fake: FakeUpdater
+  emitted: UpdateStatus[]
+  saved: () => string | null
+} & ReturnType<typeof createAppUpdater> {
   const fake = new FakeUpdater()
   const emitted: UpdateStatus[] = []
+  let skippedVersion = skipped
   const updater = createAppUpdater({
     updater: fake,
     emit: (status) => emitted.push(status),
+    skipped: () => skippedVersion,
+    saveSkipped: (version) => {
+      skippedVersion = version
+    },
     log,
     now: () => new Date('2026-10-22T10:00:00Z'),
     firstCheckMs: 1000,
     intervalMs: 60_000
   })
-  return Object.assign(updater, { fake, emitted })
+  return Object.assign(updater, { fake, emitted, saved: () => skippedVersion })
 }
 
 afterEach(() => {
@@ -97,6 +104,65 @@ describe('createAppUpdater', () => {
   it('instalar solo con una versión lista: en silencio y vuelve a abrir la app', () => {
     const u = setup()
     expect(u.install()).toBe(false)
+    u.fake.emit('update-downloaded', { version: '1.4.0' })
+    expect(u.install()).toBe(true)
+    expect(u.fake.quitAndInstall).toHaveBeenCalledWith(true, true)
+  })
+
+  it('la versión omitida se marca al descargar y al quedar lista, y no se instala al salir', () => {
+    const u = setup('1.4.0')
+    u.fake.emit('update-available', { version: '1.4.0' })
+    expect(u.status()).toEqual({
+      state: 'downloading',
+      version: '1.4.0',
+      percent: 0,
+      skipped: true
+    })
+    expect(u.fake.autoInstallOnAppQuit).toBe(true)
+    u.fake.emit('download-progress', { percent: 50 })
+    expect(u.status()).toEqual({
+      state: 'downloading',
+      version: '1.4.0',
+      percent: 50,
+      skipped: true
+    })
+    u.fake.emit('update-downloaded', { version: '1.4.0' })
+    expect(u.status()).toEqual({ state: 'ready', version: '1.4.0', skipped: true })
+    expect(u.fake.autoInstallOnAppQuit).toBe(false)
+  })
+
+  it('una versión posterior a la omitida no está omitida y se instala al salir', () => {
+    const u = setup('1.4.0')
+    u.fake.emit('update-available', { version: '1.5.0' })
+    u.fake.emit('update-downloaded', { version: '1.5.0' })
+    expect(u.status()).toEqual({ state: 'ready', version: '1.5.0' })
+    expect(u.fake.autoInstallOnAppQuit).toBe(true)
+  })
+
+  it('skip: guarda, marca la versión actual y lo emite; null deja de omitir', () => {
+    const u = setup()
+    u.fake.emit('update-downloaded', { version: '1.4.0' })
+    expect(u.fake.autoInstallOnAppQuit).toBe(true)
+    u.skip('1.4.0')
+    expect(u.saved()).toBe('1.4.0')
+    expect(u.emitted.at(-1)).toEqual({ state: 'ready', version: '1.4.0', skipped: true })
+    expect(u.fake.autoInstallOnAppQuit).toBe(false)
+    u.skip(null)
+    expect(u.saved()).toBeNull()
+    expect(u.emitted.at(-1)).toEqual({ state: 'ready', version: '1.4.0' })
+    expect(u.fake.autoInstallOnAppQuit).toBe(true)
+  })
+
+  it('skip sin versión en curso solo guarda y no cambia el estado', () => {
+    const u = setup()
+    u.skip('1.4.0')
+    expect(u.saved()).toBe('1.4.0')
+    expect(u.status()).toEqual({ state: 'idle' })
+    expect(u.fake.autoInstallOnAppQuit).toBe(true)
+  })
+
+  it('install funciona con la versión omitida («Instalar igualmente»)', () => {
+    const u = setup('1.4.0')
     u.fake.emit('update-downloaded', { version: '1.4.0' })
     expect(u.install()).toBe(true)
     expect(u.fake.quitAndInstall).toHaveBeenCalledWith(true, true)

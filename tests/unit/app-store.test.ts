@@ -148,6 +148,9 @@ describe('AppStore', () => {
       windowState: null,
       projectPrefs: {},
       sessionMoves: {},
+      specs: { location: 'app' },
+      update: { skippedVersion: null },
+      specsRoot: null,
       localAi: defaultLocalAi(),
       sessionFolders: [],
       projectContext: {}
@@ -190,6 +193,9 @@ describe('AppStore', () => {
       windowState: null,
       projectPrefs: {},
       sessionMoves: {},
+      specs: { location: 'app' },
+      update: { skippedVersion: null },
+      specsRoot: null,
       localAi: defaultLocalAi(),
       sessionFolders: [],
       projectContext: {}
@@ -226,6 +232,9 @@ describe('AppStore', () => {
       windowState: null,
       projectPrefs: {},
       sessionMoves: {},
+      specs: { location: 'app' },
+      update: { skippedVersion: null },
+      specsRoot: null,
       localAi: defaultLocalAi(),
       sessionFolders: [],
       projectContext: {}
@@ -353,6 +362,18 @@ describe('AppStore', () => {
     const file = join(tempDir(), 'state.json')
     createAppStore(file, { warn: vi.fn() }).set({ paula: { enabled: true } })
     expect(createAppStore(file, { warn: vi.fn() }).get().paula).toEqual({ enabled: true })
+  })
+
+  it('un state.json sin `update` carga sin versión omitida; la omitida se conserva', () => {
+    const file = join(tempDir(), 'state.json')
+    writeFileSync(file, JSON.stringify({ theme: 'dark', welcomed: true }), 'utf8')
+    const warn = vi.fn()
+    const store = createAppStore(file, { warn })
+    expect(warn).not.toHaveBeenCalled()
+    expect(store.get().theme).toBe('dark')
+    expect(store.get().update).toEqual({ skippedVersion: null })
+    store.set({ update: { skippedVersion: '1.21.0' } })
+    expect(createAppStore(file, { warn }).get().update).toEqual({ skippedVersion: '1.21.0' })
   })
 
   it('rechaza un proyecto no válido sin cambiar el estado', () => {

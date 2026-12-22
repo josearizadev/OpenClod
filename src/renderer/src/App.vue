@@ -18,6 +18,7 @@ import FolderRemoveDialog from './components/sessions/FolderRemoveDialog.vue'
 import RemoveSelectionDialog from './components/sessions/RemoveSelectionDialog.vue'
 import NewSpecFolderDialog from './components/spec/NewSpecFolderDialog.vue'
 import AboutDialog from './components/ui/AboutDialog.vue'
+import UpdateDialog from './components/ui/UpdateDialog.vue'
 import AppToast from './components/ui/AppToast.vue'
 import EditContextMenu from './components/ui/EditContextMenu.vue'
 import type { AppCommand } from '../../shared/types'
@@ -309,6 +310,7 @@ onBeforeUnmount(() => {
     <AppToast />
     <EditContextMenu />
     <AboutDialog v-model:open="ui.aboutOpen" />
+    <UpdateDialog />
     <ConfirmDialog
       v-model:open="resumeOpen"
       :title="t('¿Continuar en la terminal?')"

@@ -5,7 +5,8 @@ import { t } from '../i18n'
 /**
  * Actualizaciones de la app con `electron-updater`. Busca al arrancar y cada pocas horas,
  * descarga sola la versión nueva y la deja lista: se instala al reiniciar desde la app o, si no,
- * al salir. El `autoUpdater` llega inyectado para poder probarlo sin Electron.
+ * al salir. Una versión omitida se descarga igual, pero no se instala al salir (solo si el usuario
+ * la instala a mano). El `autoUpdater` llega inyectado para poder probarlo sin Electron.
  */
 
 /** Lo que se usa de `autoUpdater` (electron-updater). */
@@ -26,6 +27,10 @@ export interface AppUpdaterOptions {
   /** `null` en desarrollo: la app no se actualiza y el estado es `disabled`. */
   updater: UpdaterLike | null
   emit: (status: UpdateStatus) => void
+  /** Versión omitida guardada en los ajustes; sin opción, ninguna. */
+  skipped?: () => string | null
+  /** Guarda la versión omitida (`null` = dejar de omitir). */
+  saveSkipped?: (version: string | null) => void
   log: Logger
   now?: () => Date
   /** Primera búsqueda tras arrancar. */
@@ -40,6 +45,8 @@ export interface AppUpdater {
   check(): Promise<void>
   /** Cierra la app, instala en silencio y la vuelve a abrir. Solo con una versión lista. */
   install(): boolean
+  /** Omite una versión (no se avisa ni se instala al salir); `null` deja de omitir. */
+  skip(version: string | null): void
   dispose(): void
 }
 
@@ -63,9 +70,19 @@ export function createAppUpdater(options: AppUpdaterOptions): AppUpdater {
   let firstTimer: ReturnType<typeof setTimeout> | null = null
   let interval: ReturnType<typeof setInterval> | null = null
 
+  /** Marca `skipped` si la versión del estado es la omitida (y lo quita si ya no lo es). */
+  const withSkipped = (status: UpdateStatus): UpdateStatus => {
+    if (status.state !== 'downloading' && status.state !== 'ready') return status
+    const rest = { ...status }
+    delete rest.skipped
+    return rest.version === options.skipped?.() ? { ...rest, skipped: true } : rest
+  }
+
   const set = (next: UpdateStatus): void => {
-    current = next
-    emit(next)
+    current = withSkipped(next)
+    // La versión omitida no se instala al salir; cualquier otra, sí.
+    if (updater) updater.autoInstallOnAppQuit = !(current.state === 'ready' && current.skipped)
+    emit(current)
   }
 
   if (updater) {
@@ -125,6 +142,11 @@ export function createAppUpdater(options: AppUpdaterOptions): AppUpdater {
       log.info('update', `Reinicio para instalar ${current.version}`)
       updater.quitAndInstall(true, true)
       return true
+    },
+    skip(version) {
+      options.saveSkipped?.(version)
+      log.info('update', version ? `Versión ${version} omitida` : 'Sin versión omitida')
+      set(current)
     },
     dispose() {
       if (firstTimer) clearTimeout(firstTimer)

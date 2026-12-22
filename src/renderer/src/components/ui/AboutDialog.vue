@@ -9,21 +9,11 @@ import {
   DialogRoot,
   DialogTitle
 } from 'reka-ui'
-import {
-  CircleAlert,
-  CircleCheck,
-  Copy,
-  Download,
-  ExternalLink,
-  Github,
-  Globe,
-  Info,
-  LoaderCircle,
-  RefreshCw
-} from 'lucide-vue-next'
+import { Copy, ExternalLink, Github, Globe, RefreshCw } from 'lucide-vue-next'
 import { computed, ref, watch } from 'vue'
 import type { SystemInfo } from '../../../../shared/types'
 import { useCopy } from '../../composables/useCopy'
+import { useUpdateText } from '../../composables/useUpdateText'
 import { useUpdateStore } from '../../stores/update'
 import appIcon from '../../../../../resources/icon.png'
 
@@ -53,42 +43,7 @@ const rows = computed(() => {
 })
 
 const update = useUpdateStore()
-const updateText = computed(() => {
-  const s = update.status
-  switch (s.state) {
-    case 'disabled':
-      return t('Las actualizaciones solo funcionan en la versión instalada.')
-    case 'idle':
-      return ''
-    case 'checking':
-      return t('Buscando actualizaciones…')
-    case 'latest':
-      return t('Tienes la última versión.')
-    case 'downloading':
-      return t('Descargando la {version}… {pct} %', { version: s.version, pct: s.percent })
-    case 'ready':
-      return t('La {version} está lista para instalarse.', { version: s.version })
-    case 'error':
-      return s.message
-  }
-  return ''
-})
-const updateIcon = computed(() => {
-  switch (update.status.state) {
-    case 'checking':
-      return LoaderCircle
-    case 'downloading':
-    case 'ready':
-      return Download
-    case 'error':
-      return CircleAlert
-    case 'disabled':
-      return Info
-    default:
-      return CircleCheck
-  }
-})
-const canCheck = computed(() => ['idle', 'latest', 'error'].includes(update.status.state))
+const { text: updateText, icon: updateIcon, canCheck } = useUpdateText()
 
 const { copied, copy } = useCopy()
 function copyInfo(): void {
