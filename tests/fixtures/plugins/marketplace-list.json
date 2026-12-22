@@ -1,0 +1,14 @@
+[
+  {
+    "name": "claude-plugins-official",
+    "source": "github",
+    "repo": "anthropics/claude-plugins-official",
+    "installLocation": "C:\\Users\\user\\AppData\\Local\\Temp\\plugins-fixture\\claude\\plugins\\marketplaces\\claude-plugins-official"
+  },
+  {
+    "name": "prueba-local",
+    "source": "directory",
+    "path": "C:\\Users\\user\\AppData\\Local\\Temp\\plugins-fixture\\mk-local",
+    "installLocation": "C:\\Users\\user\\AppData\\Local\\Temp\\plugins-fixture\\mk-local"
+  }
+]

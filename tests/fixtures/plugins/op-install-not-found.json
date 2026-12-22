@@ -1,0 +1,1 @@
+{"command":"install","outcome":"failed","plugin":"no-existe@claude-plugins-official","scope":"user","message":"Plugin \"no-existe\" not found in marketplace \"claude-plugins-official\"","failureCode":"not_found"}

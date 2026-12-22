@@ -1,0 +1,1 @@
+{"command":"uninstall","outcome":"failed","plugin":"context7@claude-plugins-official","scope":"user","message":"Plugin \"context7@claude-plugins-official\" not found in installed plugins","failureCode":"not_installed"}

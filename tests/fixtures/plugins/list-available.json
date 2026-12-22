@@ -1,0 +1,257 @@
+{
+  "installed": [
+    {
+      "id": "claude-security@claude-plugins-official",
+      "version": "0.13.1",
+      "scope": "user",
+      "enabled": true,
+      "installPath": "C:\\Users\\user\\AppData\\Local\\Temp\\plugins-fixture\\claude\\plugins\\cache\\claude-plugins-official\\claude-security\\0.13.1",
+      "installedAt": "2026-12-22T08:25:14.906Z",
+      "lastUpdated": "2026-12-22T08:25:14.906Z",
+      "projectEnabled": false,
+      "hasUserConfig": true
+    },
+    {
+      "id": "context7@claude-plugins-official",
+      "version": "c9308d8f85c0",
+      "scope": "user",
+      "enabled": true,
+      "installPath": "C:\\Users\\user\\AppData\\Local\\Temp\\plugins-fixture\\claude\\plugins\\cache\\claude-plugins-official\\context7\\c9308d8f85c0",
+      "installedAt": "2026-12-22T08:26:52.949Z",
+      "lastUpdated": "2026-12-22T08:26:52.949Z",
+      "mcpServers": {
+        "context7": {
+          "type": "http",
+          "url": "https://mcp.context7.com/mcp?client=claude-code-plugin"
+        }
+      },
+      "projectEnabled": false
+    },
+    {
+      "id": "hookify@claude-plugins-official",
+      "version": "0.1.1",
+      "scope": "user",
+      "enabled": true,
+      "installPath": "C:\\Users\\user\\AppData\\Local\\Temp\\plugins-fixture\\claude\\plugins\\cache\\claude-plugins-official\\hookify\\0.1.1",
+      "installedAt": "2026-12-22T08:26:52.462Z",
+      "lastUpdated": "2026-12-22T08:26:52.462Z",
+      "projectEnabled": false
+    }
+  ],
+  "available": [
+    {
+      "pluginId": "42crunch-api-security-testing@anthropic-plugin-directory",
+      "name": "42crunch-api-security-testing",
+      "description": "Catch API security issues during development: audit, scan, remediate, validate with AI guardrails in Claude Code.",
+      "marketplaceName": "anthropic-plugin-directory",
+      "version": "1.15.0",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/42crunch-ai/claude-plugins",
+        "path": "plugins/api-security-testing",
+        "sha": "30287f5e3f122a646d1ac5ca3ab96e130c52a3ad"
+      }
+    },
+    {
+      "pluginId": "42crunch-api-security-testing@claude-plugins-official",
+      "name": "42crunch-api-security-testing",
+      "description": "Automate API security directly in Claude Code with 42Crunch - automatically audit OpenAPI specs, detect vulnerabilities aligned with OWASP API Security risks (including BOLA/BFLA), and apply AI-powered fixes. Designed for AI-assisted development workflows, it provides continuous guardrails through an audit->scan->remediate->validate loop, ensuring APIs meet enterprise security standards before deployment.",
+      "marketplaceName": "claude-plugins-official",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/42Crunch-AI/claude-plugins.git",
+        "path": "plugins/api-security-testing",
+        "ref": "v1.5.5",
+        "sha": "faf5305385de8afed9468904e8639be737aff39e"
+      },
+      "installCount": 3595
+    },
+    {
+      "pluginId": "adobe-for-creativity@claude-plugins-official",
+      "name": "adobe-for-creativity",
+      "description": "Harness Adobe's creative AI-powered tools to edit images, automate design workflows, and bring creative visions to life — from background removal to vectorization and professional retouching.",
+      "marketplaceName": "claude-plugins-official",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/adobe/skills.git",
+        "path": "plugins/creative-cloud/adobe-for-creativity",
+        "ref": "main",
+        "sha": "0f487c9b1b98d8e62dfc80ee4d28b29f5471261f"
+      },
+      "installCount": 4115
+    },
+    {
+      "pluginId": "agent-sdk-dev@anthropic-plugin-directory",
+      "name": "agent-sdk-dev",
+      "description": "Claude Agent SDK Development Plugin",
+      "marketplaceName": "anthropic-plugin-directory",
+      "version": "1.0.1",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/anthropics/claude-plugins-official",
+        "path": "plugins/agent-sdk-dev",
+        "sha": "c9308d8f85c0dd11919e9c9620743e5246980241"
+      }
+    },
+    {
+      "pluginId": "agent-sdk-dev@claude-plugins-official",
+      "name": "agent-sdk-dev",
+      "description": "Development kit for working with the Claude Agent SDK",
+      "marketplaceName": "claude-plugins-official",
+      "source": "./plugins/agent-sdk-dev",
+      "installCount": 67901
+    },
+    {
+      "pluginId": "ai-plugins@claude-plugins-official",
+      "name": "ai-plugins",
+      "description": "Set up endorctl and use Endor Labs to scan, prioritize, and fix security risks across your software supply chain",
+      "marketplaceName": "claude-plugins-official",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/endorlabs/ai-plugins.git",
+        "sha": "2de00883bd2be8b8578b46ab09baf2c8731376de"
+      },
+      "installCount": 5277
+    },
+    {
+      "pluginId": "claude-security@claude-plugins-official",
+      "name": "claude-security",
+      "description": "Find and fix vulnerabilities before attackers exploit them. A team of agents maps your code, hunts for exploitable flaws and challenges every finding, so you spend your time on real bugs. Get patches analyzed by a panel of agents, and apply them when you choose. Triage other scanners' results, build a threat model, review pull requests with a GitHub Action, and see your hosted Claude Security findings.",
+      "marketplaceName": "claude-plugins-official",
+      "source": "./plugins/claude-security",
+      "installCount": 40021
+    },
+    {
+      "pluginId": "code-modernization@anthropic-plugin-directory",
+      "name": "code-modernization",
+      "description": "Guided modernization for any legacy codebase: start with /modernize, get an assessment, an interactive map, the business rules mined from the code, and a plan you approve, then an upgrade, a rewrite or a rebuild with independent proof that the new code behaves like the old. Includes security hardening, a one-page report, specialist agents, and an optional live progress pane (early access).",
+      "marketplaceName": "anthropic-plugin-directory",
+      "version": "1.2.0",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/anthropics/claude-plugins-official",
+        "path": "plugins/code-modernization",
+        "sha": "c9308d8f85c0dd11919e9c9620743e5246980241"
+      }
+    },
+    {
+      "pluginId": "code-modernization@claude-plugins-official",
+      "name": "code-modernization",
+      "description": "Guided modernization for any legacy codebase: start with /modernize, get an assessment, an interactive map, the business rules mined from the code, and a plan you approve, then an upgrade, a rewrite or a rebuild with independent proof that the new code behaves like the old. Includes security hardening, a one-page report, specialist agents, and an optional live progress pane (early access).",
+      "marketplaceName": "claude-plugins-official",
+      "source": "./plugins/code-modernization",
+      "installCount": 11816
+    },
+    {
+      "pluginId": "context7@anthropic-plugin-directory",
+      "name": "context7",
+      "description": "Upstash Context7 MCP server for up-to-date documentation lookup. Connects to Context7's hosted remote MCP server (https://mcp.context7.com/mcp) — no local Node.js or npx required — to pull version-specific documentation and code examples directly from source repositories into your LLM context. Authenticate with Context7 when prompted.",
+      "marketplaceName": "anthropic-plugin-directory",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/anthropics/claude-plugins-official",
+        "path": "external_plugins/context7",
+        "sha": "c9308d8f85c0dd11919e9c9620743e5246980241"
+      }
+    },
+    {
+      "pluginId": "context7@claude-plugins-official",
+      "name": "context7",
+      "description": "Upstash Context7 MCP server for up-to-date documentation lookup. Connects to Context7's hosted remote MCP server (https://mcp.context7.com/mcp) — no local Node.js or npx required — to pull version-specific documentation and code examples directly from source repositories into your LLM context. Works anonymously out of the box; set CONTEXT7_API_KEY for higher rate limits.",
+      "marketplaceName": "claude-plugins-official",
+      "source": "./external_plugins/context7",
+      "installCount": 445761
+    },
+    {
+      "pluginId": "frontend-design@anthropic-plugin-directory",
+      "name": "frontend-design",
+      "description": "Frontend design skill for UI/UX implementation",
+      "marketplaceName": "anthropic-plugin-directory",
+      "version": "1.1.1",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/anthropics/claude-plugins-official",
+        "path": "plugins/frontend-design",
+        "sha": "c9308d8f85c0dd11919e9c9620743e5246980241"
+      }
+    },
+    {
+      "pluginId": "hookify@anthropic-plugin-directory",
+      "name": "hookify",
+      "description": "Easily create hooks to prevent unwanted behaviors by analyzing conversation patterns",
+      "marketplaceName": "anthropic-plugin-directory",
+      "version": "0.1.1",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/anthropics/claude-plugins-official",
+        "path": "plugins/hookify",
+        "sha": "c9308d8f85c0dd11919e9c9620743e5246980241"
+      }
+    },
+    {
+      "pluginId": "hookify@claude-plugins-official",
+      "name": "hookify",
+      "description": "Easily create custom hooks to prevent unwanted behaviors by analyzing conversation patterns or from explicit instructions. Define rules via simple markdown files.",
+      "marketplaceName": "claude-plugins-official",
+      "source": "./plugins/hookify",
+      "installCount": 64601
+    },
+    {
+      "pluginId": "sap-ux-fiori-tools@claude-plugins-official",
+      "name": "sap-ux-fiori-tools",
+      "description": "MCP server and skills for SAP Fiori development. Build, modify, and test SAP Fiori Elements applications with AI assistance.",
+      "marketplaceName": "claude-plugins-official",
+      "source": {
+        "source": "git-subdir",
+        "url": "https://github.com/SAP/open-ux-tools.git",
+        "path": "plugins-coding-agents/fiori",
+        "ref": "main",
+        "sha": "08afc41ddb24c1be3142c4fe609971c7f3501ca1"
+      }
+    },
+    {
+      "pluginId": "shopify-ai-toolkit@anthropic-plugin-directory",
+      "name": "shopify-ai-toolkit",
+      "marketplaceName": "anthropic-plugin-directory",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/shopify/shopify-ai-toolkit.git",
+        "sha": "c6a219bf99fc5aa2576843f3c8a005f9da863383"
+      }
+    },
+    {
+      "pluginId": "superpowers@anthropic-plugin-directory",
+      "name": "superpowers",
+      "description": "Core skills library for Claude Code: TDD, debugging, collaboration patterns, and proven techniques",
+      "marketplaceName": "anthropic-plugin-directory",
+      "version": "7.1.0",
+      "source": {
+        "source": "url",
+        "url": "https://github.com/obra/superpowers.git",
+        "sha": "522986dabe61efd8bee711a6ffe30df679cf6195"
+      }
+    },
+    {
+      "pluginId": "xcode@claude-plugins-official",
+      "name": "xcode",
+      "description": "Work with Xcode projects from Claude Code: build, run, and test schemes, render SwiftUI previews, drive simulators and devices, read build logs and diagnostics, and search Apple developer documentation.",
+      "marketplaceName": "claude-plugins-official",
+      "source": {
+        "source": "command",
+        "command": "xcrun agent plugin path --plugin-format claude",
+        "mode": "link"
+      }
+    },
+    {
+      "pluginId": "por-comando@prueba-local",
+      "name": "por-comando",
+      "description": "Plugin de prueba instalado por comando",
+      "marketplaceName": "prueba-local",
+      "source": {
+        "source": "command",
+        "command": "node -e \"console.log(1)\"",
+        "mode": "copy"
+      }
+    }
+  ]
+}

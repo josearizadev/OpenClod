@@ -1,0 +1,5 @@
+"por-comando" is installed by running a command from marketplace "prueba-local" on this machine:
+  node -e "console.log(1)"
+  (mode "copy": its output directory is copied into the plugin cache)
+Not an interactive terminal, so the command was only displayed, not accepted. Run this in your own terminal (outside the Claude Code session) to confirm the command shown above.
+{"command":"install","outcome":"failed","plugin":"por-comando@prueba-local","scope":"user","message":"por-comando@prueba-local is installed by running a command on this machine (`node -e \"console.log(1)\"`) that has not been reviewed yet, so it was not run. Review and accept it from its /plugin details pane, or in a terminal: run `claude plugin install por-comando@prueba-local`.","failureCode":"command_source_refused","shownCommand":{"kind":"command_source","pluginId":"por-comando@prueba-local","command":"node -e \"console.log(1)\"","mode":"copy","catalogRevision":"sha256:c3281b89bb63fc198e1d263a968b5e9f1e76842c28b327650f9ad32b1761321c","sha256":"cbbaeb7c2100f8f7e13d7dd149ef54a4855b00db11cb8e3bd776f4dde4f36af7"}}

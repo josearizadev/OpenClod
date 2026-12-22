@@ -1,0 +1,42 @@
+Claude Security plugin (claude-security) 0.13.1
+  Description: Find and fix vulnerabilities before attackers exploit them. A team of agents maps your code, hunts for exploitable flaws and challenges every finding, so you spend your time on real bugs. Get patches analyzed by a panel of agents, and apply them when you choose. Triage other scanners' results, build a threat model, review pull requests with a GitHub Action, and see your hosted Claude Security findings.
+  Source: claude-security@claude-plugins-official
+
+Component inventory
+  Skills (6)  attack-surface-analysis, ci-review, claude-security, hosted, install-cli, threat-model
+  Agents (17)  attack-surface-redactor, attack-surface-stage, attack-surface-verifier, claude-security, explore, finding-explainer, patch-generator, patch-verifier, scan-component-researcher, scan-context, scan-inventory, scan-loader, scan-path-checker, scan-redactor, scan-researcher, scan-sheet-researcher, scan-verifier
+  Hooks (5)  PreToolUse, UserPromptExpansion, PostToolUse, PostToolUseFailure, PermissionRequest  (harness-only — no model context cost)
+  MCP servers (0)
+  LSP servers (0)
+
+Projected token cost
+  Always-on:   ~1525 tok   added to every session
+
+Per-component (rounded)
+  component                  always-on  on-invoke
+  attack-surface-analysis         ~200      ~5.4k
+  ci-review                       < 20      ~1.9k
+  claude-security                 ~180      ~1.5k
+  hosted                          ~130        ~2k
+  install-cli                      ~30        ~50
+  threat-model                     ~50        ~4k
+  attack-surface-redactor          ~60       ~740
+  attack-surface-stage             ~70       ~700
+  attack-surface-verifier          ~60       ~300
+  claude-security                 ~110       ~850
+  explore                          ~50       ~620
+  finding-explainer                ~40        ~2k
+  patch-generator                  ~50      ~1.9k
+  patch-verifier                   ~60      ~3.2k
+  scan-component-researcher        ~60      ~2.1k
+  scan-context                     ~40       ~240
+  scan-inventory                   ~70      ~1.2k
+  scan-loader                      ~40        ~90
+  scan-path-checker                ~50       ~210
+  scan-redactor                    ~50       ~740
+  scan-researcher                  ~40      ~2.3k
+  scan-sheet-researcher            ~50      ~1.8k
+  scan-verifier                    ~40        ~4k
+
+  On-invoke cost is paid each time a skill or agent fires.
+  Token counts are estimates and may differ from actual usage.

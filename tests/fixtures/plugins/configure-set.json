@@ -1,0 +1,25 @@
+{
+  "pluginId": "claude-security@claude-plugins-official",
+  "displayName": "Claude Security plugin",
+  "schema": {
+    "live_view": {
+      "type": "boolean",
+      "title": "Live scan view",
+      "description": "Show a live map while a scan runs. For this, the plugin's own code runs inside Claude Code and reads the agents' prompts, calls and answers, the scanned files and your Claude Code settings",
+      "default": true
+    }
+  },
+  "inputs": {
+    "live_view": "<valor-borrado>"
+  },
+  "choices": {
+    "live_view": [
+      "true",
+      "false"
+    ]
+  },
+  "configured": [
+    "live_view"
+  ],
+  "unconfigured": []
+}

@@ -1,0 +1,29 @@
+[
+  {
+    "id": "claude-security@claude-plugins-official",
+    "version": "0.13.1",
+    "scope": "user",
+    "enabled": true,
+    "installPath": "C:\\Users\\user\\AppData\\Local\\Temp\\plugins-fixture\\claude\\plugins\\cache\\claude-plugins-official\\claude-security\\0.13.1",
+    "installedAt": "2026-12-22T08:25:14.906Z",
+    "lastUpdated": "2026-12-22T08:25:14.906Z",
+    "projectEnabled": false,
+    "hasUserConfig": true
+  },
+  {
+    "id": "context7@claude-plugins-official",
+    "version": "c9308d8f85c0",
+    "scope": "user",
+    "enabled": false,
+    "installPath": "C:\\Users\\user\\AppData\\Local\\Temp\\plugins-fixture\\claude\\plugins\\cache\\claude-plugins-official\\context7\\c9308d8f85c0",
+    "installedAt": "2026-12-22T08:25:30.438Z",
+    "lastUpdated": "2026-12-22T08:25:30.438Z",
+    "mcpServers": {
+      "context7": {
+        "type": "http",
+        "url": "https://mcp.context7.com/mcp?client=claude-code-plugin"
+      }
+    },
+    "projectEnabled": false
+  }
+]

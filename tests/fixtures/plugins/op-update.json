@@ -1,0 +1,1 @@
+{"command":"update","outcome":"ok","plugin":"context7@claude-plugins-official","pluginId":"context7@claude-plugins-official","scope":"user","message":"context7 is already at the latest version (c9308d8f85c0).","updateOutcome":"up_to_date","oldVersion":"c9308d8f85c0","newVersion":"c9308d8f85c0"}

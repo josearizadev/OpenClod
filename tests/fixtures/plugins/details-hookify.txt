@@ -1,0 +1,25 @@
+hookify 0.1.1
+  Description: Easily create custom hooks to prevent unwanted behaviors by analyzing conversation patterns or from explicit instructions. Define rules via simple markdown files.
+  Source: hookify@claude-plugins-official
+
+Component inventory
+  Skills (5)  configure, help, hookify, list, writing-rules
+  Agents (1)  conversation-analyzer
+  Hooks (4)  PreToolUse, PostToolUse, Stop, UserPromptSubmit  (harness-only — no model context cost)
+  MCP servers (0)
+  LSP servers (0)
+
+Projected token cost
+  Always-on:   ~218 tok   added to every session
+
+Per-component (rounded)
+  component              always-on  on-invoke
+  writing-rules                ~50        ~2k
+  conversation-analyzer       ~100      ~1.3k
+  configure                   < 20       ~680
+  help                        < 20      ~1.1k
+  hookify                      ~30      ~1.9k
+  list                        < 20       ~480
+
+  On-invoke cost is paid each time a skill or agent fires.
+  Token counts are estimates and may differ from actual usage.

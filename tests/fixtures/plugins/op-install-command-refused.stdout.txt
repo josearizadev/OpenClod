@@ -1,0 +1,2 @@
+This plugin source uses mode "link", which is not supported on Windows yet; the marketplace can use mode "copy" instead.
+{"command":"install","outcome":"failed","plugin":"xcode@claude-plugins-official","scope":"user","message":"This plugin source uses mode \"link\", which is not supported on Windows yet; the marketplace can use mode \"copy\" instead.","failureCode":"command_source_refused"}
