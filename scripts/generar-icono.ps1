@@ -1,9 +1,10 @@
 # Iconos de OpenClod a partir del logo fuente (build/logo-fuente.png, PNG cuadrado grande).
 # Las esquinas se redondean aquí: la fuente puede ser un cuadrado sin recortar.
-# Uso: powershell -ExecutionPolicy Bypass -File scripts/generar-icono.ps1
+# Uso: powershell -ExecutionPolicy Bypass -File scripts/generar-icono.ps1 [-Web <carpeta>]
 # build/: icon.png (512, instalador y macOS) e icon.ico (7 tamaños, Windows).
 # resources/: icon.png (ventana en desarrollo, Linux y «Acerca de») y tray.png / tray@2x.png (bandeja).
-# web/: icon.png y favicon.ico (página de descargas).
+# Con -Web, también icon.png y favicon.ico en esa carpeta (la web vive en otro repositorio).
+param([string]$Web)
 Add-Type -AssemblyName System.Drawing
 
 $root = Split-Path -Parent $PSScriptRoot
@@ -77,6 +78,9 @@ $big = Render 512
 [System.IO.File]::WriteAllBytes("$root\resources\icon.png", $big)
 [System.IO.File]::WriteAllBytes("$root\resources\tray.png", (Render 16))
 [System.IO.File]::WriteAllBytes("$root\resources\tray@2x.png", (Render 32))
-[System.IO.File]::WriteAllBytes("$root\web\icon.png", $big)
-[System.IO.File]::WriteAllBytes("$root\web\favicon.ico", (Ico @(48, 32, 16)))
+if ($Web) {
+  $destino = (Resolve-Path $Web).Path
+  [System.IO.File]::WriteAllBytes("$destino\icon.png", $big)
+  [System.IO.File]::WriteAllBytes("$destino\favicon.ico", (Ico @(48, 32, 16)))
+}
 $src.Dispose()

@@ -37,8 +37,8 @@ export default defineConfig(
     }
   },
   {
-    // Scripts de mantenimiento y landing en JavaScript plano: sin anotaciones de tipos.
-    files: ['scripts/**/*.mjs', 'web/**/*.js'],
+    // Scripts de mantenimiento en JavaScript plano: sin anotaciones de tipos.
+    files: ['scripts/**/*.mjs'],
     rules: {
       '@typescript-eslint/explicit-function-return-type': 'off'
     }
