@@ -3,7 +3,7 @@
 # Uso: powershell -ExecutionPolicy Bypass -File scripts/generar-icono.ps1 [-Web <carpeta>]
 # build/: icon.png (512, instalador y macOS) e icon.ico (7 tamaños, Windows).
 # resources/: icon.png (ventana en desarrollo, Linux y «Acerca de») y tray.png / tray@2x.png (bandeja).
-# Con -Web, también icon.png y favicon.ico en esa carpeta (la web vive en otro repositorio).
+# Con -Web, también icon.png (192) y favicon.ico en esa carpeta (la web vive en otro repositorio).
 param([string]$Web)
 Add-Type -AssemblyName System.Drawing
 
@@ -80,7 +80,7 @@ $big = Render 512
 [System.IO.File]::WriteAllBytes("$root\resources\tray@2x.png", (Render 32))
 if ($Web) {
   $destino = (Resolve-Path $Web).Path
-  [System.IO.File]::WriteAllBytes("$destino\icon.png", $big)
+  [System.IO.File]::WriteAllBytes("$destino\icon.png", (Render 192))
   [System.IO.File]::WriteAllBytes("$destino\favicon.ico", (Ico @(48, 32, 16)))
 }
 $src.Dispose()
